@@ -11,6 +11,8 @@
 - Use relative imports (`../laf/index.js`).
 - Props: `onClick` etc. for events, `class` (not `className`).
 - API calls go to `/api/...`.
+- Serving: in dev, compose runs nginx at `localhost:5173` on the live `frontend/` folder and proxies `/api` to the backend (`frontend/nginx.conf`). Refresh the browser to see changes.
+- Per-component CSS: `linkCSS("X.css")` from `components/util.js`.
 
 ## Styling
 - Plain CSS only: no CSS frameworks, no preprocessors, no CSS-in-JS, no inline `style` props.
