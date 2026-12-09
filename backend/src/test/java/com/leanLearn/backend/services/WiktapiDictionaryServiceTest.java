@@ -1,0 +1,145 @@
+package com.leanLearn.backend.services;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.leanLearn.backend.model.DictionaryEntryDTO;
+
+class WiktapiDictionaryServiceTest {
+
+    static final String BASE = "https://wiktapi.test";
+
+    // trimmed real responses of api.wiktapi.dev
+    static final String TALOON = """
+            {"word":"taloon","edition":"en","entries":[{"senses":[{"glosses":["illative singular of talo"],
+            "tags":["form-of","illative","singular"],"form_of":[{"word":"talo"}]}],"sounds":[],"forms":[]}]}
+            """;
+    static final String TALO_DEFINITIONS = """
+            {"word":"talo","edition":"en","definitions":[{"pos":"noun","lang_code":"fi","senses":[
+            {"glosses":["house (building meant to serve as a human abode)"],"examples":[],"tags":[]},
+            {"glosses":["building"],"examples":[],"tags":["broadly"]}]}]}
+            """;
+
+    private MockRestServiceServer server;
+    private WiktapiDictionaryService service;
+
+    @BeforeEach
+    void setUp() {
+        RestClient.Builder builder = RestClient.builder().baseUrl(BASE);
+        server = MockRestServiceServer.bindTo(builder).build();
+        service = new WiktapiDictionaryService(builder.build(), "en");
+    }
+
+    private void respond(String path, String json) {
+        server.expect(requestTo(BASE + path)).andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
+    }
+
+    @Test
+    void resolvesInflectedFormToLemma() {
+        respond("/v1/en/word/taloon?lang=fi", TALOON);
+        respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+
+        List<DictionaryEntryDTO> result = service.lookup("fi", "taloon");
+
+        assertThat(result).containsExactly(new DictionaryEntryDTO("taloon", "talo", "noun",
+                List.of("illative singular"), List.of("house (building meant to serve as a human abode)", "building")));
+        server.verify();
+    }
+
+    @Test
+    void lemmaIsReturnedWithoutForms() {
+        respond("/v1/en/word/talo?lang=fi", """
+                {"word":"talo","entries":[{"senses":[{"glosses":["house"]}]}]}
+                """);
+        respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+
+        List<DictionaryEntryDTO> result = service.lookup("fi", "talo");
+
+        assertThat(result).singleElement().satisfies(entry -> {
+            assertThat(entry.lemma()).isEqualTo("talo");
+            assertThat(entry.forms()).isEmpty();
+            assertThat(entry.pos()).isEqualTo("noun");
+        });
+    }
+
+    @Test
+    void verbFormKeepsWiktionaryWordingAndNonAsciiIsEncoded() {
+        respond("/v1/en/word/menev%C3%A4t?lang=fi", """
+                {"entries":[{"senses":[{"glosses":["third-person plural present indicative of mennä"],
+                "tags":["form-of","indicative","plural","present","third-person"],"form_of":[{"word":"mennä"}]}]}]}
+                """);
+        respond("/v1/en/word/menn%C3%A4/definitions?lang=fi", """
+                {"definitions":[{"pos":"verb","senses":[{"glosses":["to go"],"tags":[]}]}]}
+                """);
+
+        List<DictionaryEntryDTO> result = service.lookup("fi", "menevät");
+
+        assertThat(result).containsExactly(new DictionaryEntryDTO("menevät", "mennä", "verb",
+                List.of("third-person plural present indicative"), List.of("to go")));
+    }
+
+    @Test
+    void severalFormsOfOneLemmaAreMerged() {
+        respond("/v1/en/word/talot?lang=fi", """
+                {"entries":[{"senses":[
+                {"glosses":["nominative plural of talo"],"tags":["form-of","nominative","plural"],
+                "form_of":[{"word":"talo"}]},
+                {"glosses":["accusative plural of talo"],"tags":["form-of","accusative","plural"],
+                "form_of":[{"word":"talo"}]}]}]}
+                """);
+        respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+
+        List<DictionaryEntryDTO> result = service.lookup("fi", "talot");
+
+        assertThat(result).singleElement()
+                .satisfies(entry -> assertThat(entry.forms()).containsExactly("nominative plural", "accusative plural"));
+    }
+
+    @Test
+    void formWithoutMatchingGlossFallsBackToTags() {
+        respond("/v1/en/word/kuusi?lang=fi", """
+                {"entries":[{"senses":[{"glosses":["inflection of kuu:","possessive form"],
+                "tags":["form-of","possessive","second-person","singular"],
+                "form_of":[{"word":"kuu"},{"word":"nominative/genitive singular"}]}]}]}
+                """);
+        respond("/v1/en/word/kuu/definitions?lang=fi", """
+                {"definitions":[{"pos":"noun","senses":[{"glosses":["moon"],"tags":[]},
+                {"glosses":["inflection of kuu:"],"tags":["form-of"]}]}]}
+                """);
+
+        List<DictionaryEntryDTO> result = service.lookup("fi", "kuusi");
+
+        assertThat(result).containsExactly(new DictionaryEntryDTO("kuusi", "kuu", "noun",
+                List.of("possessive second-person singular"), List.of("moon")));
+    }
+
+    @Test
+    void unknownWordGivesEmptyList() {
+        server.expect(requestTo(BASE + "/v1/en/word/xyzzy?lang=fi")).andRespond(withResourceNotFound());
+
+        assertThat(service.lookup("fi", "xyzzy")).isEmpty();
+    }
+
+    @Test
+    void upstreamErrorIsBadGateway() {
+        server.expect(requestTo(BASE + "/v1/en/word/talo?lang=fi")).andRespond(withServerError());
+
+        assertThatThrownBy(() -> service.lookup("fi", "talo"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
+    }
+}

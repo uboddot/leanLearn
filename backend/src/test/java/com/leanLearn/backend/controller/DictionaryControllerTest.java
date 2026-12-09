@@ -1,0 +1,93 @@
+package com.leanLearn.backend.controller;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.leanLearn.backend.config.AuthCookie;
+import com.leanLearn.backend.config.SecurityConfig;
+import com.leanLearn.backend.model.DictionaryEntryDTO;
+import com.leanLearn.backend.services.DictionaryService;
+import com.leanLearn.backend.services.JwtService;
+
+import jakarta.servlet.http.Cookie;
+
+@WebMvcTest(DictionaryController.class)
+@Import({SecurityConfig.class, JwtService.class})
+@TestPropertySource(properties = "app.jwt.secret=" + AuthControllerTest.SECRET)
+class DictionaryControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private JwtService jwtService;
+
+    @MockitoBean
+    private DictionaryService dictionaryService;
+
+    private Cookie loginCookie() {
+        return new Cookie(AuthCookie.NAME, jwtService.generate("u1"));
+    }
+
+    @Test
+    void lookupReturnsEntries() throws Exception {
+        when(dictionaryService.lookup("fi", "taloon")).thenReturn(List.of(new DictionaryEntryDTO(
+                "taloon", "talo", "noun", List.of("illative singular"), List.of("house"))));
+
+        mockMvc.perform(get("/api/dictionary/fi/taloon").cookie(loginCookie()))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        [{"word":"taloon","lemma":"talo","pos":"noun","forms":["illative singular"],
+                        "glosses":["house"]}]
+                        """));
+    }
+
+    @Test
+    void lookupDecodesNonAsciiWords() throws Exception {
+        when(dictionaryService.lookup("fi", "menevät")).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/dictionary/fi/{word}", "menevät").cookie(loginCookie()))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+    }
+
+    @Test
+    void lookupRejectsInvalidLanguage() throws Exception {
+        mockMvc.perform(get("/api/dictionary/FI1/talo").cookie(loginCookie()))
+                .andExpect(status().isBadRequest());
+
+        verify(dictionaryService, never()).lookup(any(), any());
+    }
+
+    @Test
+    void lookupPassesUpstreamErrorOn() throws Exception {
+        when(dictionaryService.lookup("fi", "talo")).thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY));
+
+        mockMvc.perform(get("/api/dictionary/fi/talo").cookie(loginCookie()))
+                .andExpect(status().isBadGateway());
+    }
+
+    @Test
+    void lookupWithoutLoginIsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/dictionary/fi/talo")).andExpect(status().isUnauthorized());
+
+        verify(dictionaryService, never()).lookup(any(), any());
+    }
+}

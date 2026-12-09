@@ -20,6 +20,11 @@ app:
     secret: ${APP_JWT_SECRET:} # base64, >= 256 bits (e.g. `openssl rand -base64 32`). Startup fails if empty.
     expiration: 7d
     cookie-secure: true
+  dictionary:
+    wiktapi:
+      base-url: https://api.wiktapi.dev
+      edition: en # language of the meanings
+      timeout: 5s
 
 # Enable only health actuator endpoint per default
 management:
