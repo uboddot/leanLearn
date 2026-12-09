@@ -1,6 +1,6 @@
 ---
 name: autopilot
-description: Build a small feature or bug fix in its own worktree and merge it into dev without review.
+description: Build a small feature or bug fix in its own worktree and merge it into dev without review (start-feature + finish-feature in one go).
 argument-hint: <feature or bug description>
 disable-model-invocation: true
 ---
@@ -9,26 +9,17 @@ disable-model-invocation: true
 
 Task: $ARGUMENTS
 
-Build this task end to end in an isolated worktree and merge it into `dev` without asking for review. The user typing `/autopilot` is the instruction to use a worktree.
+Build this task end to end and merge it into `dev` without asking for review. The user typing `/autopilot` is the instruction to use a worktree.
 
-1. **Isolate.** Derive a short kebab-case name from the task (e.g. `fix-empty-word-crash`, `add-word-search`). Call `EnterWorktree` with that name. The `WorktreeCreate` hook creates `feature/<name>` from `dev`.
+1. **Build.** Follow steps 1–2 of `.claude/skills/start-feature/SKILL.md` (isolate, implement). Skip the review stack. Where start-feature says to ask the user, apply the hard stops below instead.
 
-2. **Implement.**
-   - Follow `CLAUDE.md` and `.claude/rules/*`.
-   - Add or extend tests: model tests in `frontend/tests/`, and `*Test`/`*IT` in the backend.
-   - Make small conventional commits.
+2. **Finish.** Follow steps 2–7 of `.claude/skills/finish-feature/SKILL.md`: commit, rebase on `dev`, verify, fast-forward `dev`, stop the Docker stack, and remove the worktree and branch.
 
-3. **Finish.** Follow steps 2–6 of `.claude/skills/finish-feature/SKILL.md` (commit, rebase on `dev`, verify, fast-forward `dev`, stop the worktree's Docker stack).
-
-4. **Clean up.**
-   - Call `ExitWorktree` with action `remove`.
-   - Then run `git branch -d feature/<name>` in the main checkout.
-
-5. **Report.** What changed, the merged commits, and the test results.
+3. **Report.** What changed, the merged commits, and the test results.
 
 ## Hard stops
 
-Don't merge in these cases. Keep the worktree, explain why, and hand back to the user:
+Don't merge in these cases. Keep the worktree, explain why, and hand back to the user. They can continue in this session and later type `/finish-feature`.
 - The task is ambiguous or bigger than a small, self-contained change.
 - A new dependency would be needed. `CLAUDE.md` requires asking first.
 - Tests still fail after reasonable fixing.

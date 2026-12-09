@@ -20,5 +20,5 @@ Vocabulary learning app.
 - One git worktree per feature (`claude --worktree <name>`, under `.claude/worktrees/`), branched from `dev` as `feature/<name>` by the `WorktreeCreate` hook in `.claude/settings.json` (`scripts/claude-hooks/worktree-create.sh`). Rebase on `dev` before merging.
 - New worktrees get a `.env` with free dev ports (`DB_PORT`, `BACKEND_PORT`, `FRONTEND_PORT`) from `scripts/git-hooks/post-checkout`. Enable once per clone: `git config core.hooksPath scripts/git-hooks`. Compose names containers and the DB volume after the folder, so each worktree gets its own stack and DB.
 - Name new migrations with timestamps (see `.claude/rules/database.md`).
-- Finish a feature with `/finish-feature` in its worktree session: it commits, rebases on `dev`, runs the tests and fast-forwards `dev`.
-- For small, self-contained work use `/autopilot <task>` from the main session: it builds the task in its own worktree and merges it into `dev` without review.
+- `/start-feature <task>` (from the main session) builds the task in its own worktree, starts its stack and stops for review. Then type `/finish-feature` in that session: it commits, rebases on `dev`, runs the tests, fast-forwards `dev`, and removes the stack, worktree and branch.
+- `/autopilot <task>` does both in one go without review. Use it for small, self-contained work.
