@@ -1,5 +1,6 @@
 ---
 name: autopilot
+context: fork
 description: Build a small feature or bug fix in its own worktree and merge it into dev without review (start-feature + finish-feature in one go).
 argument-hint: <feature or bug description>
 disable-model-invocation: true
