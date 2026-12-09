@@ -15,7 +15,14 @@
     ],
     "deny": [
       "Read(./.env)",
-      "Edit(frontend/laf/**)"
+      "Edit(frontend/laf/**)",
+      "Bash(git push *)",
+      "Bash(git branch -D *)",
+      "Bash(git reset --hard *)",
+      "Bash(git worktree remove --force *)",
+      "Bash(git worktree remove -f *)",
+      "Bash(git checkout main*)",
+      "Bash(git merge * main*)"
     ]
   },
   "hooks": {
