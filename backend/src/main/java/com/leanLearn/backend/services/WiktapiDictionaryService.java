@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -51,35 +52,65 @@ public class WiktapiDictionaryService implements DictionaryService {
             return List.of();
         }
 
+        String language = Locale.forLanguageTag(lang).getDisplayLanguage(Locale.ENGLISH); // fi -> Finnish
         boolean isLemma = false;
         Map<String, Set<String>> formsByLemma = new LinkedHashMap<>();
         for (Entry entry : orEmpty(response.get().entries())) {
             for (Sense sense : orEmpty(entry.senses())) {
-                if (isFormOf(sense) && !orEmpty(sense.formOf()).isEmpty()) {
-                    String lemma = sense.formOf().getFirst().word();
-                    formsByLemma.computeIfAbsent(lemma, l -> new LinkedHashSet<>()).add(describeForm(sense, lemma));
+                Optional<String> lemma = lemmaOf(sense, language);
+                if (lemma.isPresent()) {
+                    formsByLemma.computeIfAbsent(lemma.get(), l -> new LinkedHashSet<>())
+                            .add(describeForm(sense, lemma.get()));
                 } else {
                     isLemma = true;
                 }
             }
         }
 
+        Set<String> lemmas = formsByLemma.keySet();
         List<DictionaryEntryDTO> result = new ArrayList<>();
         if (isLemma) {
-            result.addAll(definitions(lang, word, word, List.of()));
+            result.addAll(definitions(lang, word, word, List.of(), lemmas));
         }
-        formsByLemma.forEach((lemma, forms) -> result.addAll(definitions(lang, word, lemma, List.copyOf(forms))));
+        formsByLemma.forEach((lemma, forms) ->
+                result.addAll(definitions(lang, word, lemma, List.copyOf(forms), lemmas)));
         return result;
     }
 
-    /** One entry per part of speech of the lemma that has real meanings (not only form-of senses). */
-    private List<DictionaryEntryDTO> definitions(String lang, String word, String lemma, List<String> forms) {
+    /**
+     * The lemma a sense is an inflected form of, if it is one. Usually the sense is tagged {@code form-of}, but some
+     * Wiktionary entries only say so in the gloss, e.g. "first-person singular present indicative of etsiä", with a
+     * link to the lemma's entry in the same language ({@code etsiä#Finnish}).
+     */
+    private static Optional<String> lemmaOf(Sense sense, String language) {
+        if (isFormOf(sense) && !orEmpty(sense.formOf()).isEmpty()) {
+            return Optional.of(sense.formOf().getFirst().word());
+        }
+        return orEmpty(sense.links()).stream()
+                .filter(link -> link.size() >= 2 && link.get(1).equals(link.get(0) + "#" + language))
+                .map(List::getFirst)
+                .filter(target -> glossesFormOf(sense, Set.of(target)))
+                .findFirst();
+    }
+
+    /** Whether a gloss reads "... of X" for one of the lemmas, i.e. describes a form instead of a meaning. */
+    private static boolean glossesFormOf(Sense sense, Set<String> lemmas) {
+        return orEmpty(sense.glosses()).stream()
+                .anyMatch(gloss -> lemmas.stream().anyMatch(lemma -> gloss.endsWith(" of " + lemma)));
+    }
+
+    /**
+     * One entry per part of speech of the lemma that has real meanings. Form-of senses are dropped: tagged ones, and
+     * untagged ones describing a form of one of {@code formLemmas} (the definitions endpoint has no links).
+     */
+    private List<DictionaryEntryDTO> definitions(String lang, String word, String lemma, List<String> forms,
+                                                 Set<String> formLemmas) {
         Optional<DefinitionsResponse> response =
                 fetch(DefinitionsResponse.class, "/v1/{edition}/word/{word}/definitions?lang={lang}", lemma, lang);
         List<DictionaryEntryDTO> result = new ArrayList<>();
         for (PosDefinitions definitions : orEmpty(response.map(DefinitionsResponse::definitions).orElse(null))) {
             List<String> glosses = orEmpty(definitions.senses()).stream()
-                    .filter(sense -> !isFormOf(sense))
+                    .filter(sense -> !isFormOf(sense) && !glossesFormOf(sense, formLemmas))
                     .map(sense -> orEmpty(sense.glosses()))
                     .filter(senseGlosses -> !senseGlosses.isEmpty())
                     .map(List::getLast) // nested glosses go from general to specific
@@ -130,7 +161,8 @@ public class WiktapiDictionaryService implements DictionaryService {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record Sense(List<String> glosses, List<String> tags, @JsonProperty("form_of") List<FormOf> formOf) {
+    private record Sense(List<String> glosses, List<String> tags, @JsonProperty("form_of") List<FormOf> formOf,
+                         List<List<String>> links) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

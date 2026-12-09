@@ -93,6 +93,50 @@ class WiktapiDictionaryServiceTest {
     }
 
     @Test
+    void untaggedVerbFormIsResolvedByItsLinkToTheLemma() {
+        // etsin is a noun (viewfinder) and, without a form-of tag, a form of etsiä
+        respond("/v1/en/word/etsin?lang=fi", """
+                {"entries":[
+                {"senses":[{"links":[["viewfinder","viewfinder"]],"glosses":["viewfinder"]}]},
+                {"senses":[{"links":[["etsiä","etsiä#Finnish"]],
+                "glosses":["first-person singular present/past indicative of etsiä"]}]}]}
+                """);
+        respond("/v1/en/word/etsin/definitions?lang=fi", """
+                {"definitions":[
+                {"pos":"noun","senses":[{"glosses":["viewfinder"],"tags":[]}]},
+                {"pos":"verb","senses":[{"glosses":["first-person singular present/past indicative of etsiä"],
+                "tags":[]}]}]}
+                """);
+        respond("/v1/en/word/etsi%C3%A4/definitions?lang=fi", """
+                {"definitions":[{"pos":"verb","senses":[{"glosses":["to look for, seek, search (for)"],
+                "tags":["transitive"]}]}]}
+                """);
+
+        List<DictionaryEntryDTO> result = service.lookup("fi", "etsin");
+
+        assertThat(result).containsExactly(
+                new DictionaryEntryDTO("etsin", "etsin", "noun", List.of(), List.of("viewfinder")),
+                new DictionaryEntryDTO("etsin", "etsiä", "verb",
+                        List.of("first-person singular present/past indicative"),
+                        List.of("to look for, seek, search (for)")));
+        server.verify();
+    }
+
+    @Test
+    void glossEndingInOfAnEnglishLinkIsAMeaning() {
+        // "kind of tree" links to the English entry, so it is no form of "tree"
+        respond("/v1/en/word/puulaji?lang=fi", """
+                {"entries":[{"senses":[{"links":[["tree","tree"]],"glosses":["kind of tree"]}]}]}
+                """);
+        respond("/v1/en/word/puulaji/definitions?lang=fi", """
+                {"definitions":[{"pos":"noun","senses":[{"glosses":["kind of tree"],"tags":[]}]}]}
+                """);
+
+        assertThat(service.lookup("fi", "puulaji")).containsExactly(
+                new DictionaryEntryDTO("puulaji", "puulaji", "noun", List.of(), List.of("kind of tree")));
+    }
+
+    @Test
     void severalFormsOfOneLemmaAreMerged() {
         respond("/v1/en/word/talot?lang=fi", """
                 {"entries":[{"senses":[
