@@ -28,11 +28,15 @@ Bring the current `feature/*` worktree into `dev`. Don't push and don't touch `m
    - `git -C "$root" branch --show-current` must be `dev`. `git -C "$root" status --porcelain` must be empty, ignoring untracked files under `.claude/worktrees/`. Otherwise stop and tell the user.
    - Run `git -C "$root" merge --ff-only feature/<name>`. If that fails because `dev` moved, go back to step 3.
 
-6. **Report.**
+6. **Stop the worktree's Docker stack.** Compose names the project after the worktree folder, so this removes only this worktree's containers, network, DB volume and built image. It does nothing if the stack isn't running:
+   ```
+   docker compose -p <name> down -v --rmi local
+   ```
+
+7. **Report.**
    - The merged commits (`git log --oneline <old-dev>..dev`) and the test results.
    - The cleanup commands for the user to run from the main checkout once this session is closed:
      ```
-     docker compose -f .claude/worktrees/<name>/docker-compose.dev.yml down -v
      git worktree remove .claude/worktrees/<name>
      git branch -d feature/<name>
      ```

@@ -18,10 +18,9 @@ Build this task end to end in an isolated worktree and merge it into `dev` witho
    - Add or extend tests: model tests in `frontend/tests/`, and `*Test`/`*IT` in the backend.
    - Make small conventional commits.
 
-3. **Finish.** Follow steps 2–5 of `.claude/skills/finish-feature/SKILL.md` (commit, rebase on `dev`, verify, fast-forward `dev`).
+3. **Finish.** Follow steps 2–6 of `.claude/skills/finish-feature/SKILL.md` (commit, rebase on `dev`, verify, fast-forward `dev`, stop the worktree's Docker stack).
 
 4. **Clean up.**
-   - If you started a Docker stack, run `docker compose -f docker-compose.dev.yml down -v` in the worktree.
    - Call `ExitWorktree` with action `remove`.
    - Then run `git branch -d feature/<name>` in the main checkout.
 
