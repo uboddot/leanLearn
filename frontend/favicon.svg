@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- outline: the head shapes drawn once with a thick dark stroke, then filled on top -->
+  <g fill="#2f7a3a" stroke="#2f7a3a" stroke-width="5" stroke-linejoin="round">
+    <circle cx="20" cy="22" r="11"/>
+    <circle cx="53" cy="29" r="5.5"/>
+    <path d="M7 42 C5 30 11 25 22 26 L50 28 C58 28 61 32 60 37 C59 41 55 42 50 42 L16 44 Z"/>
+    <path d="M9 44 L52 43 C57 43 58 47 55 50 C50 54 20 56 12 53 C8 51 7 47 9 44 Z"/>
+  </g>
+  <!-- head and long snout -->
+  <circle cx="20" cy="22" r="11" fill="#6cc46f"/>
+  <circle cx="53" cy="29" r="5.5" fill="#6cc46f"/>
+  <path d="M7 42 C5 30 11 25 22 26 L50 28 C58 28 61 32 60 37 C59 41 55 42 50 42 L16 44 Z" fill="#6cc46f"/>
+  <!-- lighter lower jaw -->
+  <path d="M9 44 L52 43 C57 43 58 47 55 50 C50 54 20 56 12 53 C8 51 7 47 9 44 Z" fill="#a6e6a3"/>
+  <!-- scales on the snout -->
+  <ellipse cx="31" cy="31" rx="2" ry="1.3" fill="#4fa555"/>
+  <ellipse cx="38.5" cy="31.5" rx="2" ry="1.3" fill="#4fa555"/>
+  <ellipse cx="46" cy="32" rx="2" ry="1.3" fill="#4fa555"/>
+  <!-- big eye looking forward -->
+  <circle cx="20" cy="21" r="7.5" fill="#fff"/>
+  <circle cx="22.5" cy="21" r="4.6" fill="#1d2b1f"/>
+  <circle cx="24.2" cy="19" r="1.7" fill="#fff"/>
+  <!-- nostril -->
+  <ellipse cx="54.5" cy="28" rx="1.8" ry="1.3" fill="#2f7a3a"/>
+  <!-- blushing cheek -->
+  <ellipse cx="13.5" cy="47" rx="3.6" ry="2.3" fill="#ff8fa6" opacity="0.85"/>
+  <!-- little teeth -->
+  <path d="M23 43.7 L27 43.5 L25 47.3 Z M32 43.3 L36 43.1 L34 46.9 Z M41 42.9 L45 42.7 L43 46.5 Z" fill="#fff" stroke="#2f7a3a" stroke-width="0.7" stroke-linejoin="round"/>
+  <!-- grin, curling up at the back -->
+  <path d="M12.5 40 Q13 44.5 17.5 43.8 L51 42.2" fill="none" stroke="#1d2b1f" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
