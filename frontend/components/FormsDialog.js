@@ -4,7 +4,10 @@ import { linkCSS } from "./util.js";
 
 linkCSS("FormsDialog.css");
 
-/** modal with the forms of a saved word; Escape, the close button or the backdrop close it */
+/**
+ * modal with the forms of a saved word, with its translation unless that is null;
+ * Escape, the close button or the backdrop close it
+ */
 export function FormsDialog({ voci, forms, onClose }) {
   return h(
     "dialog",
@@ -25,7 +28,8 @@ export function FormsDialog({ voci, forms, onClose }) {
           "h2",
           { id: "forms-dialog-title", class: "forms-dialog__title" },
           voci.original,
-          h("span", { class: "forms-dialog__translation" }, voci.translation),
+          voci.translation != null &&
+            h("span", { class: "forms-dialog__translation" }, voci.translation),
         ),
         h(
           "button",

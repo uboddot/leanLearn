@@ -17,7 +17,7 @@
   margin-bottom: var(--space-s);
 }
 
-.forms__option {
+.forms .forms__option {
   padding: var(--space-s) var(--space-m);
   border: 1px solid var(--color-secondary);
   border-radius: var(--radius);
@@ -27,7 +27,7 @@
   cursor: pointer;
 }
 
-.forms__option[aria-pressed="true"] {
+.forms .forms__option[aria-pressed="true"] {
   background-color: var(--color-secondary);
   color: var(--color-on-primary);
 }

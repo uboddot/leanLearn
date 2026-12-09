@@ -1,4 +1,5 @@
 import { State } from "../laf/index.js";
+import { createSavedWordForms } from "./FormsModel.js";
 
 export const LEVELS = [
   { level: 1, label: "Unknown" },
@@ -26,9 +27,10 @@ function shuffleCopy(items) {
  *   getVocis: () => Promise<object[]>,
  *   practiceVoci: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
  * }} service
+ * @param {{forms: (lang: string, word: string) => Promise<object[]>}} [dictionary] for the forms of a word
  * @param {(items: object[]) => object[]} shuffle injectable for tests
  */
-export function createPracticeModel(service, shuffle = shuffleCopy) {
+export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) {
   const words = new State([]); // all words of the user, for the counts per level
   const level = new State(null); // the level being practiced, null while choosing
   const queue = new State([]); // the words of the running session
@@ -37,6 +39,7 @@ export function createPracticeModel(service, shuffle = shuffleCopy) {
   const busy = new State(false);
   const results = new State(NO_RESULTS);
   const error = new State(null);
+  const forms = createSavedWordForms(dictionary);
 
   /** "choose" | "practice" | "done" */
   const phase = () => {
@@ -46,6 +49,19 @@ export function createPracticeModel(service, shuffle = shuffleCopy) {
   const current = () => queue.subscribe()[index.subscribe()] ?? null;
   const countAt = (lvl) => words.subscribe().filter((w) => w.level === lvl).length;
   const progress = () => `${index.subscribe() + 1} / ${queue.subscribe().length}`;
+
+  /** {voci, forms} of the shown forms or null; the translation stays hidden until revealed */
+  const shownForms = () => {
+    const shown = forms.shown.subscribe();
+    if (!shown || revealed.subscribe()) return shown;
+    return { ...shown, voci: { ...shown.voci, translation: null } };
+  };
+
+  /** shows the forms of the current word; resolves once they are loaded */
+  async function showForms() {
+    const word = queue.peek()[index.peek()];
+    if (word) await forms.show(word);
+  }
 
   async function load() {
     try {
@@ -100,6 +116,7 @@ export function createPracticeModel(service, shuffle = shuffleCopy) {
   }
 
   function clear() {
+    forms.clear();
     back();
     words.update([]);
     results.update(NO_RESULTS);
@@ -116,11 +133,14 @@ export function createPracticeModel(service, shuffle = shuffleCopy) {
     current,
     countAt,
     progress,
+    shownForms,
     load,
     start,
     reveal,
     answer,
     back,
+    showForms,
+    closeForms: forms.close,
     clear,
   };
 }

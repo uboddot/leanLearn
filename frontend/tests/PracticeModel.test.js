@@ -28,7 +28,7 @@ function fakeService(calls = []) {
 }
 
 async function loaded(service = fakeService()) {
-  const model = createPracticeModel(service, keepOrder);
+  const model = createPracticeModel(service, {}, keepOrder);
   await model.load();
   return model;
 }
@@ -49,7 +49,7 @@ test("load sets error when the service fails", async () => {
 
 test("start practices only the words of the chosen level, shuffled", async () => {
   let shuffled;
-  const model = createPracticeModel(fakeService(), (items) => {
+  const model = createPracticeModel(fakeService(), {}, (items) => {
     shuffled = items;
     return [...items].reverse();
   });
@@ -110,7 +110,7 @@ test("after the last word the summary counts the answers", async () => {
 });
 
 test("answer keeps the word and sets error on failure", async () => {
-  const model = createPracticeModel({ getVocis: async () => words, practiceVoci: failing }, keepOrder);
+  const model = createPracticeModel({ getVocis: async () => words, practiceVoci: failing }, {}, keepOrder);
   await model.load();
   model.start(1);
   model.reveal();
@@ -145,4 +145,44 @@ test("back returns to choosing, clear also drops the words", async () => {
 
   model.clear();
   assert.equal(model.countAt(1), 0);
+});
+
+test("showForms shows the current word and hides its translation until revealed", async () => {
+  const asked = [];
+  const model = createPracticeModel(
+    fakeService(),
+    {
+      forms: async (lang, word) => {
+        asked.push(word);
+        return [];
+      },
+    },
+    keepOrder,
+  );
+  await model.load();
+  model.start(1);
+
+  await model.showForms();
+
+  assert.deepEqual(asked, ["danke"]);
+  assert.equal(model.shownForms().voci.original, "danke");
+  assert.equal(model.shownForms().voci.translation, null);
+  model.reveal();
+  assert.equal(model.shownForms().voci.translation, "kiitos");
+
+  model.closeForms();
+  assert.equal(model.shownForms(), null);
+});
+
+test("showForms does nothing without a current word, clear closes the forms", async () => {
+  const model = createPracticeModel(fakeService(), { forms: async () => [] }, keepOrder);
+  await model.load();
+
+  await model.showForms();
+  assert.equal(model.shownForms(), null);
+
+  model.start(1);
+  await model.showForms();
+  model.clear();
+  assert.equal(model.shownForms(), null);
 });

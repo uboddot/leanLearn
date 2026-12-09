@@ -25,7 +25,7 @@ import * as vociService from "./services/vociService.js";
 const auth = createAuthModel(authService);
 const nav = createNavModel(location.hash);
 const vociList = createVociListModel(vociService, dictionaryService);
-const practice = createPracticeModel(vociService);
+const practice = createPracticeModel(vociService, dictionaryService);
 const search = createSearchModel(dictionaryService, vociList);
 
 // the result page has its own hash, so nav links and the browser's back button leave it

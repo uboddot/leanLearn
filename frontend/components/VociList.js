@@ -72,7 +72,7 @@ export function VociList() {
       ),
     ),
     () => {
-      const shown = model.shownForms.subscribe();
+      const shown = model.shownForms();
       return shown && modal(h(FormsDialog, { ...shown, onClose: model.closeForms }));
     },
   );

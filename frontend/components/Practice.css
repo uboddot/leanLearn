@@ -101,6 +101,12 @@
   border-color: var(--color-success);
 }
 
+.practice .practice__forms {
+  padding: 0;
+  border: none;
+  color: var(--color-accent);
+}
+
 .practice .practice__back {
   border: none;
   color: var(--color-text-muted);

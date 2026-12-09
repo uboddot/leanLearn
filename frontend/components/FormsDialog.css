@@ -39,7 +39,7 @@
   font-weight: normal;
 }
 
-.forms-dialog__close {
+.forms-dialog .forms-dialog__close {
   margin-left: auto;
   padding: 0 var(--space-s);
   border: none;
@@ -51,6 +51,6 @@
   cursor: pointer;
 }
 
-.forms-dialog__close:hover {
+.forms-dialog .forms-dialog__close:hover {
   color: var(--color-text);
 }

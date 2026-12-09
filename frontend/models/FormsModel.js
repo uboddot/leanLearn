@@ -247,3 +247,33 @@ export function createFormsModel(service, lang, entry) {
     selectVoice: (v) => voice.update(v),
   };
 }
+
+/**
+ * Which saved word's forms are shown, e.g. in a modal. Keeps one forms model per word, so a
+ * word's forms load only once.
+ * @param {{forms: (lang: string, word: string) => Promise<object[]>}} service
+ */
+export function createSavedWordForms(service) {
+  const shown = new State(null); // {voci, forms} whose forms are shown, or null
+  let byWord = new Map();
+
+  /** shows the forms of a saved word; resolves once they are loaded */
+  async function show(voci) {
+    const word = voci.original;
+    if (!byWord.has(word)) byWord.set(word, createFormsModel(service, LANG, { word, lemma: word }));
+    const forms = byWord.get(word);
+    shown.update({ voci, forms });
+    await forms.show();
+  }
+
+  function close() {
+    shown.update(null);
+  }
+
+  function clear() {
+    close();
+    byWord = new Map();
+  }
+
+  return { shown, show, close, clear };
+}

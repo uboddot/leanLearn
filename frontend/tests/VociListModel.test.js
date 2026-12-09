@@ -154,17 +154,17 @@ test("showForms loads every part of speech of a saved word once", async () => {
   const voci = { id: "1", original: "kuusi", translation: "spruce" };
 
   await model.showForms(voci);
-  const { forms } = model.shownForms.peek();
+  const { forms } = model.shownForms();
 
-  assert.equal(model.shownForms.peek().voci, voci);
+  assert.equal(model.shownForms().voci, voci);
   assert.deepEqual(forms.posOptions(), ["noun", "num"]);
   assert.equal(forms.selectedPos(), "noun");
   assert.equal(forms.isLookedUp("kuusi"), true);
 
   model.closeForms();
-  assert.equal(model.shownForms.peek(), null);
+  assert.equal(model.shownForms(), null);
   await model.showForms(voci);
-  assert.equal(model.shownForms.peek().forms, forms);
+  assert.equal(model.shownForms().forms, forms);
   assert.deepEqual(calls, [["fi", "kuusi"]]);
 });
 
@@ -174,5 +174,5 @@ test("clear closes the forms", async () => {
 
   model.clear();
 
-  assert.equal(model.shownForms.peek(), null);
+  assert.equal(model.shownForms(), null);
 });
