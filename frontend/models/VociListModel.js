@@ -26,14 +26,29 @@ export function createVociListModel(service) {
     }
   }
 
+  /**
+   * Saves a word and appends it to the list. Throws if the service fails.
+   * @param {{original: string, translation: string}} voci
+   */
+  async function addWord(voci) {
+    const created = await service.createVoci(voci);
+    vocis.update([...vocis.peek(), created]);
+    return created;
+  }
+
+  /** @returns {boolean} whether this exact word and translation is in the list */
+  const contains = (original, translation) =>
+    vocis
+      .subscribe()
+      .some((voci) => voci.original === original && voci.translation === translation);
+
   async function add() {
     if (!canAdd()) return;
     try {
-      const created = await service.createVoci({
+      await addWord({
         original: original.peek().trim(),
         translation: translation.peek().trim(),
       });
-      vocis.update([...vocis.peek(), created]);
       original.update("");
       translation.update("");
       error.update(null);
@@ -59,5 +74,17 @@ export function createVociListModel(service) {
     translation.update("");
   }
 
-  return { vocis, error, original, translation, canAdd, load, add, remove, clear };
+  return {
+    vocis,
+    error,
+    original,
+    translation,
+    canAdd,
+    contains,
+    load,
+    add,
+    addWord,
+    remove,
+    clear,
+  };
 }

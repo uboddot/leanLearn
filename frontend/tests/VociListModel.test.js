@@ -110,3 +110,29 @@ test("remove sets error on failure and keeps the entry", async () => {
   assert.equal(model.error.peek(), "offline");
   assert.deepEqual(model.vocis.peek(), words);
 });
+
+test("addWord appends the created word and keeps the inputs", async () => {
+  const model = createVociListModel({ createVoci: async (voci) => ({ id: "2", ...voci }) });
+  model.original.update("typing");
+
+  const created = await model.addWord({ original: "talo", translation: "house" });
+
+  assert.deepEqual(created, { id: "2", original: "talo", translation: "house" });
+  assert.deepEqual(model.vocis.peek(), [created]);
+  assert.equal(model.original.peek(), "typing");
+});
+
+test("addWord throws when the service fails", async () => {
+  const model = createVociListModel({ createVoci: failing });
+
+  await assert.rejects(model.addWord({ original: "talo", translation: "house" }), /offline/);
+  assert.deepEqual(model.vocis.peek(), []);
+});
+
+test("contains matches word and translation", async () => {
+  const model = createVociListModel({ getVocis: async () => words });
+  await model.load();
+
+  assert.equal(model.contains("danke", "kiitos"), true);
+  assert.equal(model.contains("danke", "bitte"), false);
+});
