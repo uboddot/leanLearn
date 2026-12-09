@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
 import com.leanLearn.backend.model.CreateVociRequest;
+import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.VociDTO;
 import com.leanLearn.backend.services.JwtService;
 import com.leanLearn.backend.services.VociService;
@@ -37,6 +39,11 @@ import jakarta.servlet.http.Cookie;
 @Import({SecurityConfig.class, JwtService.class})
 @TestPropertySource(properties = "app.jwt.secret=" + AuthControllerTest.SECRET)
 class VociControllerTest {
+
+    private static final Instant AT = Instant.parse("2026-12-09T12:00:00Z");
+    private static final VociDTO DANKE = new VociDTO("1", "danke", "kiitos", 1, AT);
+    private static final String DANKE_JSON = "{\"id\":\"1\",\"original\":\"danke\",\"translation\":\"kiitos\","
+            + "\"level\":1,\"levelChangedAt\":\"2026-12-09T12:00:00Z\"}";
 
     @Autowired
     private MockMvc mockMvc;
@@ -52,12 +59,12 @@ class VociControllerTest {
     }
 
     @Test
-    void getAllReturnsWords() throws Exception {
-        when(vociService.getAll()).thenReturn(List.of(new VociDTO("1", "danke", "kiitos")));
+    void getAllReturnsTheWordsOfTheLoggedInUser() throws Exception {
+        when(vociService.getAll("u1")).thenReturn(List.of(DANKE));
 
         mockMvc.perform(get("/api/voci").cookie(loginCookie()))
                 .andExpect(status().isOk())
-                .andExpect(content().json("[{\"id\":\"1\",\"original\":\"danke\",\"translation\":\"kiitos\"}]"));
+                .andExpect(content().json("[" + DANKE_JSON + "]"));
     }
 
     @Test
@@ -67,15 +74,14 @@ class VociControllerTest {
 
     @Test
     void createReturnsCreatedWord() throws Exception {
-        when(vociService.create(new CreateVociRequest("danke", "kiitos")))
-                .thenReturn(new VociDTO("1", "danke", "kiitos"));
+        when(vociService.create("u1", new CreateVociRequest("danke", "kiitos"))).thenReturn(DANKE);
 
         mockMvc.perform(post("/api/voci")
                         .cookie(loginCookie())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"original\":\"danke\",\"translation\":\"kiitos\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(content().json("{\"id\":\"1\",\"original\":\"danke\",\"translation\":\"kiitos\"}"));
+                .andExpect(content().json(DANKE_JSON));
     }
 
     @Test
@@ -86,7 +92,7 @@ class VociControllerTest {
                         .content("{\"original\":\"  \",\"translation\":\"kiitos\"}"))
                 .andExpect(status().isBadRequest());
 
-        verify(vociService, never()).create(any());
+        verify(vociService, never()).create(any(), any());
     }
 
     @Test
@@ -96,7 +102,7 @@ class VociControllerTest {
                         .content("{\"original\":\"danke\",\"translation\":\"kiitos\"}"))
                 .andExpect(status().isUnauthorized());
 
-        verify(vociService, never()).create(any());
+        verify(vociService, never()).create(any(), any());
     }
 
     @Test
@@ -104,12 +110,12 @@ class VociControllerTest {
         mockMvc.perform(delete("/api/voci/1").cookie(loginCookie()))
                 .andExpect(status().isNoContent());
 
-        verify(vociService).delete("1");
+        verify(vociService).delete("u1", "1");
     }
 
     @Test
     void deleteReturnsNotFoundForUnknownId() throws Exception {
-        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND)).when(vociService).delete("missing");
+        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND)).when(vociService).delete("u1", "missing");
 
         mockMvc.perform(delete("/api/voci/missing").cookie(loginCookie()))
                 .andExpect(status().isNotFound());
@@ -120,6 +126,63 @@ class VociControllerTest {
         mockMvc.perform(delete("/api/voci/1"))
                 .andExpect(status().isUnauthorized());
 
-        verify(vociService, never()).delete(any());
+        verify(vociService, never()).delete(any(), any());
+    }
+
+    @Test
+    void practiceReturnsTheUpdatedWord() throws Exception {
+        when(vociService.practice("u1", "1", PracticeResult.KNOWN))
+                .thenReturn(new VociDTO("1", "danke", "kiitos", 2, AT));
+
+        mockMvc.perform(post("/api/voci/1/practice")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"result\":\"KNOWN\"}"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"id\":\"1\",\"level\":2}"));
+    }
+
+    @Test
+    void practiceRejectsMissingResult() throws Exception {
+        mockMvc.perform(post("/api/voci/1/practice")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verify(vociService, never()).practice(any(), any(), any());
+    }
+
+    @Test
+    void practiceRejectsUnknownResult() throws Exception {
+        mockMvc.perform(post("/api/voci/1/practice")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"result\":\"MAYBE\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(vociService, never()).practice(any(), any(), any());
+    }
+
+    @Test
+    void practiceReturnsNotFoundForUnknownId() throws Exception {
+        when(vociService.practice("u1", "missing", PracticeResult.RESET))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        mockMvc.perform(post("/api/voci/missing/practice")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"result\":\"RESET\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void practiceWithoutLoginIsUnauthorized() throws Exception {
+        mockMvc.perform(post("/api/voci/1/practice")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"result\":\"KNOWN\"}"))
+                .andExpect(status().isUnauthorized());
+
+        verify(vociService, never()).practice(any(), any(), any());
     }
 }

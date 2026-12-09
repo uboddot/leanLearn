@@ -1,54 +1,147 @@
 package com.leanLearn.backend.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.model.CreateVociRequest;
+import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.Voci;
 import com.leanLearn.backend.model.VociDTO;
 import com.leanLearn.backend.repository.VociRepository;
 
 class VociServiceTest {
 
+    private static final Instant LONG_AGO = Instant.parse("2020-01-01T00:00:00Z");
+
     private final VociRepository vociRepository = mock(VociRepository.class);
     private final VociService vociService = new VociService(vociRepository);
 
-    @Test
-    void createStripsValuesAndReturnsDto() {
+    @BeforeEach
+    void saveReturnsArgument() {
         when(vociRepository.save(any(Voci.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    }
 
-        VociDTO created = vociService.create(new CreateVociRequest("  danke ", " kiitos  "));
+    private Voci wordAtLevel(int level) {
+        Voci voci = new Voci("u1", "danke", "kiitos", LONG_AGO);
+        voci.setLevel(level, LONG_AGO);
+        when(vociRepository.findByIdAndUserId("1", "u1")).thenReturn(Optional.of(voci));
+        return voci;
+    }
+
+    @Test
+    void getAllReturnsTheWordsOfTheUser() {
+        when(vociRepository.findByUserIdOrderByOriginalAsc("u1"))
+                .thenReturn(List.of(new Voci("u1", "danke", "kiitos", LONG_AGO)));
+
+        List<VociDTO> words = vociService.getAll("u1");
+
+        assertEquals(1, words.size());
+        assertEquals("danke", words.getFirst().original());
+    }
+
+    @Test
+    void createStripsValuesAndStartsAtLevelOne() {
+        Instant before = Instant.now();
+
+        VociDTO created = vociService.create("u1", new CreateVociRequest("  danke ", " kiitos  "));
 
         assertEquals("danke", created.original());
         assertEquals("kiitos", created.translation());
+        assertEquals(Voci.MIN_LEVEL, created.level());
+        assertFalse(created.levelChangedAt().isBefore(before));
     }
 
     @Test
-    void deleteRemovesExistingWord() {
-        when(vociRepository.existsById("1")).thenReturn(true);
+    void createSetsTheOwner() {
+        vociService.create("u1", new CreateVociRequest("danke", "kiitos"));
 
-        vociService.delete("1");
-
-        verify(vociRepository).deleteById("1");
+        verify(vociRepository).save(argThat(v -> "u1".equals(v.getUserId())));
     }
 
     @Test
-    void deleteThrowsNotFoundForUnknownId() {
-        when(vociRepository.existsById("missing")).thenReturn(false);
+    void deleteRemovesOwnWord() {
+        Voci voci = wordAtLevel(1);
 
-        ResponseStatusException e = assertThrows(ResponseStatusException.class,
-                () -> vociService.delete("missing"));
+        vociService.delete("u1", "1");
+
+        verify(vociRepository).delete(voci);
+    }
+
+    @Test
+    void deleteThrowsNotFoundForUnknownOrForeignWord() {
+        when(vociRepository.findByIdAndUserId("1", "u2")).thenReturn(Optional.empty());
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> vociService.delete("u2", "1"));
 
         assertEquals(HttpStatus.NOT_FOUND, e.getStatusCode());
-        verify(vociRepository, never()).deleteById(any());
+        verify(vociRepository, never()).delete(any());
+    }
+
+    @Test
+    void knownMovesUpOneLevelAndStampsTime() {
+        wordAtLevel(2);
+
+        VociDTO practiced = vociService.practice("u1", "1", PracticeResult.KNOWN);
+
+        assertEquals(3, practiced.level());
+        assertTrue(practiced.levelChangedAt().isAfter(LONG_AGO));
+    }
+
+    @Test
+    void knownStaysAtMaxLevel() {
+        wordAtLevel(Voci.MAX_LEVEL);
+
+        VociDTO practiced = vociService.practice("u1", "1", PracticeResult.KNOWN);
+
+        assertEquals(Voci.MAX_LEVEL, practiced.level());
+        assertTrue(practiced.levelChangedAt().isAfter(LONG_AGO));
+    }
+
+    @Test
+    void resetGoesBackToLevelOne() {
+        wordAtLevel(3);
+
+        VociDTO practiced = vociService.practice("u1", "1", PracticeResult.RESET);
+
+        assertEquals(Voci.MIN_LEVEL, practiced.level());
+        assertTrue(practiced.levelChangedAt().isAfter(LONG_AGO));
+    }
+
+    @Test
+    void stayKeepsLevelAndTime() {
+        wordAtLevel(3);
+
+        VociDTO practiced = vociService.practice("u1", "1", PracticeResult.STAY);
+
+        assertEquals(3, practiced.level());
+        assertEquals(LONG_AGO, practiced.levelChangedAt());
+        verify(vociRepository, never()).save(any());
+    }
+
+    @Test
+    void practiceThrowsNotFoundForForeignWord() {
+        when(vociRepository.findByIdAndUserId("1", "u2")).thenReturn(Optional.empty());
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> vociService.practice("u2", "1", PracticeResult.KNOWN));
+
+        assertEquals(HttpStatus.NOT_FOUND, e.getStatusCode());
     }
 }

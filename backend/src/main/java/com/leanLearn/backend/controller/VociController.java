@@ -3,6 +3,7 @@ package com.leanLearn.backend.controller;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
 import com.leanLearn.backend.model.CreateVociRequest;
+import com.leanLearn.backend.model.PracticeRequest;
 import com.leanLearn.backend.model.VociDTO;
 import com.leanLearn.backend.services.VociService;
 
@@ -29,7 +31,8 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/voci")
-@Tag(name = "Voci", description = "Vocabulary words")
+@Tag(name = "Voci", description = "Vocabulary words of the logged in user, each with a level from 1 (unknown) "
+        + "to 4 (well practiced)")
 @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
 public class VociController {
 
@@ -40,35 +43,53 @@ public class VociController {
     }
 
     @GetMapping
-    @Operation(summary = "Get all words", description = "Returns all vocabulary words with their translation")
+    @Operation(summary = "Get my words", description = "Returns the words of the logged in user, sorted by word")
     @ApiResponse(responseCode = "200", description = "List of words",
             content = @Content(mediaType = "application/json",
                     array = @ArraySchema(schema = @Schema(implementation = VociDTO.class))))
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
-    public List<VociDTO> getAll() {
-        return vociService.getAll();
+    public List<VociDTO> getAll(@Parameter(hidden = true) @AuthenticationPrincipal String userId) {
+        return vociService.getAll(userId);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Add a word", description = "Creates a vocabulary word with its translation")
+    @Operation(summary = "Add a word", description = "Creates a word for the logged in user at level 1")
     @ApiResponse(responseCode = "201", description = "Word created",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = VociDTO.class)))
     @ApiResponse(responseCode = "400", description = "Original or translation is blank or too long",
             content = @Content)
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
-    public VociDTO create(@Valid @RequestBody CreateVociRequest request) {
-        return vociService.create(request);
+    public VociDTO create(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
+            @Valid @RequestBody CreateVociRequest request) {
+        return vociService.create(userId, request);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Delete a word", description = "Deletes the vocabulary word with the given id")
+    @Operation(summary = "Delete a word", description = "Deletes the word with the given id")
     @ApiResponse(responseCode = "204", description = "Word deleted", content = @Content)
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
-    @ApiResponse(responseCode = "404", description = "No word with this id", content = @Content)
-    public void delete(@Parameter(description = "Id of the word") @PathVariable String id) {
-        vociService.delete(id);
+    @ApiResponse(responseCode = "404", description = "The user has no word with this id", content = @Content)
+    public void delete(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
+            @Parameter(description = "Id of the word") @PathVariable String id) {
+        vociService.delete(userId, id);
+    }
+
+    @PostMapping("/{id}/practice")
+    @Operation(summary = "Answer a practiced word",
+            description = "KNOWN moves the word up one level (at most 4), STAY keeps its level, RESET puts it "
+                    + "back to level 1. KNOWN and RESET also set levelChangedAt to now.")
+    @ApiResponse(responseCode = "200", description = "The word with its new level",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = VociDTO.class)))
+    @ApiResponse(responseCode = "400", description = "Result is missing or unknown", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
+    @ApiResponse(responseCode = "404", description = "The user has no word with this id", content = @Content)
+    public VociDTO practice(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
+            @Parameter(description = "Id of the word") @PathVariable String id,
+            @Valid @RequestBody PracticeRequest request) {
+        return vociService.practice(userId, id, request.result());
     }
 }
