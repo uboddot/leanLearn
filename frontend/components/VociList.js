@@ -40,6 +40,11 @@ export function VociList() {
         h(
           "li",
           { class: "voci-list__item" },
+          h(
+            "span",
+            { class: "level-badge", "data-level": voci.level, title: `Level ${voci.level} of 4` },
+            voci.level,
+          ),
           h("span", {}, voci.original),
           h("span", { class: "voci-list__translation" }, voci.translation),
           h(

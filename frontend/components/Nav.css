@@ -1,0 +1,22 @@
+.nav {
+  width: min(100% - 2 * var(--space-m), 30rem);
+  display: flex;
+  gap: var(--space-s);
+  margin-bottom: var(--space-m);
+  font-family: var(--font);
+}
+
+.nav__link {
+  flex: 1;
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
+  text-align: center;
+  text-decoration: none;
+}
+
+.nav__link[aria-current="page"] {
+  background-color: var(--color-secondary);
+  color: var(--color-on-primary);
+}

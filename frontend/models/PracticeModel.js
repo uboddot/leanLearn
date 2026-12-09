@@ -1,0 +1,126 @@
+import { State } from "../laf/index.js";
+
+export const LEVELS = [
+  { level: 1, label: "Unknown" },
+  { level: 2, label: "Learning" },
+  { level: 3, label: "Familiar" },
+  { level: 4, label: "Well practiced" },
+];
+
+const NO_RESULTS = { KNOWN: 0, STAY: 0, RESET: 0 };
+
+/** Fisher-Yates shuffle into a new array. */
+function shuffleCopy(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Presentation model of the practice page: choose a level, go through its words
+ * in random order, then see a summary.
+ * @param {{
+ *   getVocis: () => Promise<object[]>,
+ *   practiceVoci: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
+ * }} service
+ * @param {(items: object[]) => object[]} shuffle injectable for tests
+ */
+export function createPracticeModel(service, shuffle = shuffleCopy) {
+  const words = new State([]); // all words of the user, for the counts per level
+  const level = new State(null); // the level being practiced, null while choosing
+  const queue = new State([]); // the words of the running session
+  const index = new State(0);
+  const revealed = new State(false);
+  const busy = new State(false);
+  const results = new State(NO_RESULTS);
+  const error = new State(null);
+
+  /** "choose" | "practice" | "done" */
+  const phase = () => {
+    if (level.subscribe() === null) return "choose";
+    return index.subscribe() < queue.subscribe().length ? "practice" : "done";
+  };
+  const current = () => queue.subscribe()[index.subscribe()] ?? null;
+  const countAt = (lvl) => words.subscribe().filter((w) => w.level === lvl).length;
+  const progress = () => `${index.subscribe() + 1} / ${queue.subscribe().length}`;
+
+  async function load() {
+    try {
+      words.update(await service.getVocis());
+      error.update(null);
+    } catch (e) {
+      error.update(e.message);
+    }
+  }
+
+  function start(lvl) {
+    const selected = words.peek().filter((w) => w.level === lvl);
+    if (selected.length === 0) return;
+    queue.update(shuffle(selected));
+    index.update(0);
+    revealed.update(false);
+    results.update(NO_RESULTS);
+    error.update(null);
+    level.update(lvl);
+  }
+
+  function reveal() {
+    revealed.update(true);
+  }
+
+  /** @param {"KNOWN" | "STAY" | "RESET"} result */
+  async function answer(result) {
+    const word = queue.peek()[index.peek()];
+    if (!word || !revealed.peek() || busy.peek()) return;
+    busy.update(true);
+    try {
+      const updated = await service.practiceVoci(word.id, result);
+      words.update(words.peek().map((w) => (w.id === updated.id ? updated : w)));
+      results.update({ ...results.peek(), [result]: results.peek()[result] + 1 });
+      error.update(null);
+      revealed.update(false);
+      index.update(index.peek() + 1);
+    } catch (e) {
+      error.update(e.message);
+    } finally {
+      busy.update(false);
+    }
+  }
+
+  /** Back to choosing a level, from a running session or the summary. */
+  function back() {
+    level.update(null);
+    queue.update([]);
+    index.update(0);
+    revealed.update(false);
+    error.update(null);
+  }
+
+  function clear() {
+    back();
+    words.update([]);
+    results.update(NO_RESULTS);
+  }
+
+  return {
+    words,
+    level,
+    revealed,
+    busy,
+    results,
+    error,
+    phase,
+    current,
+    countAt,
+    progress,
+    load,
+    start,
+    reveal,
+    answer,
+    back,
+    clear,
+  };
+}

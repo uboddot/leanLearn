@@ -1,4 +1,12 @@
-/** @typedef {{id: string, original: string, translation: string}} Voci */
+/**
+ * @typedef {{
+ *   id: string,
+ *   original: string,
+ *   translation: string,
+ *   level: number,
+ *   levelChangedAt: string,
+ * }} Voci level 1 (unknown) ... 4 (well practiced), levelChangedAt is an ISO timestamp
+ */
 
 async function request(url, options) {
   const response = await fetch(url, options);
@@ -29,4 +37,18 @@ export async function createVoci(voci) {
 /** @param {string} id */
 export async function deleteVoci(id) {
   await request(`/api/voci/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/**
+ * @param {string} id
+ * @param {"KNOWN" | "STAY" | "RESET"} result
+ * @returns {Promise<Voci>} the word with its new level
+ */
+export async function practiceVoci(id, result) {
+  const response = await request(`/api/voci/${encodeURIComponent(id)}/practice`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ result }),
+  });
+  return response.json();
 }

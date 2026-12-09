@@ -1,0 +1,148 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createPracticeModel } from "../models/PracticeModel.js";
+
+const words = [
+  { id: "1", original: "danke", translation: "kiitos", level: 1 },
+  { id: "2", original: "Haus", translation: "talo", level: 1 },
+  { id: "3", original: "gut", translation: "hyvä", level: 3 },
+];
+
+const keepOrder = (items) => [...items];
+
+const failing = async () => {
+  throw new Error("offline");
+};
+
+/** A service whose practiceVoci applies the level rules like the backend. */
+function fakeService(calls = []) {
+  return {
+    getVocis: async () => words,
+    practiceVoci: async (id, result) => {
+      calls.push([id, result]);
+      const word = words.find((w) => w.id === id);
+      const level = { KNOWN: Math.min(word.level + 1, 4), STAY: word.level, RESET: 1 }[result];
+      return { ...word, level };
+    },
+  };
+}
+
+async function loaded(service = fakeService()) {
+  const model = createPracticeModel(service, keepOrder);
+  await model.load();
+  return model;
+}
+
+test("load counts the words per level", async () => {
+  const model = await loaded();
+  assert.equal(model.phase(), "choose");
+  assert.equal(model.countAt(1), 2);
+  assert.equal(model.countAt(2), 0);
+  assert.equal(model.countAt(3), 1);
+});
+
+test("load sets error when the service fails", async () => {
+  const model = createPracticeModel({ getVocis: failing });
+  await model.load();
+  assert.equal(model.error.peek(), "offline");
+});
+
+test("start practices only the words of the chosen level, shuffled", async () => {
+  let shuffled;
+  const model = createPracticeModel(fakeService(), (items) => {
+    shuffled = items;
+    return [...items].reverse();
+  });
+  await model.load();
+
+  model.start(1);
+
+  assert.deepEqual(shuffled.map((w) => w.id), ["1", "2"]);
+  assert.equal(model.phase(), "practice");
+  assert.equal(model.current().id, "2");
+  assert.equal(model.progress(), "1 / 2");
+  assert.equal(model.revealed.peek(), false);
+});
+
+test("start ignores a level without words", async () => {
+  const model = await loaded();
+  model.start(2);
+  assert.equal(model.phase(), "choose");
+});
+
+test("answer does nothing before the translation is revealed", async () => {
+  const calls = [];
+  const model = await loaded(fakeService(calls));
+  model.start(1);
+
+  await model.answer("KNOWN");
+
+  assert.deepEqual(calls, []);
+  assert.equal(model.current().id, "1");
+});
+
+test("answer sends the result, updates the level and moves on", async () => {
+  const calls = [];
+  const model = await loaded(fakeService(calls));
+  model.start(1);
+  model.reveal();
+
+  await model.answer("KNOWN");
+
+  assert.deepEqual(calls, [["1", "KNOWN"]]);
+  assert.equal(model.countAt(1), 1);
+  assert.equal(model.countAt(2), 1);
+  assert.equal(model.current().id, "2");
+  assert.equal(model.revealed.peek(), false);
+  assert.equal(model.busy.peek(), false);
+});
+
+test("after the last word the summary counts the answers", async () => {
+  const model = await loaded();
+  model.start(1);
+  model.reveal();
+  await model.answer("STAY");
+  model.reveal();
+  await model.answer("RESET");
+
+  assert.equal(model.phase(), "done");
+  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 1, RESET: 1 });
+});
+
+test("answer keeps the word and sets error on failure", async () => {
+  const model = createPracticeModel({ getVocis: async () => words, practiceVoci: failing }, keepOrder);
+  await model.load();
+  model.start(1);
+  model.reveal();
+
+  await model.answer("KNOWN");
+
+  assert.equal(model.error.peek(), "offline");
+  assert.equal(model.current().id, "1");
+  assert.equal(model.revealed.peek(), true);
+  assert.equal(model.busy.peek(), false);
+});
+
+test("a new session starts with fresh results", async () => {
+  const model = await loaded();
+  model.start(3);
+  model.reveal();
+  await model.answer("KNOWN");
+  model.back();
+
+  model.start(1);
+
+  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 0, RESET: 0 });
+});
+
+test("back returns to choosing, clear also drops the words", async () => {
+  const model = await loaded();
+  model.start(1);
+
+  model.back();
+  assert.equal(model.phase(), "choose");
+  assert.equal(model.countAt(1), 2);
+
+  model.clear();
+  assert.equal(model.countAt(1), 0);
+});
