@@ -42,5 +42,6 @@ Don't merge in these cases. Keep the worktree, explain why, and hand back to the
 - The task is ambiguous or bigger than a small, self-contained change.
 - A new dependency would be needed. `CLAUDE.md` requires asking first.
 - Tests still fail after reasonable fixing.
+- The security review reports a finding that is unclear or can't be fixed safely.
 - A rebase conflict is unclear.
 - The change would edit an already-applied migration or anything in `frontend/laf/`.

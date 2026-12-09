@@ -47,6 +47,7 @@ It runs either:
    - If `backend/` changed, run `./mvnw verify` in `backend/`.
    - If `frontend/` changed, run `node --test` in `frontend/`.
    - On failure, fix it if the cause is clear. Otherwise stop and report the output. Never merge red tests.
+   - Security review, only if the diff touches auth/JWT, security or CORS config, controllers or request DTOs, SQL, native queries or migrations, calls to external APIs, `pom.xml`, or config that could hold secrets. Start a fresh `general-purpose` agent (`Agent` tool, foreground) to review `git diff dev...HEAD` for security issues: missing auth or ownership checks (one user reaching another user's data), unvalidated input, injection, unsafe handling of external API data, leaked secrets, risky dependencies. Ask it for concrete findings with `path:line`, not general advice. Fix clear issues, commit them as `fix: ...` and re-run the tests above. If a finding is unclear or can't be fixed safely, stop and report it instead of merging.
    - Then `git status --porcelain` must be empty.
 
 5. **Move to the main checkout.** A worktree-isolated session may not run git against the main checkout, so leave the worktree first.
