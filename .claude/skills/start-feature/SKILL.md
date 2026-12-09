@@ -3,6 +3,20 @@ name: start-feature
 description: Build a feature or bug fix in its own worktree, start its stack and stop for review. Finish later with /finish-feature.
 argument-hint: <feature or bug description>
 disable-model-invocation: true
+allowed-tools:
+  - Edit(./**)
+  - Write(./**)
+  - Bash(git add *)
+  - Bash(git commit *)
+  - Bash(git rebase *)
+  - Bash(git status *)
+  - Bash(git diff *)
+  - Bash(git log *)
+  - Bash(git branch --show-current)
+  - Bash(git rev-parse *)
+  - Bash(node --test*)
+  - Bash(docker compose *)
+  - Bash(./mvnw *)
 ---
 
 # Start feature

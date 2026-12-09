@@ -3,6 +3,23 @@ name: autopilot
 description: Build a small feature or bug fix in its own worktree and merge it into dev without review (start-feature + finish-feature in one go).
 argument-hint: <feature or bug description>
 disable-model-invocation: true
+allowed-tools:
+  - Edit(./**)
+  - Write(./**)
+  - Bash(git add *)
+  - Bash(git commit *)
+  - Bash(git rebase *)
+  - Bash(git status *)
+  - Bash(git diff *)
+  - Bash(git log *)
+  - Bash(git branch --show-current)
+  - Bash(git rev-parse *)
+  - Bash(node --test*)
+  - Bash(docker compose *)
+  - Bash(./mvnw *)
+  - Bash(git merge --ff-only *)
+  - Bash(git worktree remove *)
+  - Bash(git branch -d *)
 ---
 
 # Autopilot
@@ -20,6 +37,7 @@ Build this task end to end and merge it into `dev` without asking for review. Th
 ## Hard stops
 
 Don't merge in these cases. Keep the worktree, explain why, and hand back to the user. They can continue in this session and later type `/finish-feature`.
+
 - The task is ambiguous or bigger than a small, self-contained change.
 - A new dependency would be needed. `CLAUDE.md` requires asking first.
 - Tests still fail after reasonable fixing.

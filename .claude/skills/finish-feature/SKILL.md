@@ -3,6 +3,23 @@ name: finish-feature
 description: Finish a feature worktree - commit leftovers, rebase on dev, run tests, fast-forward dev, remove stack, worktree and branch.
 argument-hint: "[name] (only when run from the main session)"
 disable-model-invocation: true
+allowed-tools:
+  - Edit(./**)
+  - Write(./**)
+  - Bash(git add *)
+  - Bash(git commit *)
+  - Bash(git rebase *)
+  - Bash(git status *)
+  - Bash(git diff *)
+  - Bash(git log *)
+  - Bash(git branch --show-current)
+  - Bash(git rev-parse *)
+  - Bash(node --test*)
+  - Bash(docker compose *)
+  - Bash(./mvnw *)
+  - Bash(git merge --ff-only *)
+  - Bash(git worktree remove *)
+  - Bash(git branch -d *)
 ---
 
 # Finish feature
@@ -10,6 +27,7 @@ disable-model-invocation: true
 Bring a `feature/<name>` worktree into `dev`. Don't push and don't touch `main`.
 
 It runs either:
+
 - inside the feature's worktree session (no argument), or
 - from the main session as `/finish-feature <name>`. In that case, run steps 2–4 with the worktree `.claude/worktrees/<name>` as the working directory.
 
@@ -40,11 +58,13 @@ It runs either:
    - Run `git merge --ff-only feature/<name>`. If that fails because `dev` moved, rebase again inside the worktree (`git -C .claude/worktrees/<name> rebase dev`), re-run step 4 there, and retry.
 
 7. **Clean up**, from the main checkout. Compose names the project after the worktree folder, so the first command only removes this worktree's containers, network, DB volume and built image. It does nothing if the stack isn't running.
+
    ```
    docker compose -p <name> down -v --rmi local
    git worktree remove .claude/worktrees/<name>
    git branch -d feature/<name>
    ```
+
    - Use `-d`, never `-D`: it refuses if anything is unmerged.
    - Never use `--force` on `git worktree remove`.
    - If Windows reports the folder as busy, leave it and tell the user to delete the empty folder once the process holding it is closed.
