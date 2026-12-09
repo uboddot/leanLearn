@@ -13,7 +13,7 @@ Build this task end to end and merge it into `dev` without asking for review. Th
 
 1. **Build.** Follow steps 1–2 of `.claude/skills/start-feature/SKILL.md` (isolate, implement). Skip the review stack. Where start-feature says to ask the user, apply the hard stops below instead.
 
-2. **Finish.** Follow steps 2–7 of `.claude/skills/finish-feature/SKILL.md`: commit, rebase on `dev`, verify, fast-forward `dev`, stop the Docker stack, and remove the worktree and branch.
+2. **Finish.** Follow steps 2–7 of `.claude/skills/finish-feature/SKILL.md`: commit, rebase on `dev`, verify, leave the worktree, fast-forward `dev`, and remove the stack, worktree and branch.
 
 3. **Report.** What changed, the merged commits, and the test results.
 

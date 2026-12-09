@@ -1,16 +1,22 @@
 ---
 name: finish-feature
-description: Finish the current feature worktree - commit leftovers, rebase on dev, run tests, fast-forward dev.
+description: Finish a feature worktree - commit leftovers, rebase on dev, run tests, fast-forward dev, remove stack, worktree and branch.
+argument-hint: "[name] (only when run from the main session)"
 disable-model-invocation: true
 ---
 
 # Finish feature
 
-Bring the current `feature/*` worktree into `dev`. Don't push and don't touch `main`.
+Bring a `feature/<name>` worktree into `dev`. Don't push and don't touch `main`.
+
+It runs either:
+- inside the feature's worktree session (no argument), or
+- from the main session as `/finish-feature <name>`. In that case, run steps 2–4 with the worktree `.claude/worktrees/<name>` as the working directory.
 
 1. **Check location.**
-   - `git branch --show-current` must be `feature/<name>`. Otherwise stop.
-   - Main checkout root: `root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")`. It must differ from `git rev-parse --show-toplevel`, so you are in a worktree.
+   - In the worktree: `<name>` is the folder name, and `git branch --show-current` must be `feature/<name>`.
+   - From the main session: `.claude/worktrees/<name>` must exist on branch `feature/<name>`.
+   - Otherwise stop.
 
 2. **Commit leftovers.** If `git status --porcelain` is not empty, group the changes into small conventional commits (`feat:`, `fix:`, `chore:`, `refactor:`). Never commit `.env` or other secrets.
 
@@ -23,23 +29,24 @@ Bring the current `feature/*` worktree into `dev`. Don't push and don't touch `m
    - If `backend/` changed, run `./mvnw verify` in `backend/`.
    - If `frontend/` changed, run `node --test` in `frontend/`.
    - On failure, fix it if the cause is clear. Otherwise stop and report the output. Never merge red tests.
+   - Then `git status --porcelain` must be empty.
 
-5. **Merge.**
-   - `git -C "$root" branch --show-current` must be `dev`. `git -C "$root" status --porcelain` must be empty, ignoring untracked files under `.claude/worktrees/`. Otherwise stop and tell the user.
-   - Run `git -C "$root" merge --ff-only feature/<name>`. If that fails because `dev` moved, go back to step 3.
+5. **Move to the main checkout.** A worktree-isolated session may not run git against the main checkout, so leave the worktree first.
+   - If this session entered the worktree with `EnterWorktree`, call `ExitWorktree` with action `keep`. The session is then in the main checkout.
+   - If you can't leave it (e.g. the session was started with `claude --worktree`), stop here. Tell the user everything is committed and tested, and that they should run `/finish-feature <name>` from the main session.
 
-6. **Stop the worktree's Docker stack.** Compose names the project after the worktree folder, so this removes only this worktree's containers, network, DB volume and built image. It does nothing if the stack isn't running:
+6. **Merge**, from the main checkout.
+   - `git branch --show-current` must be `dev`. `git status --porcelain` must be empty, ignoring untracked files under `.claude/worktrees/`. Otherwise stop and tell the user.
+   - Run `git merge --ff-only feature/<name>`. If that fails because `dev` moved, rebase again inside the worktree (`git -C .claude/worktrees/<name> rebase dev`), re-run step 4 there, and retry.
+
+7. **Clean up**, from the main checkout. Compose names the project after the worktree folder, so the first command only removes this worktree's containers, network, DB volume and built image. It does nothing if the stack isn't running.
    ```
    docker compose -p <name> down -v --rmi local
+   git worktree remove .claude/worktrees/<name>
+   git branch -d feature/<name>
    ```
-
-7. **Remove the worktree.** Only after a successful merge and once `git status --porcelain` is empty:
-   - Call `ExitWorktree` with action `remove`.
-   - Then run `git -C "$root" branch -d feature/<name>`. Use `-d`, never `-D`: it refuses if anything is unmerged.
-   - If `ExitWorktree` is unavailable or refuses (e.g. the session wasn't started with `--worktree`), don't force anything. Give the user these commands to run from the main checkout once this session is closed:
-     ```
-     git worktree remove .claude/worktrees/<name>
-     git branch -d feature/<name>
-     ```
+   - Use `-d`, never `-D`: it refuses if anything is unmerged.
+   - Never use `--force` on `git worktree remove`.
+   - If Windows reports the folder as busy, leave it and tell the user to delete the empty folder once the process holding it is closed.
 
 8. **Report.** The merged commits (`git log --oneline <old-dev>..dev`), the test results, and what was removed.
