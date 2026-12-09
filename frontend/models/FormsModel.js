@@ -21,6 +21,24 @@ export const CASES = [
   "instructive",
   "comitative",
 ];
+/** Finnish names of the cases, shown in the declension table */
+const CASE_NAMES = {
+  nominative: "nominatiivi",
+  genitive: "genetiivi",
+  partitive: "partitiivi",
+  accusative: "akkusatiivi",
+  inessive: "inessiivi",
+  elative: "elatiivi",
+  illative: "illatiivi",
+  adessive: "adessiivi",
+  ablative: "ablatiivi",
+  allative: "allatiivi",
+  essive: "essiivi",
+  translative: "translatiivi",
+  abessive: "abessiivi",
+  instructive: "instruktiivi",
+  comitative: "komitatiivi",
+};
 export const MOODS = ["indicative", "conditional", "imperative", "potential"];
 export const TENSES = ["present", "past", "perfect", "pluperfect"];
 export const VOICES = ["active", "passive"];
@@ -67,14 +85,14 @@ const caseOf = ({ tags }) =>
 /**
  * Declension table: one row per case that has forms, without possessive forms.
  * @param {WordForm[]} forms
- * @returns {{case: string, singular: Cell[], plural: Cell[]}[]}
+ * @returns {{case: string, singular: Cell[], plural: Cell[]}[]} case is the Finnish name
  */
 export function declension(forms) {
   const plain = forms.filter(({ tags }) => !tags.some((t) => POSSESSIVE_TAGS.includes(t)));
   return CASES.map((c) => {
     const inCase = plain.filter((f) => caseOf(f) === c);
     return {
-      case: c,
+      case: CASE_NAMES[c],
       singular: cell(inCase.filter(({ tags }) => tags.includes("singular"))),
       plural: cell(inCase.filter(({ tags }) => tags.includes("plural"))),
     };

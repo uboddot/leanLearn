@@ -56,11 +56,11 @@ const plain = (...forms) => forms.map((form) => ({ form, rare: false }));
 
 test("declension has a row per case with forms, without possessive forms", () => {
   assert.deepEqual(declension(TALO), [
-    { case: "nominative", singular: plain("talo"), plural: plain("talot") },
-    { case: "genitive", singular: plain("talon"), plural: plain("talojen") },
-    { case: "accusative", singular: plain("talo", "talon"), plural: plain("talot") },
-    { case: "illative", singular: plain("taloon"), plural: plain("taloihin") },
-    { case: "instructive", singular: [], plural: plain("taloin") },
+    { case: "nominatiivi", singular: plain("talo"), plural: plain("talot") },
+    { case: "genetiivi", singular: plain("talon"), plural: plain("talojen") },
+    { case: "akkusatiivi", singular: plain("talo", "talon"), plural: plain("talot") },
+    { case: "illatiivi", singular: plain("taloon"), plural: plain("taloihin") },
+    { case: "instruktiivi", singular: [], plural: plain("taloin") },
   ]);
 });
 
@@ -98,7 +98,7 @@ test("toggle loads the forms of the lemma once", async () => {
 
   assert.deepEqual(stub.calls, [["fi", "talo"]]);
   assert.equal(model.isVerb(), false);
-  assert.equal(model.declensionRows()[0].case, "nominative");
+  assert.equal(model.declensionRows()[0].case, "nominatiivi");
   assert.equal(model.isLookedUp("taloon"), true);
   assert.equal(model.isLookedUp("talo"), false);
   assert.equal(model.empty(), false);
