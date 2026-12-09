@@ -18,5 +18,5 @@ Vocabulary learning app.
 ## Parallel work
 
 - One git worktree per feature (`claude --worktree <name>`, under `.claude/worktrees/`), branched from `dev` as `feature/<name>`. Rebase on `dev` before merging.
-- To run the dev stack in a worktree, put a `.env` there with free ports, e.g. `DB_PORT=5433`, `BACKEND_PORT=8081`, `FRONTEND_PORT=5174`. Compose names containers and the DB volume after the folder, so each worktree gets its own stack and DB.
+- New worktrees get a `.env` with free dev ports (`DB_PORT`, `BACKEND_PORT`, `FRONTEND_PORT`) from `scripts/git-hooks/post-checkout`. Enable once per clone: `git config core.hooksPath scripts/git-hooks`. Compose names containers and the DB volume after the folder, so each worktree gets its own stack and DB.
 - Name new migrations with timestamps (see `.claude/rules/database.md`).
