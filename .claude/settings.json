@@ -17,5 +17,17 @@
       "Read(./.env)",
       "Edit(frontend/laf/**)"
     ]
+  },
+  "hooks": {
+    "WorktreeCreate": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/worktree-create.sh\""
+          }
+        ]
+      }
+    ]
   }
 }

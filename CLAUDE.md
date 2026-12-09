@@ -17,6 +17,6 @@ Vocabulary learning app.
 
 ## Parallel work
 
-- One git worktree per feature (`claude --worktree <name>`, under `.claude/worktrees/`), branched from `dev` as `feature/<name>`. Rebase on `dev` before merging.
+- One git worktree per feature (`claude --worktree <name>`, under `.claude/worktrees/`), branched from `dev` as `feature/<name>` by the `WorktreeCreate` hook in `.claude/settings.json` (`scripts/claude-hooks/worktree-create.sh`). Rebase on `dev` before merging.
 - New worktrees get a `.env` with free dev ports (`DB_PORT`, `BACKEND_PORT`, `FRONTEND_PORT`) from `scripts/git-hooks/post-checkout`. Enable once per clone: `git config core.hooksPath scripts/git-hooks`. Compose names containers and the DB volume after the folder, so each worktree gets its own stack and DB.
 - Name new migrations with timestamps (see `.claude/rules/database.md`).
