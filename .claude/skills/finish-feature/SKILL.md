@@ -1,6 +1,6 @@
 ---
 name: finish-feature
-description: Finish a feature worktree - commit leftovers, rebase on dev, run tests, fast-forward dev, remove stack, worktree and branch.
+description: Finish a feature worktree - commit leftovers, rebase on dev, run tests, merge into dev with one merge commit, remove stack, worktree and branch.
 argument-hint: "[name] (only when run from the main session)"
 disable-model-invocation: true
 allowed-tools:
@@ -17,7 +17,8 @@ allowed-tools:
   - Bash(node --test*)
   - Bash(docker compose *)
   - Bash(./mvnw *)
-  - Bash(git merge --ff-only *)
+  - Bash(git merge-base --is-ancestor *)
+  - Bash(git merge --no-ff *)
   - Bash(git worktree remove *)
   - Bash(git branch -d *)
 ---
@@ -58,7 +59,8 @@ It runs either:
 
 6. **Merge**, from the main checkout.
    - `git branch --show-current` must be `dev`. `git status --porcelain` must be empty, ignoring untracked files under `.claude/worktrees/`. Otherwise stop and tell the user.
-   - Run `git merge --ff-only feature/<name>`. If that fails because `dev` moved, rebase again inside the worktree (`git -C .claude/worktrees/<name> rebase dev`), re-run step 4 there, and retry.
+   - The branch must sit on top of the current `dev`: `git merge-base --is-ancestor dev feature/<name>`. If that fails because `dev` moved, rebase again inside the worktree (`git -C .claude/worktrees/<name> rebase dev`), re-run step 4 there, and check again.
+   - Run `git merge --no-ff feature/<name> -m "<type>: <summary>"`: one merge commit per feature, with a conventional message that sums up the whole feature (e.g. `feat: word search with add to vocabulary`). This keeps `git log --first-parent --oneline dev` readable as one line per feature, while the small commits stay underneath.
 
 7. **Clean up**, from the main checkout. Compose names the project after the worktree folder, so the first command only removes this worktree's containers, network, DB volume and built image. It does nothing if the stack isn't running.
 
@@ -72,4 +74,4 @@ It runs either:
    - Never use `--force` on `git worktree remove`.
    - If Windows reports the folder as busy, leave it and tell the user to delete the empty folder once the process holding it is closed.
 
-8. **Report.** The merged commits (`git log --oneline <old-dev>..dev`), the test results, and what was removed.
+8. **Report.** The merge commit and the commits it brought in (`git log --oneline <old-dev>..dev`), the test results, and what was removed.

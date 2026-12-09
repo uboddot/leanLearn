@@ -9,7 +9,7 @@ A map of the Claude Code setup in this repo. Rules and conventions live in `CLAU
 | Skill | What it does | What it calls |
 |-------|--------------|---------------|
 | `/start-feature <task>` | Builds the task in its own worktree, starts that worktree's stack and stops for review | `EnterWorktree`, which runs the `WorktreeCreate` hook |
-| `/finish-feature [name]` | Commits leftovers and updates the READMEs, rebases on `dev`, runs the tests, fast-forwards `dev`, removes the stack, worktree and branch | Starts a fresh agent for a security review when the diff is security-relevant |
+| `/finish-feature [name]` | Commits leftovers and updates the READMEs, rebases on `dev`, runs the tests, merges into `dev` with one `--no-ff` merge commit per feature, removes the stack, worktree and branch | Starts a fresh agent for a security review when the diff is security-relevant |
 | `/autopilot <task>` | start-feature + finish-feature in one go, without review (runs in a fork) | start-feature steps 1–2, then finish-feature steps 2–7. Stops before merging if a hard-stop case comes up |
 | `/ask <question>` | Answers a question directly | Read-only: Read/Grep/Glob and read-only git commands |
 
