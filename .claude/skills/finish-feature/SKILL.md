@@ -1,0 +1,38 @@
+---
+name: finish-feature
+description: Finish the current feature worktree - commit leftovers, rebase on dev, run tests, fast-forward dev.
+disable-model-invocation: true
+---
+
+# Finish feature
+
+Bring the current `feature/*` worktree into `dev`. Don't push and don't touch `main`.
+
+1. **Check location.**
+   - `git branch --show-current` must be `feature/<name>`. Otherwise stop.
+   - Main checkout root: `root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")`. It must differ from `git rev-parse --show-toplevel`, so you are in a worktree.
+
+2. **Commit leftovers.** If `git status --porcelain` is not empty, group the changes into small conventional commits (`feat:`, `fix:`, `chore:`, `refactor:`). Never commit `.env` or other secrets.
+
+3. **Rebase.** Run `git rebase dev`.
+   - On conflicts, resolve them and keep the intent of both sides. Then `git add` the files and `git rebase --continue`.
+   - If a conflict is unclear, run `git rebase --abort` and ask the user.
+   - Check migrations: every `V<timestamp>` in `backend/src/main/resources/db/migration/` must be unique.
+
+4. **Verify.** Run `git diff --name-only dev...HEAD`.
+   - If `backend/` changed, run `./mvnw verify` in `backend/`.
+   - If `frontend/` changed, run `node --test` in `frontend/`.
+   - On failure, fix it if the cause is clear. Otherwise stop and report the output. Never merge red tests.
+
+5. **Merge.**
+   - `git -C "$root" branch --show-current` must be `dev`. `git -C "$root" status --porcelain` must be empty, ignoring untracked files under `.claude/worktrees/`. Otherwise stop and tell the user.
+   - Run `git -C "$root" merge --ff-only feature/<name>`. If that fails because `dev` moved, go back to step 3.
+
+6. **Report.**
+   - The merged commits (`git log --oneline <old-dev>..dev`) and the test results.
+   - The cleanup commands for the user to run from the main checkout once this session is closed:
+     ```
+     docker compose -f .claude/worktrees/<name>/docker-compose.dev.yml down -v
+     git worktree remove .claude/worktrees/<name>
+     git branch -d feature/<name>
+     ```
