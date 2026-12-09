@@ -15,3 +15,12 @@
 ## Styling
 - Plain CSS only: no CSS frameworks, no preprocessors, no CSS-in-JS, no inline `style` props.
 - Global `style.css`, design tokens as CSS custom properties in `theme.css`, one CSS file per component placed next to it.
+
+## Architecture (Presentation Model)
+- `services/`: only `fetch` calls to `/api`. No state.
+- `models/`: one presentation model per view, written as plain JS with no `h` and no DOM. It holds the view's state as `State`/`Reducer`, derived values, and actions such as `bump()`. It calls services.
+- `components/`: views that only render the model and route events to its actions. No logic, no fetch.
+- Pass a model down with `Provider`/`Context`. Models can be tested without a DOM.
+
+## Testing
+- Every model gets unit tests in `tests/<Model>.test.js`, run with `node --test`. No DOM, and services are stubbed.
