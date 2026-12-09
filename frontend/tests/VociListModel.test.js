@@ -136,3 +136,43 @@ test("contains matches word and translation", async () => {
   assert.equal(model.contains("danke", "kiitos"), true);
   assert.equal(model.contains("danke", "bitte"), false);
 });
+
+test("showForms loads every part of speech of a saved word once", async () => {
+  const calls = [];
+  const model = createVociListModel(
+    {},
+    {
+      forms: async (lang, word) => {
+        calls.push([lang, word]);
+        return [
+          { word: "kuusi", pos: "noun", forms: [{ form: "kuusi", tags: ["nominative", "singular"] }] },
+          { word: "kuusi", pos: "num", forms: [{ form: "kuudet", tags: ["nominative", "plural"] }] },
+        ];
+      },
+    },
+  );
+  const voci = { id: "1", original: "kuusi", translation: "spruce" };
+
+  await model.showForms(voci);
+  const { forms } = model.shownForms.peek();
+
+  assert.equal(model.shownForms.peek().voci, voci);
+  assert.deepEqual(forms.posOptions(), ["noun", "num"]);
+  assert.equal(forms.selectedPos(), "noun");
+  assert.equal(forms.isLookedUp("kuusi"), true);
+
+  model.closeForms();
+  assert.equal(model.shownForms.peek(), null);
+  await model.showForms(voci);
+  assert.equal(model.shownForms.peek().forms, forms);
+  assert.deepEqual(calls, [["fi", "kuusi"]]);
+});
+
+test("clear closes the forms", async () => {
+  const model = createVociListModel({}, { forms: async () => [] });
+  await model.showForms({ id: "1", original: "talo", translation: "house" });
+
+  model.clear();
+
+  assert.equal(model.shownForms.peek(), null);
+});

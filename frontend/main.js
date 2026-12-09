@@ -24,7 +24,7 @@ import * as vociService from "./services/vociService.js";
 
 const auth = createAuthModel(authService);
 const nav = createNavModel(location.hash);
-const vociList = createVociListModel(vociService);
+const vociList = createVociListModel(vociService, dictionaryService);
 const practice = createPracticeModel(vociService);
 const search = createSearchModel(dictionaryService, vociList);
 

@@ -54,6 +54,16 @@
   color: var(--color-text-muted);
 }
 
+.voci-list__forms {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
 .voci-list__delete {
   padding: 0 var(--space-s);
   border: none;

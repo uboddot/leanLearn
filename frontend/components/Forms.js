@@ -100,7 +100,7 @@ function Conjugation({ model }) {
   );
 }
 
-/** the declension table or conjugation grid of a search result */
+/** the declension table or conjugation grid of a word */
 export function Forms({ model }) {
   return h(
     "div",
@@ -108,6 +108,14 @@ export function Forms({ model }) {
     () => model.loading.subscribe() && h("p", { class: "forms__status" }, "Loading forms…"),
     () => model.error.subscribe() && h("p", { class: "forms__error" }, model.error),
     () => model.empty() && h("p", { class: "forms__status" }, "No forms found."),
-    () => model.hasTable() && h(model.isVerb ? Conjugation : Declension, { model }),
+    () =>
+      model.posOptions().length > 1 &&
+      h(Options, {
+        label: "Part of speech",
+        options: model.posOptions,
+        selected: model.selectedPos,
+        onSelect: model.selectPos,
+      }),
+    () => model.hasTable() && h(model.isVerb() ? Conjugation : Declension, { model }),
   );
 }

@@ -1,6 +1,7 @@
 import { h } from "../laf/index.js";
 import { VociListContext } from "../contexts.js";
-import { linkCSS } from "./util.js";
+import { FormsDialog } from "./FormsDialog.js";
+import { linkCSS, modal } from "./util.js";
 
 linkCSS("VociList.css");
 
@@ -51,6 +52,16 @@ export function VociList() {
             "button",
             {
               type: "button",
+              class: "voci-list__forms",
+              "aria-label": `Forms of ${voci.original}`,
+              onClick: () => model.showForms(voci),
+            },
+            "Forms",
+          ),
+          h(
+            "button",
+            {
+              type: "button",
               class: "voci-list__delete",
               "aria-label": `Delete ${voci.original}`,
               onClick: () => model.remove(voci.id),
@@ -60,5 +71,9 @@ export function VociList() {
         ),
       ),
     ),
+    () => {
+      const shown = model.shownForms.subscribe();
+      return shown && modal(h(FormsDialog, { ...shown, onClose: model.closeForms }));
+    },
   );
 }

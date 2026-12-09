@@ -1,5 +1,8 @@
 import { State } from "../laf/index.js";
 
+/** language of the words; Finnish -> English for now */
+export const LANG = "fi";
+
 // Finnish inflection, in the order of Wiktionary's tables; tags as Wiktionary names them
 export const CASES = [
   "nominative",
@@ -112,21 +115,27 @@ const pick = (selected, options) => (options.includes(selected) ? selected : opt
 /**
  * Presentation model of a word's forms: the declension table of a noun or adjective, or the
  * conjugation grid of a verb, where mood, tense and voice are selected. Loads on first open.
+ * Without a part of speech (e.g. for a saved word) every part of speech with a table is offered.
  * @param {{forms: (lang: string, word: string) => Promise<{pos: string, forms: WordForm[]}[]>}} service
  * @param {string} lang
- * @param {{word: string, lemma: string, pos: string}} entry the looked up dictionary entry
+ * @param {{word: string, lemma: string, pos?: string}} entry the looked up word and its lemma
  */
 export function createFormsModel(service, lang, entry) {
   const open = new State(false);
   const loading = new State(false);
   const error = new State(null);
-  const forms = new State(null); // null until loaded
+  const tables = new State(null); // [{pos, forms}], null until loaded
+  const pos = new State(entry.pos);
   const mood = new State(MOODS[0]);
   const tense = new State(TENSES[0]);
   const voice = new State(VOICES[0]);
-  const isVerb = entry.pos === "verb";
 
-  const all = () => forms.subscribe() ?? [];
+  const posOptions = () => [...new Set((tables.subscribe() ?? []).map((t) => t.pos))];
+  const selectedPos = () => pick(pos.subscribe(), posOptions()) ?? entry.pos;
+  const isVerb = () => selectedPos() === "verb";
+
+  const all = () =>
+    (tables.subscribe() ?? []).filter((t) => t.pos === selectedPos()).flatMap((t) => t.forms);
 
   const moods = () => MOODS.filter((m) => hasForm(all(), m));
   const selectedMood = () => pick(mood.subscribe(), moods());
@@ -152,8 +161,8 @@ export function createFormsModel(service, lang, entry) {
         });
 
   /** whether there is a table to show; independent of the selection, so it can gate the view */
-  const hasTable = () => (isVerb ? moods().length > 0 : declensionRows().length > 0);
-  const empty = () => forms.subscribe() !== null && !hasTable();
+  const hasTable = () => (isVerb() ? moods().length > 0 : declensionRows().length > 0);
+  const empty = () => tables.subscribe() !== null && !hasTable();
 
   /** whether a form is the word that was looked up, e.g. taloon in the table of talo */
   const isLookedUp = (form) => form === entry.word;
@@ -174,8 +183,8 @@ export function createFormsModel(service, lang, entry) {
     error.update(null);
     try {
       const found = await service.forms(lang, entry.lemma);
-      forms.update(found.filter(({ pos }) => pos === entry.pos).flatMap((f) => f.forms));
-      if (isVerb) selectLookedUp();
+      tables.update(entry.pos ? found.filter((t) => t.pos === entry.pos) : found);
+      if (isVerb()) selectLookedUp();
     } catch (e) {
       error.update(e.message);
     } finally {
@@ -183,16 +192,24 @@ export function createFormsModel(service, lang, entry) {
     }
   }
 
+  /** opens the forms, loading them the first time */
+  async function show() {
+    open.update(true);
+    if (tables.peek() === null && !loading.peek()) await load();
+  }
+
   async function toggle() {
-    open.update(!open.peek());
-    if (open.peek() && forms.peek() === null && !loading.peek()) await load();
+    if (open.peek()) open.update(false);
+    else await show();
   }
 
   return {
-    isVerb,
     open,
     loading,
     error,
+    posOptions,
+    selectedPos,
+    isVerb,
     moods,
     tenses,
     voices,
@@ -204,7 +221,9 @@ export function createFormsModel(service, lang, entry) {
     hasTable,
     empty,
     isLookedUp,
+    show,
     toggle,
+    selectPos: (p) => pos.update(p),
     selectMood: (m) => mood.update(m),
     selectTense: (t) => tense.update(t),
     selectVoice: (v) => voice.update(v),

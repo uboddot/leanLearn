@@ -1,7 +1,6 @@
 import { State } from "../laf/index.js";
-import { createFormsModel } from "./FormsModel.js";
+import { createFormsModel, LANG } from "./FormsModel.js";
 
-const LANG = "fi"; // Finnish -> English for now
 const MAX_TRANSLATION = 255; // column size of voci.translation
 
 /**

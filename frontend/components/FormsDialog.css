@@ -1,0 +1,56 @@
+.forms-dialog {
+  width: min(100% - 2 * var(--space-m), 32rem);
+  max-height: calc(100dvh - 2 * var(--space-l));
+  overflow: auto;
+  padding: 0;
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  background-color: var(--color-primary);
+  color: var(--color-text);
+  font-family: var(--font);
+}
+
+.forms-dialog::backdrop {
+  background-color: rgb(0 0 0 / 0.6);
+}
+
+/* the padding sits on the content, so clicks on the dialog element itself come from the backdrop */
+.forms-dialog__content {
+  padding: var(--space-m);
+}
+
+.forms-dialog__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-m);
+}
+
+.forms-dialog__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-m);
+  margin: 0;
+  font-size: 1.25em;
+}
+
+.forms-dialog__translation {
+  color: var(--color-text-muted);
+  font-size: 0.8em;
+  font-weight: normal;
+}
+
+.forms-dialog__close {
+  margin-left: auto;
+  padding: 0 var(--space-s);
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 1.5em;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.forms-dialog__close:hover {
+  color: var(--color-text);
+}

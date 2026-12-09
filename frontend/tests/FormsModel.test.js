@@ -97,7 +97,7 @@ test("toggle loads the forms of the lemma once", async () => {
   await model.toggle();
 
   assert.deepEqual(stub.calls, [["fi", "talo"]]);
-  assert.equal(model.isVerb, false);
+  assert.equal(model.isVerb(), false);
   assert.equal(model.declensionRows()[0].case, "nominative");
   assert.equal(model.isLookedUp("taloon"), true);
   assert.equal(model.isLookedUp("talo"), false);
@@ -117,6 +117,29 @@ test("only the forms of the entry's part of speech are used", async () => {
   await model.toggle();
 
   assert.equal(model.declensionRows().length, 5);
+  assert.deepEqual(model.posOptions(), ["noun"]);
+});
+
+test("without a part of speech every one with a table can be selected", async () => {
+  const model = createFormsModel(
+    service([
+      { word: "talo", pos: "noun", forms: TALO },
+      { word: "talo", pos: "verb", forms: MENNA },
+    ]),
+    "fi",
+    { word: "talo", lemma: "talo" },
+  );
+
+  await model.show();
+  assert.equal(model.open.peek(), true);
+  assert.deepEqual(model.posOptions(), ["noun", "verb"]);
+  assert.equal(model.selectedPos(), "noun");
+  assert.equal(model.isVerb(), false);
+  assert.equal(model.declensionRows().length, 5);
+
+  model.selectPos("verb");
+  assert.equal(model.isVerb(), true);
+  assert.equal(model.conjugationRows()[0].person, "minä");
 });
 
 test("a word without table shows as empty", async () => {
@@ -134,7 +157,7 @@ test("verb grid opens at the looked up form and offers the available options", a
 
   await model.toggle();
 
-  assert.equal(model.isVerb, true);
+  assert.equal(model.isVerb(), true);
   assert.deepEqual(model.moods(), ["indicative", "conditional", "imperative"]);
   assert.equal(model.selectedMood(), "indicative");
   assert.deepEqual(model.tenses(), ["present", "past", "pluperfect"]);
