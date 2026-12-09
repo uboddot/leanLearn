@@ -23,6 +23,8 @@ import org.springframework.web.server.ResponseStatusException;
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
 import com.leanLearn.backend.model.DictionaryEntryDTO;
+import com.leanLearn.backend.model.WordFormDTO;
+import com.leanLearn.backend.model.WordFormsDTO;
 import com.leanLearn.backend.services.DictionaryService;
 import com.leanLearn.backend.services.JwtService;
 
@@ -82,6 +84,34 @@ class DictionaryControllerTest {
 
         mockMvc.perform(get("/api/dictionary/fi/talo").cookie(loginCookie()))
                 .andExpect(status().isBadGateway());
+    }
+
+    @Test
+    void formsReturnsTheInflectionTable() throws Exception {
+        when(dictionaryService.forms("fi", "mennä")).thenReturn(List.of(new WordFormsDTO("mennä", "verb",
+                List.of(new WordFormDTO("menen", List.of("first-person", "indicative", "present", "singular"))))));
+
+        mockMvc.perform(get("/api/dictionary/fi/{word}/forms", "mennä").cookie(loginCookie()))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        [{"word":"mennä","pos":"verb","forms":[
+                        {"form":"menen","tags":["first-person","indicative","present","singular"]}]}]
+                        """));
+    }
+
+    @Test
+    void formsRejectsInvalidLanguage() throws Exception {
+        mockMvc.perform(get("/api/dictionary/FI1/talo/forms").cookie(loginCookie()))
+                .andExpect(status().isBadRequest());
+
+        verify(dictionaryService, never()).forms(any(), any());
+    }
+
+    @Test
+    void formsWithoutLoginIsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/dictionary/fi/talo/forms")).andExpect(status().isUnauthorized());
+
+        verify(dictionaryService, never()).forms(any(), any());
     }
 
     @Test

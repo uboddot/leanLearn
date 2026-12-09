@@ -12,9 +12,10 @@ import org.springframework.context.annotation.Configuration;
 public class CacheConfig {
 
     public static final String DICTIONARY = "dictionary";
+    public static final String FORMS = "forms";
 
     @Bean
     public CacheManager cacheManager() {
-        return new ConcurrentMapCacheManager(DICTIONARY);
+        return new ConcurrentMapCacheManager(DICTIONARY, FORMS);
     }
 }

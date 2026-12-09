@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
 import com.leanLearn.backend.model.DictionaryEntryDTO;
+import com.leanLearn.backend.model.WordFormsDTO;
 import com.leanLearn.backend.services.DictionaryService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -51,5 +52,24 @@ public class DictionaryController {
             @Parameter(description = "The word, inflected or not", example = "taloon")
             @PathVariable @NotBlank @Size(max = 100) String word) {
         return dictionaryService.lookup(lang, word.strip());
+    }
+
+    @GetMapping("/{lang}/{word}/forms")
+    @Operation(summary = "Get the forms of a word",
+            description = "Returns the declension or conjugation table of a dictionary form, e.g. fi/talo gives all "
+                    + "cases of talo (house) in singular and plural. Look up an inflected word first to get its "
+                    + "dictionary form. Results are cached.")
+    @ApiResponse(responseCode = "200", description = "One entry per part of speech; empty if the word is unknown",
+            content = @Content(mediaType = "application/json",
+                    array = @ArraySchema(schema = @Schema(implementation = WordFormsDTO.class))))
+    @ApiResponse(responseCode = "400", description = "Invalid language code or word", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
+    @ApiResponse(responseCode = "502", description = "The dictionary source is unavailable", content = @Content)
+    public List<WordFormsDTO> forms(
+            @Parameter(description = "Language code of the word", example = "fi")
+            @PathVariable @Pattern(regexp = "[a-z]{2,3}") String lang,
+            @Parameter(description = "The dictionary form of the word", example = "talo")
+            @PathVariable @NotBlank @Size(max = 100) String word) {
+        return dictionaryService.forms(lang, word.strip());
     }
 }

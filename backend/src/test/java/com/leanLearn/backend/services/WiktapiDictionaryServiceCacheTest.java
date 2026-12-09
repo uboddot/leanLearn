@@ -71,6 +71,25 @@ class WiktapiDictionaryServiceCacheTest {
     }
 
     @Test
+    void formsAreCachedApartFromLookups() {
+        server.expect(once(), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/talo/forms?lang=fi"))
+                .andRespond(withSuccess("""
+                        {"forms":[{"pos":"noun","forms":[
+                        {"form":"talo","tags":["nominative","singular"],"source":"declension"}]}]}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(once(), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/talo?lang=fi"))
+                .andRespond(withSuccess("{\"entries\":[]}", MediaType.APPLICATION_JSON));
+
+        var first = dictionaryService.forms("fi", "talo");
+        var second = dictionaryService.forms("fi", "talo");
+        var lookup = dictionaryService.lookup("fi", "talo");
+
+        assertThat(second).isEqualTo(first).isNotEmpty();
+        assertThat(lookup).isEmpty();
+        server.verify();
+    }
+
+    @Test
     void upstreamErrorsAreNotCached() {
         server.expect(times(2), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/vika?lang=fi"))
                 .andRespond(withServerError());

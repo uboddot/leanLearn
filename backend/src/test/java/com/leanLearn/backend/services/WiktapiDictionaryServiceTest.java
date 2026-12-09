@@ -18,6 +18,8 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.model.DictionaryEntryDTO;
+import com.leanLearn.backend.model.WordFormDTO;
+import com.leanLearn.backend.model.WordFormsDTO;
 
 class WiktapiDictionaryServiceTest {
 
@@ -176,6 +178,62 @@ class WiktapiDictionaryServiceTest {
         server.expect(requestTo(BASE + "/v1/en/word/xyzzy?lang=fi")).andRespond(withResourceNotFound());
 
         assertThat(service.lookup("fi", "xyzzy")).isEmpty();
+    }
+
+    @Test
+    void formsKeepOnlyTableCellsWithoutDuplicates() {
+        respond("/v1/en/word/talo/forms?lang=fi", """
+                {"word":"talo","forms":[{"pos":"noun","lang_code":"fi","forms":[
+                {"form":"no-table-tags","source":"declension","tags":["table-tags"]},
+                {"form":"fi-decl-valo","source":"declension","tags":["inflection-template"]},
+                {"form":"1/valo","source":"declension","tags":["class"]},
+                {"form":"talo","tags":["nominative","singular"],"source":"declension"},
+                {"form":"taloon","tags":["illative","singular"],"source":"declension"},
+                {"form":"-","tags":["instructive","singular"],"source":"declension"},
+                {"form":"taloon","tags":["illative","singular"],"source":"declension"},
+                {"form":"talous","tags":["related"]}]}]}
+                """);
+
+        List<WordFormsDTO> result = service.forms("fi", "talo");
+
+        assertThat(result).containsExactly(new WordFormsDTO("talo", "noun", List.of(
+                new WordFormDTO("talo", List.of("nominative", "singular")),
+                new WordFormDTO("taloon", List.of("illative", "singular")))));
+        server.verify();
+    }
+
+    @Test
+    void formsOfAVerbComeFromTheConjugation() {
+        respond("/v1/en/word/menn%C3%A4/forms?lang=fi", """
+                {"forms":[{"pos":"verb","forms":[
+                {"form":"en mene","tags":["first-person","indicative","negative","present","singular"],
+                "source":"conjugation"},
+                {"form":"1st sing. present indicative","tags":["error-unrecognized-form"],"source":"conjugation"},
+                {"form":"männä","tags":["alternative"]}]}]}
+                """);
+
+        assertThat(service.forms("fi", "mennä")).containsExactly(new WordFormsDTO("mennä", "verb", List.of(
+                new WordFormDTO("en mene", List.of("first-person", "indicative", "negative", "present", "singular")))));
+    }
+
+    @Test
+    void wordWithoutInflectionTableHasNoForms() {
+        respond("/v1/en/word/ja/forms?lang=fi", """
+                {"forms":[{"pos":"conj","forms":[{"form":"ja-","tags":["related"]}]}]}
+                """);
+        server.expect(requestTo(BASE + "/v1/en/word/xyzzy/forms?lang=fi")).andRespond(withResourceNotFound());
+
+        assertThat(service.forms("fi", "ja")).isEmpty();
+        assertThat(service.forms("fi", "xyzzy")).isEmpty();
+    }
+
+    @Test
+    void formsUpstreamErrorIsBadGateway() {
+        server.expect(requestTo(BASE + "/v1/en/word/talo/forms?lang=fi")).andRespond(withServerError());
+
+        assertThatThrownBy(() -> service.forms("fi", "talo"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
     }
 
     @Test

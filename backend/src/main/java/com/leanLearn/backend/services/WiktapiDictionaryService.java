@@ -22,18 +22,25 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.leanLearn.backend.config.CacheConfig;
 import com.leanLearn.backend.model.DictionaryEntryDTO;
+import com.leanLearn.backend.model.WordFormDTO;
+import com.leanLearn.backend.model.WordFormsDTO;
 
 /**
  * {@link DictionaryService} backed by <a href="https://wiktapi.dev">wiktapi.dev</a> (Wiktionary data).
  *
  * <p>A lookup fetches the word's entry. Senses tagged {@code form-of} point to their lemma, whose definitions are
- * fetched next, because only the lemma carries the meanings and the part of speech. Results are cached, upstream
- * errors are not.
+ * fetched next, because only the lemma carries the meanings and the part of speech. Forms come from the declension
+ * and conjugation tables of a lemma's entry. Results are cached, upstream errors are not.
  */
 @Service
 public class WiktapiDictionaryService implements DictionaryService {
 
     private static final String FORM_OF = "form-of";
+    private static final String MISSING_FORM = "-";
+    private static final Set<String> TABLE_SOURCES = Set.of("declension", "conjugation");
+    /** Tags of table entries that describe the table instead of being a form, e.g. the inflection class. */
+    private static final Set<String> TABLE_META_TAGS =
+            Set.of("table-tags", "inflection-template", "class", "error-unrecognized-form");
 
     private final RestClient restClient;
     private final String edition;
@@ -75,6 +82,37 @@ public class WiktapiDictionaryService implements DictionaryService {
         formsByLemma.forEach((lemma, forms) ->
                 result.addAll(definitions(lang, word, lemma, List.copyOf(forms), lemmas)));
         return result;
+    }
+
+    @Override
+    @Cacheable(CacheConfig.FORMS)
+    public List<WordFormsDTO> forms(String lang, String word) {
+        Optional<FormsResponse> response =
+                fetch(FormsResponse.class, "/v1/{edition}/word/{word}/forms?lang={lang}", word, lang);
+        List<WordFormsDTO> result = new ArrayList<>();
+        for (PosForms posForms : orEmpty(response.map(FormsResponse::forms).orElse(null))) {
+            List<WordFormDTO> forms = orEmpty(posForms.forms()).stream()
+                    .filter(WiktapiDictionaryService::isTableForm)
+                    .map(form -> new WordFormDTO(form.form(), form.tags()))
+                    .distinct() // Wiktionary repeats forms across tables
+                    .toList();
+            if (!forms.isEmpty()) {
+                result.add(new WordFormsDTO(word, posForms.pos(), forms));
+            }
+        }
+        return result;
+    }
+
+    /** Whether a form is a cell of a declension or conjugation table, not table metadata or a missing form. */
+    private static boolean isTableForm(Form form) {
+        List<String> tags = orEmpty(form.tags());
+        return form.source() != null
+                && TABLE_SOURCES.contains(form.source())
+                && !tags.isEmpty()
+                && tags.stream().noneMatch(TABLE_META_TAGS::contains)
+                && form.form() != null
+                && !form.form().isBlank()
+                && !MISSING_FORM.equals(form.form());
     }
 
     /**
@@ -175,5 +213,17 @@ public class WiktapiDictionaryService implements DictionaryService {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record PosDefinitions(String pos, List<Sense> senses) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record FormsResponse(List<PosForms> forms) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record PosForms(String pos, List<Form> forms) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Form(String form, List<String> tags, String source) {
     }
 }
