@@ -1,0 +1,65 @@
+import { State } from "../laf/index.js";
+
+const MESSAGES = {
+  400: "Username needs 3 to 50 characters, password 8 to 72.",
+  401: "Wrong username or password.",
+  409: "This username is already taken.",
+};
+
+/**
+ * Presentation model of login, registration and the current user.
+ * @param {{
+ *   login: (username: string, password: string) => Promise<object>,
+ *   register: (username: string, password: string) => Promise<object>,
+ *   logout: () => Promise<void>,
+ *   me: () => Promise<object | null>,
+ * }} service
+ */
+export function createAuthModel(service) {
+  const user = new State(null);
+  const ready = new State(false); // true once we know whether someone is logged in
+  const mode = new State("login"); // "login" | "register"
+  const error = new State(null);
+  const busy = new State(false);
+
+  const isRegister = () => mode.subscribe() === "register";
+
+  async function init() {
+    try {
+      user.update(await service.me());
+    } catch (e) {
+      error.update(e.message);
+    } finally {
+      ready.update(true);
+    }
+  }
+
+  async function submit(username, password) {
+    busy.update(true);
+    try {
+      const action = mode.peek() === "register" ? service.register : service.login;
+      user.update(await action(username, password));
+      error.update(null);
+    } catch (e) {
+      error.update(MESSAGES[e.status] ?? e.message);
+    } finally {
+      busy.update(false);
+    }
+  }
+
+  function toggleMode() {
+    mode.update(mode.peek() === "login" ? "register" : "login");
+    error.update(null);
+  }
+
+  async function logout() {
+    try {
+      await service.logout();
+    } finally {
+      user.update(null);
+      mode.update("login");
+    }
+  }
+
+  return { user, ready, mode, error, busy, isRegister, init, submit, toggleMode, logout };
+}

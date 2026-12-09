@@ -15,6 +15,19 @@ test("load fills vocis", async () => {
   assert.equal(model.error.peek(), null);
 });
 
+test("clear empties vocis, error and the inputs", async () => {
+  const model = createVociListModel({ getVocis: async () => words });
+  await model.load();
+  model.error.update("old error");
+  model.original.update("danke");
+  model.translation.update("kiitos");
+  model.clear();
+  assert.deepEqual(model.vocis.peek(), []);
+  assert.equal(model.error.peek(), null);
+  assert.equal(model.original.peek(), "");
+  assert.equal(model.translation.peek(), "");
+});
+
 test("load sets error when the service fails", async () => {
   const model = createVociListModel({ getVocis: failing });
   await model.load();

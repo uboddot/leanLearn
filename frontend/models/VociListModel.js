@@ -52,5 +52,12 @@ export function createVociListModel(service) {
     }
   }
 
-  return { vocis, error, original, translation, canAdd, load, add, remove };
+  function clear() {
+    vocis.update([]);
+    error.update(null);
+    original.update("");
+    translation.update("");
+  }
+
+  return { vocis, error, original, translation, canAdd, load, add, remove, clear };
 }
