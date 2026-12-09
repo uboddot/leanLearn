@@ -3,6 +3,9 @@ spring:
     name: backend
   jpa:
     open-in-view: false
+  autoconfigure:
+    # users come from the app_user table; no generated in-memory default user
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
 
 springdoc:
   api-docs:
@@ -13,6 +16,10 @@ springdoc:
 app:
   cors:
     allowed-origins: "" # per default cors is not allowed. Is set such that CorsConfig.java can be instanciated.
+  jwt:
+    secret: ${APP_JWT_SECRET:} # base64, >= 256 bits (e.g. `openssl rand -base64 32`). Startup fails if empty.
+    expiration: 7d
+    cookie-secure: true
 
 # Enable only health actuator endpoint per default
 management:
