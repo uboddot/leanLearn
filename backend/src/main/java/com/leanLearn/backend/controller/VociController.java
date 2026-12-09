@@ -2,7 +2,6 @@ package com.leanLearn.backend.controller;
 
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.service.annotation.PutExchange;
 
 import com.leanLearn.backend.services.VociService;
 import com.leanLearn.backend.model.Voci;
@@ -61,14 +60,14 @@ public class VociController {
     }
 
     @PutMapping("/bump/{id}")
-    public ResponseEntity<Void> bumpWord(@PathVariable String id) {
-        vociService.bumpWord(id);
-        return ResponseEntity.ok().build();
+    public ResponseEntity<VociDTO> bumpWord(@PathVariable String id) {
+        Voci bumpedVoci = vociService.bumpWord(id);
+        return ResponseEntity.ok().body(new VociDTO(bumpedVoci, vociService));
     }
 
     @PutMapping("/reset/{id}")
-    public ResponseEntity<Void> resetWord(@PathVariable String id) {
-        vociService.resetWord(id);
-        return ResponseEntity.ok().build();
+    public ResponseEntity<VociDTO> resetWord(@PathVariable String id) {
+        Voci resetedVoci = vociService.resetWord(id);
+        return ResponseEntity.ok().body(new VociDTO(resetedVoci, vociService));
     }
 }

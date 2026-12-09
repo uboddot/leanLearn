@@ -40,7 +40,7 @@ public class VociService {
                 : null;
     }
 
-    public void bumpWord(String id) {
+    public Voci bumpWord(String id) {
         Voci voci = vociRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Word not found"));
         int currentKastenLevel = voci.getVociKastenId() != null
                 ? vociKastenRepository.findById(voci.getVociKastenId()).map(VociKasten::getLevel).orElse(0)
@@ -49,12 +49,14 @@ public class VociService {
             voci.setVociKastenId(nextKasten.getId());
         });
         vociRepository.save(voci);
+        return voci;
     }
 
-    public void resetWord(String id) {
+    public Voci resetWord(String id) {
         Voci voci = vociRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Word not found"));
         voci.setVociKastenId(vociKastenRepository.findFirstByOrderByLevelAsc()
                 .orElseThrow(() -> new IllegalArgumentException("No VociKasten found")).getId());
         vociRepository.save(voci);
+        return voci;
     }
 }

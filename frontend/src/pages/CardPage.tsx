@@ -6,6 +6,7 @@ import { Stack } from "../components/Stack";
 import Kasten from "../components/Kasten";
 import KastenLaatikko from "../components/KastenLaatikko";
 import './CardPageStyle.css';
+import { VociActionsContext } from "../components/VociActionsContext";
 
 export default function CardPage() {
 
@@ -51,17 +52,19 @@ export default function CardPage() {
   
   return (
     <div className="card-page">
-      <Kasten>
-        {loadingKastenLevels ? 'Loading...' : errorKastenLevels ? errorKastenLevels : kastenLevels.map((level, index) => (
-          <KastenLaatikko title={`${level}`} subtitle={`${words.filter(voci => voci.vociKastenLevel === level).length}`} key={`${index}`}>      
-              <Stack>
-                {loadingVoci ? 'Loading...' : errorVoci ? errorVoci : words.filter(voci => voci.vociKastenLevel === level).map((voci, index) => (
-                  <VociCard key={`${index}`} item={voci} />
-                ))}
-              </Stack>
-          </KastenLaatikko>
-        ))}
-      </Kasten>
+      <VociActionsContext value={{applyVociAction: (updated: Voci) => setWords(prev => prev.map( w => (w.id === updated.id ? updated : w)))}}>        
+        <Kasten>
+          {loadingKastenLevels ? 'Loading...' : errorKastenLevels ? errorKastenLevels : kastenLevels.map((level, index) => (
+            <KastenLaatikko title={`${level}`} subtitle={`${words.filter(voci => voci.vociKastenLevel === level).length}`} key={`${index}`}>      
+                <Stack>
+                  {loadingVoci ? 'Loading...' : errorVoci ? errorVoci : words.filter(voci => voci.vociKastenLevel === level).map((voci, index) => (
+                    <VociCard key={`${index}`} item={voci} />
+                  ))}
+                </Stack>
+            </KastenLaatikko>
+          ))}
+        </Kasten>
+      </VociActionsContext>
     </div>
   )
 }
