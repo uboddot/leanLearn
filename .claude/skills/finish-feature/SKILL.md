@@ -36,7 +36,9 @@ It runs either:
    - From the main session: `.claude/worktrees/<name>` must exist on branch `feature/<name>`.
    - Otherwise stop.
 
-2. **Commit leftovers.** If `git status --porcelain` is not empty, group the changes into small conventional commits (`feat:`, `fix:`, `chore:`, `refactor:`). Never commit `.env` or other secrets.
+2. **Commit leftovers and update docs.**
+   - Check `git diff dev...HEAD` for README-relevant changes: a new or removed external service or API, env var or config property, port, compose service, dependency, or a change to how the app is run, tested or deployed. If there is one, update `README.md` to match and commit it as `docs: ...`. If `.claude/` or `scripts/` changed, update `.claude/README.md` to match. Otherwise leave the READMEs alone; don't document individual endpoints or features.
+   - If `git status --porcelain` is not empty, group the changes into small conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`). Never commit `.env` or other secrets.
 
 3. **Rebase.** Run `git rebase dev`.
    - On conflicts, resolve them and keep the intent of both sides. Then `git add` the files and `git rebase --continue`.
