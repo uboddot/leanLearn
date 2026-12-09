@@ -28,8 +28,16 @@ const failing = async () => {
   throw new Error("offline");
 };
 
-test("translationOf drops a trailing explanation in brackets", () => {
+test("translationOf drops usage notes and a trailing explanation", () => {
   assert.equal(translationOf("house (building meant to serve as a human abode)"), "house");
+  assert.equal(
+    translationOf("to go [with illative of third infinitive ‘to do’] (move away from a point of reference)"),
+    "to go",
+  );
+  assert.equal(
+    translationOf("to go, enter, start [(of direction or state) with illative] (general verb)"),
+    "to go, enter, start",
+  );
   assert.equal(translationOf("Norway spruce, Picea abies"), "Norway spruce, Picea abies");
   assert.equal(translationOf("(only brackets)"), "(only brackets)");
   assert.equal(translationOf("x".repeat(300)).length, 255);

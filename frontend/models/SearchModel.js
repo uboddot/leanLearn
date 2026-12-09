@@ -5,11 +5,16 @@ const MAX_TRANSLATION = 255; // column size of voci.translation
 
 /**
  * Shortens a dictionary meaning to a vocabulary translation:
- * "house (building meant to serve as a human abode)" -> "house".
+ * "house (building meant to serve as a human abode)" -> "house",
+ * "to go [with illative] (move away)" -> "to go".
  * @param {string} gloss
  */
 export function translationOf(gloss) {
-  const short = gloss.replace(/\s*\([^()]*\)\s*$/, "").trim() || gloss.trim();
+  const short =
+    gloss
+      .replace(/\s*\[[^\]]*\]/g, "") // usage notes
+      .replace(/\s*\([^()]*\)\s*$/, "") // trailing explanation
+      .trim() || gloss.trim();
   return short.slice(0, MAX_TRANSLATION);
 }
 
