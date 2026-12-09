@@ -228,6 +228,14 @@ class WiktapiDictionaryServiceTest {
     }
 
     @Test
+    void dotSegmentsAreUnknownWordsWithoutUpstreamRequest() {
+        assertThat(service.lookup("fi", "..")).isEmpty();
+        assertThat(service.forms("fi", "..")).isEmpty();
+        assertThat(service.forms("fi", ".")).isEmpty();
+        server.verify(); // no request expected
+    }
+
+    @Test
     void formsUpstreamErrorIsBadGateway() {
         server.expect(requestTo(BASE + "/v1/en/word/talo/forms?lang=fi")).andRespond(withServerError());
 

@@ -30,7 +30,7 @@ import com.leanLearn.backend.model.WordFormsDTO;
  *
  * <p>A lookup fetches the word's entry. Senses tagged {@code form-of} point to their lemma, whose definitions are
  * fetched next, because only the lemma carries the meanings and the part of speech. Forms come from the declension
- * and conjugation tables of a lemma's entry. Results are cached, upstream errors are not.
+ * and conjugation tables of a lemma's entry. Results are cached; empty results and upstream errors are not.
  */
 @Service
 public class WiktapiDictionaryService implements DictionaryService {
@@ -41,6 +41,9 @@ public class WiktapiDictionaryService implements DictionaryService {
     /** Tags of table entries that describe the table instead of being a form, e.g. the inflection class. */
     private static final Set<String> TABLE_META_TAGS =
             Set.of("table-tags", "inflection-template", "class", "error-unrecognized-form");
+    private static final Set<String> DOT_SEGMENTS = Set.of(".", "..");
+    /** Empty results are not cached, so unknown words cannot fill the cache; it only grows with real words. */
+    private static final String UNLESS_EMPTY = "#result.isEmpty()";
 
     private final RestClient restClient;
     private final String edition;
@@ -52,7 +55,7 @@ public class WiktapiDictionaryService implements DictionaryService {
     }
 
     @Override
-    @Cacheable(CacheConfig.DICTIONARY)
+    @Cacheable(cacheNames = CacheConfig.DICTIONARY, unless = UNLESS_EMPTY)
     public List<DictionaryEntryDTO> lookup(String lang, String word) {
         Optional<WordResponse> response = fetch(WordResponse.class, "/v1/{edition}/word/{word}?lang={lang}", word, lang);
         if (response.isEmpty()) {
@@ -85,7 +88,7 @@ public class WiktapiDictionaryService implements DictionaryService {
     }
 
     @Override
-    @Cacheable(CacheConfig.FORMS)
+    @Cacheable(cacheNames = CacheConfig.FORMS, unless = UNLESS_EMPTY)
     public List<WordFormsDTO> forms(String lang, String word) {
         Optional<FormsResponse> response =
                 fetch(FormsResponse.class, "/v1/{edition}/word/{word}/forms?lang={lang}", word, lang);
@@ -177,6 +180,9 @@ public class WiktapiDictionaryService implements DictionaryService {
     }
 
     private <T> Optional<T> fetch(Class<T> type, String uri, String word, String lang) {
+        if (DOT_SEGMENTS.contains(word)) {
+            return Optional.empty(); // not encoded in the URI, so they would move up the upstream path
+        }
         try {
             return Optional.ofNullable(restClient.get().uri(uri, edition, word, lang).retrieve().body(type));
         } catch (HttpClientErrorException.NotFound e) {

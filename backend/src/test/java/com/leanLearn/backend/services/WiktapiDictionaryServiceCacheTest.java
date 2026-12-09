@@ -90,6 +90,21 @@ class WiktapiDictionaryServiceCacheTest {
     }
 
     @Test
+    void emptyResultsAreNotCached() {
+        server.expect(times(2), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/xyzzy?lang=fi"))
+                .andRespond(withSuccess("{\"entries\":[]}", MediaType.APPLICATION_JSON));
+        server.expect(times(2), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/xyzzy/forms?lang=fi"))
+                .andRespond(withSuccess("{\"forms\":[]}", MediaType.APPLICATION_JSON));
+
+        dictionaryService.lookup("fi", "xyzzy");
+        dictionaryService.lookup("fi", "xyzzy");
+        dictionaryService.forms("fi", "xyzzy");
+        dictionaryService.forms("fi", "xyzzy");
+
+        server.verify();
+    }
+
+    @Test
     void upstreamErrorsAreNotCached() {
         server.expect(times(2), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/vika?lang=fi"))
                 .andRespond(withServerError());
