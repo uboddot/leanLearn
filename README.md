@@ -2,7 +2,7 @@
 
 Vocabulary learning app: Spring Boot REST API, LAF (plain ES modules) frontend, PostgreSQL.
 
-Conventions live in `CLAUDE.md` and `.claude/rules/*.md` (backend, frontend, database).
+Conventions live in `CLAUDE.md` and `.claude/rules/*.md` (backend, frontend, database). The Claude Code setup is mapped in `.claude/README.md`.
 
 ## Run locally
 
