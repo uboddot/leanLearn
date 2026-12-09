@@ -33,10 +33,13 @@ Bring the current `feature/*` worktree into `dev`. Don't push and don't touch `m
    docker compose -p <name> down -v --rmi local
    ```
 
-7. **Report.**
-   - The merged commits (`git log --oneline <old-dev>..dev`) and the test results.
-   - The cleanup commands for the user to run from the main checkout once this session is closed:
+7. **Remove the worktree.** Only after a successful merge and once `git status --porcelain` is empty:
+   - Call `ExitWorktree` with action `remove`.
+   - Then run `git -C "$root" branch -d feature/<name>`. Use `-d`, never `-D`: it refuses if anything is unmerged.
+   - If `ExitWorktree` is unavailable or refuses (e.g. the session wasn't started with `--worktree`), don't force anything. Give the user these commands to run from the main checkout once this session is closed:
      ```
      git worktree remove .claude/worktrees/<name>
      git branch -d feature/<name>
      ```
+
+8. **Report.** The merged commits (`git log --oneline <old-dev>..dev`), the test results, and what was removed.
