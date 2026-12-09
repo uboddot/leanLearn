@@ -1,11 +1,13 @@
 import { h } from "../laf/index.js";
 import { SearchContext } from "../contexts.js";
+import { Forms } from "./Forms.js";
 import { linkCSS } from "./util.js";
 
 linkCSS("SearchPage.css");
 
 function SearchResult({ entry }) {
   const model = SearchContext.use();
+  const forms = model.inflection(entry);
 
   return h(
     "li",
@@ -45,6 +47,17 @@ function SearchResult({ entry }) {
         ),
       ),
     ),
+    h(
+      "button",
+      {
+        type: "button",
+        class: "search-result__forms",
+        "aria-expanded": () => String(forms.open.subscribe()),
+        onClick: forms.toggle,
+      },
+      () => (forms.open.subscribe() ? "Hide forms" : "Show forms"),
+    ),
+    () => forms.open.subscribe() && h(Forms, { model: forms }),
   );
 }
 

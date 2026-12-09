@@ -1,0 +1,73 @@
+.forms {
+  margin-top: var(--space-s);
+}
+
+.forms__status {
+  color: var(--color-text-muted);
+}
+
+.forms__error {
+  color: var(--color-danger);
+}
+
+.forms__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  margin-bottom: var(--space-s);
+}
+
+.forms__option {
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  background-color: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.forms__option[aria-pressed="true"] {
+  background-color: var(--color-secondary);
+  color: var(--color-on-primary);
+}
+
+.forms__scroll {
+  overflow-x: auto;
+}
+
+.forms__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.forms__table th,
+.forms__table td {
+  padding: var(--space-s);
+  border-bottom: 1px solid var(--color-secondary);
+  text-align: left;
+  vertical-align: top;
+}
+
+.forms__table tr:last-child > * {
+  border-bottom: none;
+}
+
+.forms__table thead th,
+.forms__table tbody th {
+  color: var(--color-text-muted);
+  font-weight: normal;
+}
+
+.forms__table thead th {
+  font-style: italic;
+}
+
+.forms__form--looked-up {
+  color: var(--color-accent);
+  font-weight: bold;
+}
+
+.forms__rare {
+  color: var(--color-text-muted);
+}

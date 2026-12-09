@@ -87,6 +87,16 @@
   cursor: pointer;
 }
 
+.search-result__forms {
+  margin-top: var(--space-s);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
 .search-result__add:disabled {
   opacity: 0.5;
   cursor: default;

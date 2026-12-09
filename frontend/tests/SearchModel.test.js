@@ -136,6 +136,18 @@ test("sourceUrl links the lemma's Finnish Wiktionary entry", () => {
   );
 });
 
+test("inflection keeps one forms model per lemma and part of speech until the next search", async () => {
+  const model = createSearchModel({ lookup: async () => [taloon] }, vocabulary());
+  const first = model.inflection(taloon);
+
+  assert.equal(model.inflection({ ...taloon, glosses: [] }), first);
+  assert.notEqual(model.inflection({ ...taloon, pos: "verb" }), first);
+
+  model.query.update("taloon");
+  await model.search();
+  assert.notEqual(model.inflection(taloon), first);
+});
+
 test("add saves the lemma with the shortened meaning once", async () => {
   const words = vocabulary();
   const model = createSearchModel({}, words);

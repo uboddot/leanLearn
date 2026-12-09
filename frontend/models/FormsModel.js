@@ -1,0 +1,212 @@
+import { State } from "../laf/index.js";
+
+// Finnish inflection, in the order of Wiktionary's tables; tags as Wiktionary names them
+export const CASES = [
+  "nominative",
+  "genitive",
+  "partitive",
+  "accusative",
+  "inessive",
+  "elative",
+  "illative",
+  "adessive",
+  "ablative",
+  "allative",
+  "essive",
+  "translative",
+  "abessive",
+  "instructive",
+  "comitative",
+];
+export const MOODS = ["indicative", "conditional", "imperative", "potential"];
+export const TENSES = ["present", "past", "perfect", "pluperfect"];
+export const VOICES = ["active", "passive"];
+const PERSONS = [
+  { person: "minä", tags: ["first-person", "singular"] },
+  { person: "sinä", tags: ["second-person", "singular"] },
+  { person: "hän", tags: ["third-person", "singular"] },
+  { person: "me", tags: ["first-person", "plural"] },
+  { person: "te", tags: ["second-person", "plural"] },
+  { person: "he", tags: ["third-person", "plural"] },
+];
+const PASSIVE = [{ person: "passive", tags: ["passive"] }];
+// tags of possessive forms (taloni "my house"), which are not part of the plain declension
+const POSSESSIVE_TAGS = [
+  "first-person",
+  "second-person",
+  "third-person",
+  "possessive",
+  "singular-possessive",
+  "plural-possessive",
+];
+
+/**
+ * @typedef {{form: string, tags: string[]}} WordForm
+ * @typedef {{form: string, rare: boolean}} Cell one form in a table cell
+ */
+
+/** @param {WordForm[]} forms */
+function cell(forms) {
+  const seen = new Set();
+  return forms
+    .filter(({ form }) => !seen.has(form) && seen.add(form))
+    .map(({ form, tags }) => ({ form, rare: tags.includes("rare") }));
+}
+
+/**
+ * The case of a declension form. Wiktionary tags the accusative as "accusative nominative" or
+ * "accusative genitive" because it takes their forms, so those belong to the accusative only.
+ * @param {WordForm} form
+ */
+const caseOf = ({ tags }) =>
+  tags.includes("accusative") ? "accusative" : CASES.find((c) => tags.includes(c));
+
+/**
+ * Declension table: one row per case that has forms, without possessive forms.
+ * @param {WordForm[]} forms
+ * @returns {{case: string, singular: Cell[], plural: Cell[]}[]}
+ */
+export function declension(forms) {
+  const plain = forms.filter(({ tags }) => !tags.some((t) => POSSESSIVE_TAGS.includes(t)));
+  return CASES.map((c) => {
+    const inCase = plain.filter((f) => caseOf(f) === c);
+    return {
+      case: c,
+      singular: cell(inCase.filter(({ tags }) => tags.includes("singular"))),
+      plural: cell(inCase.filter(({ tags }) => tags.includes("plural"))),
+    };
+  }).filter((row) => row.singular.length > 0 || row.plural.length > 0);
+}
+
+/**
+ * Conjugation grid for one mood, tense and voice: one row per person that has forms (or one
+ * passive row), with the affirmative and the negative form.
+ * @param {WordForm[]} forms
+ * @param {{mood: string, tense: string, voice: string}} selection
+ * @returns {{person: string, affirmative: Cell[], negative: Cell[]}[]}
+ */
+export function conjugation(forms, { mood, tense, voice }) {
+  const passive = voice === "passive";
+  const selected = forms.filter(
+    ({ tags }) =>
+      tags.includes(mood) && tags.includes(tense) && tags.includes("passive") === passive,
+  );
+  return (passive ? PASSIVE : PERSONS)
+    .map(({ person, tags }) => {
+      const ofPerson = selected.filter((f) => tags.every((t) => f.tags.includes(t)));
+      return {
+        person,
+        affirmative: cell(ofPerson.filter((f) => !f.tags.includes("negative"))),
+        negative: cell(ofPerson.filter((f) => f.tags.includes("negative"))),
+      };
+    })
+    .filter((row) => row.affirmative.length > 0 || row.negative.length > 0); // e.g. no imperative of minä
+}
+
+/** whether any form carries all the tags */
+const hasForm = (forms, ...tags) => forms.some((f) => tags.every((t) => f.tags.includes(t)));
+
+/** the selected option if it is available, else the first available one */
+const pick = (selected, options) => (options.includes(selected) ? selected : options[0]);
+
+/**
+ * Presentation model of a word's forms: the declension table of a noun or adjective, or the
+ * conjugation grid of a verb, where mood, tense and voice are selected. Loads on first open.
+ * @param {{forms: (lang: string, word: string) => Promise<{pos: string, forms: WordForm[]}[]>}} service
+ * @param {string} lang
+ * @param {{word: string, lemma: string, pos: string}} entry the looked up dictionary entry
+ */
+export function createFormsModel(service, lang, entry) {
+  const open = new State(false);
+  const loading = new State(false);
+  const error = new State(null);
+  const forms = new State(null); // null until loaded
+  const mood = new State(MOODS[0]);
+  const tense = new State(TENSES[0]);
+  const voice = new State(VOICES[0]);
+  const isVerb = entry.pos === "verb";
+
+  const all = () => forms.subscribe() ?? [];
+
+  const moods = () => MOODS.filter((m) => hasForm(all(), m));
+  const selectedMood = () => pick(mood.subscribe(), moods());
+  const tenses = () => TENSES.filter((t) => hasForm(all(), selectedMood(), t));
+  const selectedTense = () => pick(tense.subscribe(), tenses());
+  const voices = () =>
+    VOICES.filter((v) =>
+      all().some(
+        ({ tags }) =>
+          tags.includes(selectedMood()) && tags.includes("passive") === (v === "passive"),
+      ),
+    );
+  const selectedVoice = () => pick(voice.subscribe(), voices());
+
+  const declensionRows = () => declension(all());
+  const conjugationRows = () =>
+    moods().length === 0
+      ? []
+      : conjugation(all(), {
+          mood: selectedMood(),
+          tense: selectedTense(),
+          voice: selectedVoice(),
+        });
+
+  /** whether there is a table to show; independent of the selection, so it can gate the view */
+  const hasTable = () => (isVerb ? moods().length > 0 : declensionRows().length > 0);
+  const empty = () => forms.subscribe() !== null && !hasTable();
+
+  /** whether a form is the word that was looked up, e.g. taloon in the table of talo */
+  const isLookedUp = (form) => form === entry.word;
+
+  /** opens the grid at the mood, tense and voice of the looked up word, e.g. menin -> past */
+  function selectLookedUp() {
+    const found = all().find(
+      ({ form, tags }) => isLookedUp(form) && MOODS.some((m) => tags.includes(m)),
+    );
+    if (!found) return;
+    mood.update(MOODS.find((m) => found.tags.includes(m)));
+    tense.update(TENSES.find((t) => found.tags.includes(t)) ?? TENSES[0]);
+    voice.update(found.tags.includes("passive") ? "passive" : "active");
+  }
+
+  async function load() {
+    loading.update(true);
+    error.update(null);
+    try {
+      const found = await service.forms(lang, entry.lemma);
+      forms.update(found.filter(({ pos }) => pos === entry.pos).flatMap((f) => f.forms));
+      if (isVerb) selectLookedUp();
+    } catch (e) {
+      error.update(e.message);
+    } finally {
+      loading.update(false);
+    }
+  }
+
+  async function toggle() {
+    open.update(!open.peek());
+    if (open.peek() && forms.peek() === null && !loading.peek()) await load();
+  }
+
+  return {
+    isVerb,
+    open,
+    loading,
+    error,
+    moods,
+    tenses,
+    voices,
+    selectedMood,
+    selectedTense,
+    selectedVoice,
+    declensionRows,
+    conjugationRows,
+    hasTable,
+    empty,
+    isLookedUp,
+    toggle,
+    selectMood: (m) => mood.update(m),
+    selectTense: (t) => tense.update(t),
+    selectVoice: (v) => voice.update(v),
+  };
+}
