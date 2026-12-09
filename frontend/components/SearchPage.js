@@ -54,7 +54,6 @@ export function SearchPage() {
   return h(
     "section",
     { class: "search-page" },
-    h("button", { type: "button", class: "search-page__back", onClick: model.close }, "← Vocabulary"),
     h("h1", {}, "Results for ", h("em", {}, model.term)),
     () => model.error.subscribe() && h("p", { class: "search-page__error" }, model.error),
     () => model.loading.subscribe() && h("p", { class: "search-page__status" }, "Searching…"),

@@ -13,19 +13,6 @@
   color: var(--color-accent);
 }
 
-.search-page__back {
-  padding: var(--space-s) 0;
-  border: none;
-  background: none;
-  color: var(--color-text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.search-page__back:hover {
-  color: var(--color-text);
-}
-
 .search-page__status {
   color: var(--color-text-muted);
 }
