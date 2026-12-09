@@ -9,15 +9,62 @@
   padding: 0;
 }
 
+.voci-list__form {
+  display: flex;
+  gap: var(--space-s);
+  margin-bottom: var(--space-m);
+}
+
+.voci-list__form input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-s);
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  background-color: var(--color-primary);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.voci-list__form button {
+  padding: var(--space-s) var(--space-m);
+  border: none;
+  border-radius: var(--radius);
+  background-color: var(--color-secondary);
+  color: var(--color-on-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.voci-list__form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .voci-list__item {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-m);
   padding: var(--space-s) var(--space-m);
   border-bottom: 1px solid var(--color-secondary);
 }
 
 .voci-list__translation {
+  margin-left: auto;
   color: var(--color-text-muted);
+}
+
+.voci-list__delete {
+  padding: 0 var(--space-s);
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.voci-list__delete:hover {
+  color: var(--color-danger);
 }
 
 .voci-list__error {

@@ -4,6 +4,10 @@ import { createVociListModel } from "../models/VociListModel.js";
 
 const words = [{ id: "1", original: "danke", translation: "kiitos" }];
 
+const failing = async () => {
+  throw new Error("offline");
+};
+
 test("load fills vocis", async () => {
   const model = createVociListModel({ getVocis: async () => words });
   await model.load();
@@ -12,12 +16,84 @@ test("load fills vocis", async () => {
 });
 
 test("load sets error when the service fails", async () => {
-  const model = createVociListModel({
-    getVocis: async () => {
-      throw new Error("offline");
-    },
-  });
+  const model = createVociListModel({ getVocis: failing });
   await model.load();
   assert.deepEqual(model.vocis.peek(), []);
   assert.equal(model.error.peek(), "offline");
+});
+
+test("add appends the created word and clears the inputs", async () => {
+  let sent;
+  const model = createVociListModel({
+    createVoci: async (voci) => {
+      sent = voci;
+      return { id: "2", ...voci };
+    },
+  });
+  model.original.update(" bitte ");
+  model.translation.update("ole hyvä");
+
+  await model.add();
+
+  assert.deepEqual(sent, { original: "bitte", translation: "ole hyvä" });
+  assert.deepEqual(model.vocis.peek(), [{ id: "2", original: "bitte", translation: "ole hyvä" }]);
+  assert.equal(model.original.peek(), "");
+  assert.equal(model.translation.peek(), "");
+  assert.equal(model.error.peek(), null);
+});
+
+test("add does nothing when an input is blank", async () => {
+  let called = false;
+  const model = createVociListModel({
+    createVoci: async () => {
+      called = true;
+    },
+  });
+  model.original.update("bitte");
+  model.translation.update("   ");
+
+  assert.equal(model.canAdd(), false);
+  await model.add();
+
+  assert.equal(called, false);
+  assert.deepEqual(model.vocis.peek(), []);
+});
+
+test("add sets error on failure and keeps the inputs", async () => {
+  const model = createVociListModel({ createVoci: failing });
+  model.original.update("bitte");
+  model.translation.update("ole hyvä");
+
+  await model.add();
+
+  assert.equal(model.error.peek(), "offline");
+  assert.equal(model.original.peek(), "bitte");
+  assert.equal(model.translation.peek(), "ole hyvä");
+  assert.deepEqual(model.vocis.peek(), []);
+});
+
+test("remove drops the entry", async () => {
+  let deleted;
+  const model = createVociListModel({
+    getVocis: async () => words,
+    deleteVoci: async (id) => {
+      deleted = id;
+    },
+  });
+  await model.load();
+
+  await model.remove("1");
+
+  assert.equal(deleted, "1");
+  assert.deepEqual(model.vocis.peek(), []);
+});
+
+test("remove sets error on failure and keeps the entry", async () => {
+  const model = createVociListModel({ getVocis: async () => words, deleteVoci: failing });
+  await model.load();
+
+  await model.remove("1");
+
+  assert.equal(model.error.peek(), "offline");
+  assert.deepEqual(model.vocis.peek(), words);
 });

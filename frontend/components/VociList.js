@@ -12,6 +12,29 @@ export function VociList() {
     { class: "voci-list" },
     h("h1", {}, "Vocabulary"),
     () => model.error.subscribe() && h("p", { class: "voci-list__error" }, model.error),
+    h(
+      "form",
+      {
+        class: "voci-list__form",
+        onSubmit: (e) => {
+          e.preventDefault();
+          model.add();
+        },
+      },
+      h("input", {
+        placeholder: "Word",
+        "aria-label": "Word",
+        value: model.original,
+        onInput: (e) => model.original.update(e.target.value),
+      }),
+      h("input", {
+        placeholder: "Translation",
+        "aria-label": "Translation",
+        value: model.translation,
+        onInput: (e) => model.translation.update(e.target.value),
+      }),
+      h("button", { type: "submit", disabled: () => !model.canAdd() }, "Add"),
+    ),
     h("ul", {}, () =>
       model.vocis.subscribe().map((voci) =>
         h(
@@ -19,6 +42,16 @@ export function VociList() {
           { class: "voci-list__item" },
           h("span", {}, voci.original),
           h("span", { class: "voci-list__translation" }, voci.translation),
+          h(
+            "button",
+            {
+              type: "button",
+              class: "voci-list__delete",
+              "aria-label": `Delete ${voci.original}`,
+              onClick: () => model.remove(voci.id),
+            },
+            "×",
+          ),
         ),
       ),
     ),
