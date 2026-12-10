@@ -2,6 +2,7 @@ import { h } from "../laf/index.js";
 import { VociListContext } from "../contexts.js";
 import { EditDialog } from "./EditDialog.js";
 import { FormsDialog } from "./FormsDialog.js";
+import { LevelTimeline } from "./LevelTimeline.js";
 import { linkCSS, modal } from "./util.js";
 
 linkCSS("VociList.css");
@@ -134,6 +135,7 @@ export function VociList() {
       h("button", { type: "button", class: "button button--accent", onClick: model.openAdd }, "Add word"),
     ),
     () => model.error.subscribe() && h("p", { class: "voci-list__error" }, model.error),
+    h(LevelTimeline, { model: model.timeline }),
     h(Toolbar, { model }),
     () => model.emptyMessage() && h("p", { class: "voci-list__empty" }, model.emptyMessage()),
     h("div", { class: "voci-list__groups" }, () =>

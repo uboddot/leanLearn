@@ -313,6 +313,28 @@ test("groups combine search and the selected sort, emptyMessage explains an empt
   assert.equal(model.count(), 3);
 });
 
+test("the timeline reloads after a word is added or deleted, once it was loaded", async () => {
+  let loads = 0;
+  const model = createVociListModel({
+    getVocis: async () => [],
+    getLevelChanges: async () => {
+      loads++;
+      return [];
+    },
+    createVoci: async (voci) => ({ id: "9", ...voci }),
+    deleteVoci: async () => {},
+  });
+  await model.addWord({ original: "talo", translation: "house" });
+  assert.equal(loads, 0); // not shown yet, so not loaded
+
+  await model.timeline.load();
+  await model.addWord({ original: "vesi", translation: "water" });
+  await model.remove("9");
+  await new Promise((resolve) => setTimeout(resolve));
+
+  assert.equal(loads, 3);
+});
+
 test("openAdd adds the word from the modal to the list", async () => {
   let sent;
   const model = createVociListModel({

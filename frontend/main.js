@@ -72,6 +72,8 @@ new Effect(() => {
     sentences.close();
     // the grammar page is static and needs no words
     if (nav.page.peek() !== "grammar") vociList.load();
+    // the level history is only shown on the word list; reloading it there also picks up practice
+    if (nav.page.peek() === "words") vociList.timeline.load();
   }
 });
 auth.init();

@@ -22,6 +22,13 @@
   --color-on-primary: white;
   --color-on-accent: var(--color-primary);
 
+  /* word levels 1 (unknown) ... 4 (well practiced) in charts: one hue getting brighter towards the
+     accent; checked against --color-surface (monotone, visible steps, level 1 at 3.1:1) */
+  --color-level-1: #2f7d78;
+  --color-level-2: #45a89b;
+  --color-level-3: #62d1b8;
+  --color-level-4: #7fffd4; /* the accent, aquamarine */
+
   --color-success: green;
   --color-warning: yellow;
   --color-danger: red;

@@ -6,7 +6,8 @@
  *   level: number,
  *   levelChangedAt: string,
  *   examples: string[],
- * }} Voci level 1 (unknown) ... 4 (well practiced), levelChangedAt is an ISO timestamp,
+ *   createdAt: string,
+ * }} Voci level 1 (unknown) ... 4 (well practiced), levelChangedAt and createdAt are ISO timestamps,
  *   examples are sentences using the word, possibly none
  */
 
@@ -21,6 +22,14 @@ async function request(url, options) {
 /** @returns {Promise<Voci[]>} */
 export async function getVocis() {
   return (await request("/api/voci")).json();
+}
+
+/**
+ * Every level the user's words got, oldest first: level 1 when added, then each change from practicing.
+ * @returns {Promise<{vociId: string, level: number, changedAt: string}[]>} changedAt is an ISO timestamp
+ */
+export async function getLevelChanges() {
+  return (await request("/api/voci/level-changes")).json();
 }
 
 /**

@@ -1,5 +1,6 @@
 import { State } from "../laf/index.js";
 import { createSavedWordForms } from "./FormsModel.js";
+import { createLevelTimelineModel } from "./LevelTimelineModel.js";
 import { LEVELS } from "./PracticeModel.js";
 import { createWordEditor } from "./WordEditModel.js";
 
@@ -127,6 +128,7 @@ const GROUPINGS = { letter: groupByLetter, added: groupByAdded, level: groupByLe
  *   createVoci: (voci: {original: string, translation: string, examples?: string[]}) => Promise<object>,
  *   updateVoci: (id: string, voci: {original: string, translation: string}) => Promise<object>,
  *   deleteVoci: (id: string) => Promise<void>,
+ *   getLevelChanges?: () => Promise<object[]>,
  * }} service
  * @param {{forms: (lang: string, word: string) => Promise<object[]>}} [dictionary] for the forms of a word
  * @param {() => Date} [now] the current time, for the "added" groups
@@ -137,10 +139,14 @@ export function createVociListModel(service, dictionary, now = () => new Date())
   const sort = new State(SORTS[0].sort);
   const query = new State("");
   const forms = createSavedWordForms(dictionary);
+  const timeline = createLevelTimelineModel(service, now);
   const edit = createWordEditor(
     service,
     (updated) => vocis.update(vocis.peek().map((voci) => (voci.id === updated.id ? updated : voci))),
-    (created) => vocis.update([...vocis.peek(), created]),
+    (created) => {
+      vocis.update([...vocis.peek(), created]);
+      timeline.refresh();
+    },
   );
 
   const count = () => vocis.subscribe().length;
@@ -169,6 +175,7 @@ export function createVociListModel(service, dictionary, now = () => new Date())
   async function addWord(voci) {
     const created = await service.createVoci(voci);
     vocis.update([...vocis.peek(), created]);
+    timeline.refresh();
     return created;
   }
 
@@ -183,6 +190,7 @@ export function createVociListModel(service, dictionary, now = () => new Date())
       await service.deleteVoci(id);
       vocis.update(vocis.peek().filter((voci) => voci.id !== id));
       error.update(null);
+      timeline.refresh(); // its history went with it
     } catch (e) {
       error.update(e.message);
     }
@@ -191,6 +199,7 @@ export function createVociListModel(service, dictionary, now = () => new Date())
   function clear() {
     forms.clear();
     edit.close();
+    timeline.clear();
     vocis.update([]);
     error.update(null);
     query.update("");
@@ -217,6 +226,7 @@ export function createVociListModel(service, dictionary, now = () => new Date())
     showForms: forms.show,
     closeForms: forms.close,
     edit, // the word editor, see WordEditModel.js
+    timeline, // words per level over time, see LevelTimelineModel.js; load it on the word list page
     clear,
   };
 }
