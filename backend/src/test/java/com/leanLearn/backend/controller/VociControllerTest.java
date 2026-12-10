@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -42,9 +43,9 @@ import jakarta.servlet.http.Cookie;
 class VociControllerTest {
 
     private static final Instant AT = Instant.parse("2026-12-09T12:00:00Z");
-    private static final VociDTO DANKE = new VociDTO("1", "danke", "kiitos", 1, AT);
+    private static final VociDTO DANKE = new VociDTO("1", "danke", "kiitos", 1, AT, List.of());
     private static final String DANKE_JSON = "{\"id\":\"1\",\"original\":\"danke\",\"translation\":\"kiitos\","
-            + "\"level\":1,\"levelChangedAt\":\"2026-12-09T12:00:00Z\"}";
+            + "\"level\":1,\"levelChangedAt\":\"2026-12-09T12:00:00Z\",\"examples\":[]}";
 
     @Autowired
     private MockMvc mockMvc;
@@ -109,7 +110,7 @@ class VociControllerTest {
     @Test
     void updateReturnsEditedWord() throws Exception {
         when(vociService.update("u1", "1", new VociRequest("danke", "kiitos")))
-                .thenReturn(new VociDTO("1", "danke", "kiitos", 3, AT));
+                .thenReturn(new VociDTO("1", "danke", "kiitos", 3, AT, List.of()));
 
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
@@ -117,6 +118,45 @@ class VociControllerTest {
                         .content("{\"original\":\"danke\",\"translation\":\"kiitos\"}"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"id\":\"1\",\"original\":\"danke\",\"level\":3}"));
+    }
+
+    @Test
+    void updatePassesTheExamplesInOrder() throws Exception {
+        List<String> examples = List.of("Danke schön!", "Nein, danke.");
+        when(vociService.update("u1", "1", new VociRequest("danke", "kiitos", examples)))
+                .thenReturn(new VociDTO("1", "danke", "kiitos", 1, AT, examples));
+
+        mockMvc.perform(put("/api/voci/1")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\","
+                                + "\"examples\":[\"Danke schön!\",\"Nein, danke.\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"examples\":[\"Danke schön!\",\"Nein, danke.\"]}"));
+    }
+
+    @Test
+    void updateRejectsBlankExample() throws Exception {
+        mockMvc.perform(put("/api/voci/1")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\",\"examples\":[\" \"]}"))
+                .andExpect(status().isBadRequest());
+
+        verify(vociService, never()).update(any(), any(), any());
+    }
+
+    @Test
+    void updateRejectsTooManyExamples() throws Exception {
+        String examples = String.join(",", Collections.nCopies(VociRequest.MAX_EXAMPLES + 1, "\"Danke.\""));
+        mockMvc.perform(put("/api/voci/1")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\","
+                                + "\"examples\":[" + examples + "]}"))
+                .andExpect(status().isBadRequest());
+
+        verify(vociService, never()).update(any(), any(), any());
     }
 
     @Test
@@ -179,7 +219,7 @@ class VociControllerTest {
     @Test
     void practiceReturnsTheUpdatedWord() throws Exception {
         when(vociService.practice("u1", "1", PracticeResult.KNOWN))
-                .thenReturn(new VociDTO("1", "danke", "kiitos", 2, AT));
+                .thenReturn(new VociDTO("1", "danke", "kiitos", 2, AT, List.of()));
 
         mockMvc.perform(post("/api/voci/1/practice")
                         .cookie(loginCookie())

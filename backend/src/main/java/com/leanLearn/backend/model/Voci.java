@@ -1,11 +1,18 @@
 package com.leanLearn.backend.model;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 
 @Entity
@@ -24,13 +31,20 @@ public class Voci {
     private int level;
     private Instant levelChangedAt;
 
+    @ElementCollection
+    @CollectionTable(name = "voci_example", joinColumns = @JoinColumn(name = "voci_id"))
+    @OrderColumn(name = "position")
+    @Column(name = "sentence")
+    private List<String> examples = new ArrayList<>();
+
     protected Voci() {
     }
 
-    public Voci(String userId, String original, String translation, Instant now) {
+    public Voci(String userId, String original, String translation, List<String> examples, Instant now) {
         this.userId = userId;
         this.original = original;
         this.translation = translation;
+        this.examples.addAll(examples);
         this.level = MIN_LEVEL;
         this.levelChangedAt = now;
     }
@@ -59,9 +73,15 @@ public class Voci {
         return levelChangedAt;
     }
 
-    public void setText(String original, String translation) {
+    public List<String> getExamples() {
+        return examples;
+    }
+
+    public void setText(String original, String translation, List<String> examples) {
         this.original = original;
         this.translation = translation;
+        this.examples.clear();
+        this.examples.addAll(examples);
     }
 
     public void setLevel(int level, Instant now) {

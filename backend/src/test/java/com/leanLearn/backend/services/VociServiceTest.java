@@ -39,7 +39,7 @@ class VociServiceTest {
     }
 
     private Voci wordAtLevel(int level) {
-        Voci voci = new Voci("u1", "danke", "kiitos", LONG_AGO);
+        Voci voci = new Voci("u1", "danke", "kiitos", List.of(), LONG_AGO);
         voci.setLevel(level, LONG_AGO);
         when(vociRepository.findByIdAndUserId("1", "u1")).thenReturn(Optional.of(voci));
         return voci;
@@ -48,7 +48,7 @@ class VociServiceTest {
     @Test
     void getAllReturnsTheWordsOfTheUser() {
         when(vociRepository.findByUserIdOrderByOriginalAsc("u1"))
-                .thenReturn(List.of(new Voci("u1", "danke", "kiitos", LONG_AGO)));
+                .thenReturn(List.of(new Voci("u1", "danke", "kiitos", List.of(), LONG_AGO)));
 
         List<VociDTO> words = vociService.getAll("u1");
 
@@ -85,6 +85,35 @@ class VociServiceTest {
         assertEquals("kiitos paljon", updated.translation());
         assertEquals(3, updated.level());
         assertEquals(LONG_AGO, updated.levelChangedAt());
+    }
+
+    @Test
+    void createKeepsTheStrippedExamplesInOrder() {
+        VociDTO created = vociService.create("u1",
+                new VociRequest("danke", "kiitos", List.of(" Danke schön! ", "Nein, danke.")));
+
+        assertEquals(List.of("Danke schön!", "Nein, danke."), created.examples());
+    }
+
+    @Test
+    void updateReplacesTheExamples() {
+        Voci voci = wordAtLevel(1);
+        voci.setText("danke", "kiitos", List.of("old one", "old two"));
+
+        VociDTO updated = vociService.update("u1", "1", new VociRequest("danke", "kiitos", List.of(" new ")));
+
+        assertEquals(List.of("new"), updated.examples());
+        assertEquals(List.of("new"), voci.getExamples());
+    }
+
+    @Test
+    void updateWithoutExamplesRemovesThem() {
+        Voci voci = wordAtLevel(1);
+        voci.setText("danke", "kiitos", List.of("old one"));
+
+        VociDTO updated = vociService.update("u1", "1", new VociRequest("danke", "kiitos", null));
+
+        assertEquals(List.of(), updated.examples());
     }
 
     @Test
