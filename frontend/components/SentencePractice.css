@@ -1,0 +1,43 @@
+.sentence__levels {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  color: var(--color-text-muted);
+}
+
+.practice .sentence__level {
+  padding: calc(var(--space-s) / 2);
+  border-color: transparent;
+  opacity: 0.4;
+}
+
+.practice .sentence__level[aria-pressed="true"] {
+  border-color: var(--color-secondary);
+  opacity: 1;
+}
+
+.sentence__text {
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.sentence__loading,
+.sentence__words {
+  color: var(--color-text-muted);
+}
+
+.sentence__entry {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-m);
+}
+
+.practice .sentence__start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.sentence__start small {
+  color: var(--color-text-muted);
+}
