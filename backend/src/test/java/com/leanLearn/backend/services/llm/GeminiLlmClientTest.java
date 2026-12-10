@@ -68,7 +68,9 @@ class GeminiLlmClientTest {
     void failsOnUpstreamErrors() {
         server.expect(requestTo(URL)).andRespond(withServerError());
 
-        assertThatThrownBy(() -> client.generateJson("i", "w", Answer.class)).isInstanceOf(LlmException.class);
+        assertThatThrownBy(() -> client.generateJson("i", "w", Answer.class))
+                .isInstanceOf(LlmException.class)
+                .hasMessageContaining("500");
     }
 
     @Test

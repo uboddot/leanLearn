@@ -46,7 +46,8 @@ public class GeminiLlmClient implements LlmClient {
                     .retrieve()
                     .body(GenerateResponse.class);
         } catch (RestClientException e) {
-            throw new LlmException("Gemini request failed", e);
+            // e.g. "403 Forbidden: {error body}" or an I/O error; the API key is a header, never in the message
+            throw new LlmException("Gemini request failed: " + e.getMessage(), e);
         }
         String text = textOf(response).orElseThrow(() -> new LlmException("Gemini answered without text"));
         T answer;
