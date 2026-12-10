@@ -1,6 +1,7 @@
 import { h } from "../laf/index.js";
 import { SentenceContext } from "../contexts.js";
 import { LEVELS } from "../models/PracticeModel.js";
+import { Icon } from "./Icon.js";
 import { linkCSS } from "./util.js";
 
 linkCSS("SentencePractice.css");
@@ -9,7 +10,7 @@ function LevelToggles({ model }) {
   return h(
     "div",
     { class: "sentence__levels", role: "group", "aria-label": "Use words from these levels" },
-    h("span", {}, "Words from"),
+    h("span", { class: "sentence__levels-label" }, "Words from"),
     LEVELS.map(({ level, label }) =>
       h(
         "button",
@@ -17,10 +18,13 @@ function LevelToggles({ model }) {
           type: "button",
           class: "sentence__level",
           title: label,
+          "aria-label": `Level ${level}, ${label}`,
           "aria-pressed": () => String(model.isSelected(level)),
           onClick: () => model.toggleLevel(level),
         },
-        h("span", { class: "level-badge", "data-level": level }, level),
+        h("span", { class: "sentence__level-number" }, level),
+        // on a phone only the number shows; the title still names the level
+        h("span", { class: "sentence__level-name" }, label),
       ),
     ),
   );
@@ -37,8 +41,14 @@ export function SentenceStart() {
       h(
         "button",
         { type: "button", class: "sentence__start", onClick: model.start },
-        h("span", {}, "Practice with sentences"),
-        h("small", {}, "AI writes sentences from your words"),
+        h(Icon, { name: "sentences", class: "sentence__start-icon" }),
+        h(
+          "span",
+          { class: "sentence__start-text" },
+          h("span", { class: "sentence__start-title" }, "Practice with sentences"),
+          h("small", {}, "AI writes sentences from your words"),
+        ),
+        h("span", { class: "sentence__start-action" }, "Start"),
       ),
   );
 }
@@ -49,28 +59,46 @@ export function SentencePractice() {
 
   return h(
     "div",
-    { class: "practice__card sentence" },
+    { class: "sentence" },
+    h(
+      "div",
+      { class: "sentence__head" },
+      h("h2", { class: "sentence__title" }, "Sentences"),
+      h("button", { type: "button", class: "button button--outline", onClick: model.close }, "Stop"),
+    ),
     h(LevelToggles, { model }),
     () => model.error.subscribe() && h("p", { class: "practice__error" }, model.error),
-    () =>
-      model.loading.subscribe()
-        ? h("p", { class: "sentence__loading" }, "Writing a sentence…")
-        : current() && h("p", { class: "sentence__text" }, current().sentence),
-    () => {
-      if (!current() || model.loading.subscribe()) return null;
-      return model.revealed.subscribe()
-        ? [
-            h("p", { class: "practice__translation" }, current().translation),
-            current().words.length > 0 &&
-              h("p", { class: "sentence__words" }, `Your words: ${current().words.join(", ")}`),
-          ]
-        : h("button", { type: "button", class: "practice__reveal", onClick: model.reveal }, "Show translation");
-    },
+    h(
+      "div",
+      { class: "practice__card sentence__card" },
+      () =>
+        model.loading.subscribe()
+          ? h("p", { class: "sentence__loading", role: "status" }, "Writing a sentence…")
+          : current() && h("p", { class: "sentence__text", lang: "fi" }, current().sentence),
+      () => {
+        if (!current() || model.loading.subscribe()) return null;
+        return model.revealed.subscribe()
+          ? [
+              h("p", { class: "sentence__translation" }, current().translation),
+              current().words.length > 0 &&
+                h("p", { class: "sentence__words" }, `Your words: ${current().words.join(", ")}`),
+            ]
+          : h(
+              "button",
+              { type: "button", class: "button button--accent practice__reveal", onClick: model.reveal },
+              "Show translation",
+            );
+      },
+    ),
     h(
       "button",
-      { type: "button", class: "sentence__next", disabled: () => !model.canGenerate(), onClick: model.next },
+      {
+        type: "button",
+        class: "button sentence__next",
+        disabled: () => !model.canGenerate(),
+        onClick: model.next,
+      },
       "Next sentence",
     ),
-    h("button", { type: "button", class: "practice__back", onClick: model.close }, "Stop"),
   );
 }

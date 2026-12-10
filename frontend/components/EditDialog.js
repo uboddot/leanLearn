@@ -78,7 +78,7 @@ export function EditDialog({ editor }) {
           "button",
           {
             type: "button",
-            class: "edit-dialog__button edit-dialog__button--quiet",
+            class: "button button--quiet edit-dialog__add",
             disabled: () => !editor.canAddExample(),
             onClick: editor.addExample,
           },
@@ -92,14 +92,14 @@ export function EditDialog({ editor }) {
           "button",
           {
             type: "button",
-            class: "edit-dialog__button edit-dialog__button--quiet",
+            class: "button button--outline",
             onClick: editor.close,
           },
           "Cancel",
         ),
         h(
           "button",
-          { type: "submit", class: "edit-dialog__button", disabled: () => !editor.canSave() },
+          { type: "submit", class: "button button--accent", disabled: () => !editor.canSave() },
           "Save",
         ),
       ),
