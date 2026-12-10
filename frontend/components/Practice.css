@@ -73,6 +73,11 @@
   font-style: italic;
 }
 
+/* a word without examples; the comment anchor LAF leaves inside doesn't count against :empty */
+.practice__examples:empty {
+  display: none;
+}
+
 .practice .practice__reveal {
   border: none;
   background-color: var(--color-secondary);

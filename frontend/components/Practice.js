@@ -50,17 +50,10 @@ function Card({ model }) {
       model.revealed.subscribe()
         ? [
             h("p", { class: "practice__translation" }, () => model.current()?.translation),
-            () => {
-              const examples = model.currentExamples();
-              return (
-                examples.length > 0 &&
-                h(
-                  "ul",
-                  { class: "practice__examples" },
-                  examples.map((sentence) => h("li", {}, sentence)),
-                )
-              );
-            },
+            // a reactive child must sit directly in an element, not inside this array
+            h("ul", { class: "practice__examples" }, () =>
+              model.currentExamples().map((sentence) => h("li", {}, sentence)),
+            ),
             h(
               "button",
               { type: "button", class: "practice__edit", onClick: model.editCurrent },
