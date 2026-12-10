@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
+import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeRequest;
 import com.leanLearn.backend.model.VociDTO;
 import com.leanLearn.backend.model.VociRequest;
@@ -51,6 +52,18 @@ public class VociController {
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
     public List<VociDTO> getAll(@Parameter(hidden = true) @AuthenticationPrincipal String userId) {
         return vociService.getAll(userId);
+    }
+
+    @GetMapping("/level-changes")
+    @Operation(summary = "Get the level history of my words",
+            description = "Returns every level the logged in user's words got, oldest first: level 1 when a word "
+                    + "was added, then each change from practicing. Deleted words are not included.")
+    @ApiResponse(responseCode = "200", description = "List of level changes",
+            content = @Content(mediaType = "application/json",
+                    array = @ArraySchema(schema = @Schema(implementation = LevelChangeDTO.class))))
+    @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
+    public List<LevelChangeDTO> getLevelChanges(@Parameter(hidden = true) @AuthenticationPrincipal String userId) {
+        return vociService.getLevelChanges(userId);
     }
 
     @PostMapping
