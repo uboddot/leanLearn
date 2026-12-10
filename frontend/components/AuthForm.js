@@ -4,6 +4,9 @@ import { linkCSS } from "./util.js";
 
 linkCSS("AuthForm.css");
 
+/** id of the username input, so the page can move the focus there */
+export const LOGIN_FIELD_ID = "login-username";
+
 export function AuthForm() {
   const model = AuthContext.use();
 
@@ -15,13 +18,22 @@ export function AuthForm() {
 
   return h(
     "form",
-    { class: "auth-form", onSubmit },
-    h("h1", {}, () => (model.isRegister() ? "Register" : "Log in")),
+    { class: "auth-form", "aria-labelledby": "auth-form-title", onSubmit },
+    h("h2", { id: "auth-form-title", class: "auth-form__title" }, () =>
+      model.isRegister() ? "Register" : "Log in",
+    ),
     h(
       "label",
       { class: "auth-form__field" },
       "Username",
-      h("input", { name: "username", autocomplete: "username", required: true, minLength: 3, maxLength: 50 }),
+      h("input", {
+        id: LOGIN_FIELD_ID,
+        name: "username",
+        autocomplete: "username",
+        required: true,
+        minLength: 3,
+        maxLength: 50,
+      }),
     ),
     h(
       "label",
@@ -37,11 +49,14 @@ export function AuthForm() {
       }),
     ),
     () => model.error.subscribe() && h("p", { class: "auth-form__error" }, model.error),
-    h("button", { type: "submit", class: "auth-form__submit", disabled: model.busy }, () =>
+    h("button", { type: "submit", class: "button button--accent auth-form__submit", disabled: model.busy }, () =>
       model.isRegister() ? "Create account" : "Log in",
     ),
-    h("button", { type: "button", class: "auth-form__toggle", onClick: model.toggleMode }, () =>
-      model.isRegister() ? "Have an account? Log in" : "No account? Register",
+    h(
+      "button",
+      { type: "button", class: "auth-form__toggle", onClick: model.toggleMode },
+      () => (model.isRegister() ? "Have an account? " : "No account? "),
+      h("span", { class: "auth-form__toggle-action" }, () => (model.isRegister() ? "Log in" : "Register")),
     ),
   );
 }
