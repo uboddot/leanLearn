@@ -55,6 +55,8 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) 
     return index.subscribe() < queue.subscribe().length ? "practice" : "done";
   };
   const current = () => queue.subscribe()[index.subscribe()] ?? null;
+  /** example sentences of the current word; the view shows them with the translation */
+  const currentExamples = () => current()?.examples ?? [];
   const countAt = (lvl) => words.subscribe().filter((w) => w.level === lvl).length;
   const progress = () => `${index.subscribe() + 1} / ${queue.subscribe().length}`;
 
@@ -146,6 +148,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) 
     error,
     phase,
     current,
+    currentExamples,
     countAt,
     progress,
     shownForms,

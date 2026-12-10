@@ -220,3 +220,22 @@ test("editCurrent does nothing without a current word, clear closes the editor",
   model.clear();
   assert.equal(model.edit.editing.peek(), null);
 });
+
+test("currentExamples follows the current word, also after an edit", async () => {
+  const service = {
+    ...fakeService(),
+    updateVoci: async (id, voci) => ({ ...words.find((w) => w.id === id), ...voci }),
+  };
+  const model = await loaded(service);
+  assert.deepEqual(model.currentExamples(), []);
+
+  model.start(1);
+  assert.deepEqual(model.currentExamples(), []); // the test words have no examples field
+
+  model.editCurrent();
+  model.edit.addExample();
+  model.edit.examples.peek()[0].update("Danke schön!");
+  await model.edit.save();
+
+  assert.deepEqual(model.currentExamples(), ["Danke schön!"]);
+});

@@ -193,7 +193,7 @@ test("edit replaces the saved word in the list", async () => {
   await model.edit.save();
 
   assert.deepEqual(model.vocis.peek(), [
-    { id: "1", original: "Danke", translation: "kiitos", level: 2 },
+    { id: "1", original: "Danke", translation: "kiitos", level: 2, examples: [] },
     list[1],
   ]);
   assert.equal(model.contains("Danke", "kiitos"), true);

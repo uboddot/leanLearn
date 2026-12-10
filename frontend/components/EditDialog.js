@@ -47,13 +47,52 @@ export function EditDialog({ editor }) {
         }),
       ),
       h(
+        "fieldset",
+        { class: "edit-dialog__examples" },
+        h("legend", {}, "Example sentences"),
+        // re-renders only when a sentence is added or removed, not while typing
+        () =>
+          editor.examples.subscribe().map((example, i) =>
+            h(
+              "div",
+              { class: "edit-dialog__example" },
+              h("textarea", {
+                rows: 2,
+                "aria-label": `Example sentence ${i + 1}`,
+                value: example,
+                onInput: (e) => example.update(e.target.value),
+              }),
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "edit-dialog__remove",
+                  "aria-label": `Remove example sentence ${i + 1}`,
+                  onClick: () => editor.removeExample(example),
+                },
+                "×",
+              ),
+            ),
+          ),
+        h(
+          "button",
+          {
+            type: "button",
+            class: "edit-dialog__button edit-dialog__button--quiet",
+            disabled: () => !editor.canAddExample(),
+            onClick: editor.addExample,
+          },
+          "+ Add example",
+        ),
+      ),
+      h(
         "div",
         { class: "edit-dialog__actions" },
         h(
           "button",
           {
             type: "button",
-            class: "edit-dialog__button edit-dialog__button--cancel",
+            class: "edit-dialog__button edit-dialog__button--quiet",
             onClick: editor.close,
           },
           "Cancel",
