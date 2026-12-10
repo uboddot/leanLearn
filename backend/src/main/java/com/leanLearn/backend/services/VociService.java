@@ -7,10 +7,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.leanLearn.backend.model.CreateVociRequest;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.Voci;
 import com.leanLearn.backend.model.VociDTO;
+import com.leanLearn.backend.model.VociRequest;
 import com.leanLearn.backend.repository.VociRepository;
 
 /** The words of a user. A word of another user is treated as if it did not exist. */
@@ -27,7 +27,7 @@ public class VociService {
         return vociRepository.findByUserIdOrderByOriginalAsc(userId).stream().map(VociDTO::from).toList();
     }
 
-    public VociDTO create(String userId, CreateVociRequest request) {
+    public VociDTO create(String userId, VociRequest request) {
         Voci voci = new Voci(userId, request.original().strip(), request.translation().strip(), Instant.now());
         return VociDTO.from(vociRepository.save(voci));
     }

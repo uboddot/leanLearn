@@ -14,9 +14,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
-import com.leanLearn.backend.model.CreateVociRequest;
 import com.leanLearn.backend.model.PracticeRequest;
 import com.leanLearn.backend.model.VociDTO;
+import com.leanLearn.backend.model.VociRequest;
 import com.leanLearn.backend.services.VociService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -62,7 +62,7 @@ public class VociController {
             content = @Content)
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
     public VociDTO create(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
-            @Valid @RequestBody CreateVociRequest request) {
+            @Valid @RequestBody VociRequest request) {
         return vociService.create(userId, request);
     }
 

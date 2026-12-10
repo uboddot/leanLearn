@@ -20,10 +20,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.leanLearn.backend.model.CreateVociRequest;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.Voci;
 import com.leanLearn.backend.model.VociDTO;
+import com.leanLearn.backend.model.VociRequest;
 import com.leanLearn.backend.repository.VociRepository;
 
 class VociServiceTest {
@@ -60,7 +60,7 @@ class VociServiceTest {
     void createStripsValuesAndStartsAtLevelOne() {
         Instant before = Instant.now();
 
-        VociDTO created = vociService.create("u1", new CreateVociRequest("  danke ", " kiitos  "));
+        VociDTO created = vociService.create("u1", new VociRequest("  danke ", " kiitos  "));
 
         assertEquals("danke", created.original());
         assertEquals("kiitos", created.translation());
@@ -70,7 +70,7 @@ class VociServiceTest {
 
     @Test
     void createSetsTheOwner() {
-        vociService.create("u1", new CreateVociRequest("danke", "kiitos"));
+        vociService.create("u1", new VociRequest("danke", "kiitos"));
 
         verify(vociRepository).save(argThat(v -> "u1".equals(v.getUserId())));
     }

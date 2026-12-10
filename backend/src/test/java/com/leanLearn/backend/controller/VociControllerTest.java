@@ -27,9 +27,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
-import com.leanLearn.backend.model.CreateVociRequest;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.VociDTO;
+import com.leanLearn.backend.model.VociRequest;
 import com.leanLearn.backend.services.JwtService;
 import com.leanLearn.backend.services.VociService;
 
@@ -74,7 +74,7 @@ class VociControllerTest {
 
     @Test
     void createReturnsCreatedWord() throws Exception {
-        when(vociService.create("u1", new CreateVociRequest("danke", "kiitos"))).thenReturn(DANKE);
+        when(vociService.create("u1", new VociRequest("danke", "kiitos"))).thenReturn(DANKE);
 
         mockMvc.perform(post("/api/voci")
                         .cookie(loginCookie())
