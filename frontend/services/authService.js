@@ -4,7 +4,7 @@
  * Failed requests throw an Error with the HTTP `status`.
  */
 
-/** @typedef {{id: string, username: string}} User */
+/** @typedef {{id: string, username: string, usesAiFeatures: boolean}} User */
 
 function failure(response) {
   const error = new Error(`Request failed: ${response.status} ${response.statusText}`);

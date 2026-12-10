@@ -2,6 +2,7 @@ package com.leanLearn.backend.controller;
 
 import java.util.List;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.leanLearn.backend.config.OpenApiConfig;
 import com.leanLearn.backend.model.DictionaryEntryDTO;
 import com.leanLearn.backend.model.WordFormsDTO;
+import com.leanLearn.backend.services.AuthService;
 import com.leanLearn.backend.services.DictionaryService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,15 +33,20 @@ import jakarta.validation.constraints.Size;
 public class DictionaryController {
 
     private final DictionaryService dictionaryService;
+    private final AuthService authService;
 
-    public DictionaryController(DictionaryService dictionaryService) {
+    public DictionaryController(DictionaryService dictionaryService, AuthService authService) {
         this.dictionaryService = dictionaryService;
+        this.authService = authService;
     }
 
     @GetMapping("/{lang}/{word}")
     @Operation(summary = "Look up a word",
             description = "Resolves an inflected word to its dictionary form and returns its English meanings, "
-                    + "e.g. fi/taloon gives the illative singular of talo (house). Results are cached.")
+                    + "e.g. fi/taloon gives the illative singular of talo (house). For users with AI features, an LLM "
+                    + "guesses the dictionary form of words without an entry of their own (e.g. fi/hassulta); a guess "
+                    + "counts only if the word is one of its forms, and counts against the user's daily LLM limit. "
+                    + "Results are cached.")
     @ApiResponse(responseCode = "200", description = "Matching entries; empty if the word is unknown",
             content = @Content(mediaType = "application/json",
                     array = @ArraySchema(schema = @Schema(implementation = DictionaryEntryDTO.class))))
@@ -47,11 +54,13 @@ public class DictionaryController {
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
     @ApiResponse(responseCode = "502", description = "The dictionary source is unavailable", content = @Content)
     public List<DictionaryEntryDTO> lookup(
+            @Parameter(hidden = true) @AuthenticationPrincipal String userId,
             @Parameter(description = "Language code of the word", example = "fi")
             @PathVariable @Pattern(regexp = "[a-z]{2,3}") String lang,
             @Parameter(description = "The word, inflected or not", example = "taloon")
             @PathVariable @NotBlank @Size(max = 100) String word) {
-        return dictionaryService.lookup(lang, word.strip());
+        String guessingUserId = authService.me(userId).usesAiFeatures() ? userId : null;
+        return dictionaryService.lookup(lang, word.strip(), guessingUserId);
     }
 
     @GetMapping("/{lang}/{word}/forms")

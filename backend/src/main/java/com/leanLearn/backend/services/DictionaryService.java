@@ -13,9 +13,12 @@ public interface DictionaryService {
      *
      * @param lang language code of the word, e.g. {@code fi}
      * @param word the word, inflected or not
+     * @param guessingUserId if not {@code null}, an LLM may guess the lemma when the dictionary has no entry for the
+     *        word (e.g. inflected forms without their own entry), counted against this user's daily LLM limit;
+     *        guesses are checked against the lemma's forms. {@code null} looks up the dictionary only
      * @return one entry per lemma and part of speech; empty if the word is unknown
      */
-    List<DictionaryEntryDTO> lookup(String lang, String word);
+    List<DictionaryEntryDTO> lookup(String lang, String word, String guessingUserId);
 
     /**
      * The declension or conjugation of a word, e.g. all cases of Finnish "talo".
