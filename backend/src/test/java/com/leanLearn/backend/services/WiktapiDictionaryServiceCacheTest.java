@@ -2,6 +2,7 @@ package com.leanLearn.backend.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.ExpectedCount.times;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -41,7 +42,7 @@ class WiktapiDictionaryServiceCacheTest {
 
         @Bean
         DictionaryService dictionaryService(RestClient.Builder builder, MockRestServiceServer server) {
-            return new WiktapiDictionaryService(builder.build(), "en");
+            return new WiktapiDictionaryService(builder.build(), "en", mock(LemmaGuesser.class));
         }
     }
 
@@ -63,8 +64,8 @@ class WiktapiDictionaryServiceCacheTest {
         server.expect(once(), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/talo/definitions?lang=fi"))
                 .andRespond(withSuccess(WiktapiDictionaryServiceTest.TALO_DEFINITIONS, MediaType.APPLICATION_JSON));
 
-        var first = dictionaryService.lookup("fi", "taloon");
-        var second = dictionaryService.lookup("fi", "taloon");
+        var first = dictionaryService.lookup("fi", "taloon", false);
+        var second = dictionaryService.lookup("fi", "taloon", false);
 
         assertThat(second).isEqualTo(first).isNotEmpty();
         server.verify();
@@ -82,7 +83,7 @@ class WiktapiDictionaryServiceCacheTest {
 
         var first = dictionaryService.forms("fi", "talo");
         var second = dictionaryService.forms("fi", "talo");
-        var lookup = dictionaryService.lookup("fi", "talo");
+        var lookup = dictionaryService.lookup("fi", "talo", false);
 
         assertThat(second).isEqualTo(first).isNotEmpty();
         assertThat(lookup).isEmpty();
@@ -96,8 +97,8 @@ class WiktapiDictionaryServiceCacheTest {
         server.expect(times(2), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/xyzzy/forms?lang=fi"))
                 .andRespond(withSuccess("{\"forms\":[]}", MediaType.APPLICATION_JSON));
 
-        dictionaryService.lookup("fi", "xyzzy");
-        dictionaryService.lookup("fi", "xyzzy");
+        dictionaryService.lookup("fi", "xyzzy", false);
+        dictionaryService.lookup("fi", "xyzzy", false);
         dictionaryService.forms("fi", "xyzzy");
         dictionaryService.forms("fi", "xyzzy");
 
@@ -109,8 +110,8 @@ class WiktapiDictionaryServiceCacheTest {
         server.expect(times(2), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/vika?lang=fi"))
                 .andRespond(withServerError());
 
-        assertThatThrownBy(() -> dictionaryService.lookup("fi", "vika")).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(() -> dictionaryService.lookup("fi", "vika")).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> dictionaryService.lookup("fi", "vika", false)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> dictionaryService.lookup("fi", "vika", false)).isInstanceOf(ResponseStatusException.class);
         server.verify();
     }
 }

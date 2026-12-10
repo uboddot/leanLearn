@@ -2,6 +2,11 @@ package com.leanLearn.backend.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withResourceNotFound;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
@@ -36,6 +41,16 @@ class WiktapiDictionaryServiceTest {
             {"glosses":["building"],"examples":[],"tags":["broadly"]}]}]}
             """;
 
+    static final String HASSU_FORMS = """
+            {"forms":[{"pos":"adj","forms":[
+            {"form":"hassu","tags":["nominative","singular"],"source":"declension"},
+            {"form":"hassulta","tags":["ablative","singular"],"source":"declension"}]}]}
+            """;
+    static final String HASSU_DEFINITIONS = """
+            {"definitions":[{"pos":"adj","senses":[{"glosses":["funny, silly"],"tags":[]}]}]}
+            """;
+
+    private final LemmaGuesser lemmaGuesser = mock(LemmaGuesser.class);
     private MockRestServiceServer server;
     private WiktapiDictionaryService service;
 
@@ -43,7 +58,7 @@ class WiktapiDictionaryServiceTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder().baseUrl(BASE);
         server = MockRestServiceServer.bindTo(builder).build();
-        service = new WiktapiDictionaryService(builder.build(), "en");
+        service = new WiktapiDictionaryService(builder.build(), "en", lemmaGuesser);
     }
 
     private void respond(String path, String json) {
@@ -55,7 +70,7 @@ class WiktapiDictionaryServiceTest {
         respond("/v1/en/word/taloon?lang=fi", TALOON);
         respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
 
-        List<DictionaryEntryDTO> result = service.lookup("fi", "taloon");
+        List<DictionaryEntryDTO> result = service.lookup("fi", "taloon", false);
 
         assertThat(result).containsExactly(new DictionaryEntryDTO("taloon", "talo", "noun",
                 List.of("illative singular"), List.of("house (building meant to serve as a human abode)", "building")));
@@ -69,7 +84,7 @@ class WiktapiDictionaryServiceTest {
                 """);
         respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
 
-        List<DictionaryEntryDTO> result = service.lookup("fi", "talo");
+        List<DictionaryEntryDTO> result = service.lookup("fi", "talo", false);
 
         assertThat(result).singleElement().satisfies(entry -> {
             assertThat(entry.lemma()).isEqualTo("talo");
@@ -88,7 +103,7 @@ class WiktapiDictionaryServiceTest {
                 {"definitions":[{"pos":"verb","senses":[{"glosses":["to go"],"tags":[]}]}]}
                 """);
 
-        List<DictionaryEntryDTO> result = service.lookup("fi", "menevät");
+        List<DictionaryEntryDTO> result = service.lookup("fi", "menevät", false);
 
         assertThat(result).containsExactly(new DictionaryEntryDTO("menevät", "mennä", "verb",
                 List.of("third-person plural present indicative"), List.of("to go")));
@@ -114,7 +129,7 @@ class WiktapiDictionaryServiceTest {
                 "tags":["transitive"]}]}]}
                 """);
 
-        List<DictionaryEntryDTO> result = service.lookup("fi", "etsin");
+        List<DictionaryEntryDTO> result = service.lookup("fi", "etsin", false);
 
         assertThat(result).containsExactly(
                 new DictionaryEntryDTO("etsin", "etsin", "noun", List.of(), List.of("viewfinder")),
@@ -134,7 +149,7 @@ class WiktapiDictionaryServiceTest {
                 {"definitions":[{"pos":"noun","senses":[{"glosses":["kind of tree"],"tags":[]}]}]}
                 """);
 
-        assertThat(service.lookup("fi", "puulaji")).containsExactly(
+        assertThat(service.lookup("fi", "puulaji", false)).containsExactly(
                 new DictionaryEntryDTO("puulaji", "puulaji", "noun", List.of(), List.of("kind of tree")));
     }
 
@@ -149,7 +164,7 @@ class WiktapiDictionaryServiceTest {
                 """);
         respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
 
-        List<DictionaryEntryDTO> result = service.lookup("fi", "talot");
+        List<DictionaryEntryDTO> result = service.lookup("fi", "talot", false);
 
         assertThat(result).singleElement()
                 .satisfies(entry -> assertThat(entry.forms()).containsExactly("nominative plural", "accusative plural"));
@@ -167,7 +182,7 @@ class WiktapiDictionaryServiceTest {
                 {"glosses":["inflection of kuu:"],"tags":["form-of"]}]}]}
                 """);
 
-        List<DictionaryEntryDTO> result = service.lookup("fi", "kuusi");
+        List<DictionaryEntryDTO> result = service.lookup("fi", "kuusi", false);
 
         assertThat(result).containsExactly(new DictionaryEntryDTO("kuusi", "kuu", "noun",
                 List.of("possessive second-person singular"), List.of("moon")));
@@ -177,7 +192,64 @@ class WiktapiDictionaryServiceTest {
     void unknownWordGivesEmptyList() {
         server.expect(requestTo(BASE + "/v1/en/word/xyzzy?lang=fi")).andRespond(withResourceNotFound());
 
-        assertThat(service.lookup("fi", "xyzzy")).isEmpty();
+        assertThat(service.lookup("fi", "xyzzy", false)).isEmpty();
+        verify(lemmaGuesser, never()).guess(any(), any());
+    }
+
+    @Test
+    void guessedLemmaIsUsedForAWordWithoutEntry() {
+        server.expect(requestTo(BASE + "/v1/en/word/hassulta?lang=fi")).andRespond(withResourceNotFound());
+        when(lemmaGuesser.guess("fi", "hassulta")).thenReturn(List.of("hassu"));
+        respond("/v1/en/word/hassu/forms?lang=fi", HASSU_FORMS);
+        respond("/v1/en/word/hassu/definitions?lang=fi", HASSU_DEFINITIONS);
+
+        List<DictionaryEntryDTO> result = service.lookup("fi", "hassulta", true);
+
+        assertThat(result).containsExactly(new DictionaryEntryDTO("hassulta", "hassu", "adj",
+                List.of("ablative singular"), List.of("funny, silly")));
+        server.verify();
+    }
+
+    @Test
+    void guessedLemmaMatchesTheWordIgnoringCase() {
+        server.expect(requestTo(BASE + "/v1/en/word/Hassulta?lang=fi")).andRespond(withResourceNotFound());
+        when(lemmaGuesser.guess("fi", "Hassulta")).thenReturn(List.of("hassu"));
+        respond("/v1/en/word/hassu/forms?lang=fi", HASSU_FORMS);
+        respond("/v1/en/word/hassu/definitions?lang=fi", HASSU_DEFINITIONS);
+
+        assertThat(service.lookup("fi", "Hassulta", true)).extracting(DictionaryEntryDTO::lemma).containsExactly("hassu");
+    }
+
+    @Test
+    void guessesWithoutTheWordInTheirFormsAreDropped() {
+        server.expect(requestTo(BASE + "/v1/en/word/hassulta?lang=fi")).andRespond(withResourceNotFound());
+        when(lemmaGuesser.guess("fi", "hassulta")).thenReturn(List.of("hauska", "xyzzy"));
+        respond("/v1/en/word/hauska/forms?lang=fi", """
+                {"forms":[{"pos":"adj","forms":[
+                {"form":"hauskalta","tags":["ablative","singular"],"source":"declension"}]}]}
+                """);
+        server.expect(requestTo(BASE + "/v1/en/word/xyzzy/forms?lang=fi")).andRespond(withResourceNotFound());
+
+        assertThat(service.lookup("fi", "hassulta", true)).isEmpty();
+        server.verify(); // no definitions requested
+    }
+
+    @Test
+    void noGuessesGiveEmptyList() {
+        server.expect(requestTo(BASE + "/v1/en/word/xyzzy?lang=fi")).andRespond(withResourceNotFound());
+        when(lemmaGuesser.guess("fi", "xyzzy")).thenReturn(List.of());
+
+        assertThat(service.lookup("fi", "xyzzy", true)).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void lemmaIsNotGuessedForAWordWithEntry() {
+        respond("/v1/en/word/taloon?lang=fi", TALOON);
+        respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+
+        assertThat(service.lookup("fi", "taloon", true)).isNotEmpty();
+        verify(lemmaGuesser, never()).guess(any(), any());
     }
 
     @Test
@@ -229,7 +301,7 @@ class WiktapiDictionaryServiceTest {
 
     @Test
     void dotSegmentsAreUnknownWordsWithoutUpstreamRequest() {
-        assertThat(service.lookup("fi", "..")).isEmpty();
+        assertThat(service.lookup("fi", "..", false)).isEmpty();
         assertThat(service.forms("fi", "..")).isEmpty();
         assertThat(service.forms("fi", ".")).isEmpty();
         server.verify(); // no request expected
@@ -248,7 +320,7 @@ class WiktapiDictionaryServiceTest {
     void upstreamErrorIsBadGateway() {
         server.expect(requestTo(BASE + "/v1/en/word/talo?lang=fi")).andRespond(withServerError());
 
-        assertThatThrownBy(() -> service.lookup("fi", "talo"))
+        assertThatThrownBy(() -> service.lookup("fi", "talo", false))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
     }

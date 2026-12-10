@@ -30,7 +30,9 @@ import com.leanLearn.backend.model.WordFormsDTO;
  *
  * <p>A lookup fetches the word's entry. Senses tagged {@code form-of} point to their lemma, whose definitions are
  * fetched next, because only the lemma carries the meanings and the part of speech. Forms come from the declension
- * and conjugation tables of a lemma's entry. Results are cached; empty results and upstream errors are not.
+ * and conjugation tables of a lemma's entry. Many inflected forms have no entry of their own; for those an LLM may
+ * guess the lemma ({@link LemmaGuesser}), which counts only if its forms contain the word. Results are cached; empty
+ * results and upstream errors are not.
  */
 @Service
 public class WiktapiDictionaryService implements DictionaryService {
@@ -47,25 +49,32 @@ public class WiktapiDictionaryService implements DictionaryService {
 
     private final RestClient restClient;
     private final String edition;
+    private final LemmaGuesser lemmaGuesser;
 
     public WiktapiDictionaryService(RestClient wiktapiRestClient,
-                                    @Value("${app.dictionary.wiktapi.edition}") String edition) {
+                                    @Value("${app.dictionary.wiktapi.edition}") String edition,
+                                    LemmaGuesser lemmaGuesser) {
         this.restClient = wiktapiRestClient;
         this.edition = edition;
+        this.lemmaGuesser = lemmaGuesser;
     }
 
     @Override
-    @Cacheable(cacheNames = CacheConfig.DICTIONARY, unless = UNLESS_EMPTY)
-    public List<DictionaryEntryDTO> lookup(String lang, String word) {
-        Optional<WordResponse> response = fetch(WordResponse.class, "/v1/{edition}/word/{word}?lang={lang}", word, lang);
-        if (response.isEmpty()) {
-            return List.of();
-        }
+    @Cacheable(cacheNames = CacheConfig.DICTIONARY, unless = UNLESS_EMPTY) // the key includes guessLemma
+    public List<DictionaryEntryDTO> lookup(String lang, String word, boolean guessLemma) {
+        List<DictionaryEntryDTO> result =
+                fetch(WordResponse.class, "/v1/{edition}/word/{word}?lang={lang}", word, lang)
+                        .map(response -> entries(lang, word, response))
+                        .orElse(List.of());
+        return result.isEmpty() && guessLemma ? guessedEntries(lang, word) : result;
+    }
 
+    /** The entries of a word's own dictionary page: its meanings if it is a lemma, plus the lemmas it is a form of. */
+    private List<DictionaryEntryDTO> entries(String lang, String word, WordResponse response) {
         String language = Locale.forLanguageTag(lang).getDisplayLanguage(Locale.ENGLISH); // fi -> Finnish
         boolean isLemma = false;
         Map<String, Set<String>> formsByLemma = new LinkedHashMap<>();
-        for (Entry entry : orEmpty(response.get().entries())) {
+        for (Entry entry : orEmpty(response.entries())) {
             for (Sense sense : orEmpty(entry.senses())) {
                 Optional<String> lemma = lemmaOf(sense, language);
                 if (lemma.isPresent()) {
@@ -84,6 +93,27 @@ public class WiktapiDictionaryService implements DictionaryService {
         }
         formsByLemma.forEach((lemma, forms) ->
                 result.addAll(definitions(lang, word, lemma, List.copyOf(forms), lemmas)));
+        return result;
+    }
+
+    /**
+     * Entries for a word without its own dictionary page, e.g. Finnish "hassulta": the {@link LemmaGuesser} names
+     * candidate lemmas, and a candidate counts only if the word is in its declension or conjugation table. The
+     * matching table cells say which form the word is, e.g. "ablative singular".
+     */
+    private List<DictionaryEntryDTO> guessedEntries(String lang, String word) {
+        List<DictionaryEntryDTO> result = new ArrayList<>();
+        for (String lemma : lemmaGuesser.guess(lang, word)) {
+            List<String> forms = forms(lang, lemma).stream()
+                    .flatMap(table -> table.forms().stream())
+                    .filter(form -> form.form().equalsIgnoreCase(word))
+                    .map(form -> String.join(" ", form.tags()))
+                    .distinct()
+                    .toList();
+            if (!forms.isEmpty()) {
+                result.addAll(definitions(lang, word, lemma, forms, Set.of(lemma)));
+            }
+        }
         return result;
     }
 
