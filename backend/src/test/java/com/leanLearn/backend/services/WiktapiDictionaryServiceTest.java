@@ -211,13 +211,29 @@ class WiktapiDictionaryServiceTest {
     }
 
     @Test
-    void guessedLemmaMatchesTheWordIgnoringCase() {
-        server.expect(requestTo(BASE + "/v1/en/word/Hassulta?lang=fi")).andRespond(withResourceNotFound());
-        when(lemmaGuesser.guess("fi", "Hassulta")).thenReturn(List.of("hassu"));
-        respond("/v1/en/word/hassu/forms?lang=fi", HASSU_FORMS);
-        respond("/v1/en/word/hassu/definitions?lang=fi", HASSU_DEFINITIONS);
+    void wordTypedInLowerCaseMatchesACapitalizedForm() {
+        server.expect(requestTo(BASE + "/v1/en/word/helsingist%C3%A4?lang=fi")).andRespond(withResourceNotFound());
+        when(lemmaGuesser.guess("fi", "helsingistä")).thenReturn(List.of("Helsinki"));
+        respond("/v1/en/word/Helsinki/forms?lang=fi", """
+                {"forms":[{"pos":"name","forms":[
+                {"form":"Helsingistä","tags":["elative","singular"],"source":"declension"}]}]}
+                """);
+        respond("/v1/en/word/Helsinki/definitions?lang=fi", """
+                {"definitions":[{"pos":"name","senses":[{"glosses":["Helsinki (the capital city of Finland)"]}]}]}
+                """);
 
-        assertThat(service.lookup("fi", "Hassulta", true)).extracting(DictionaryEntryDTO::lemma).containsExactly("hassu");
+        assertThat(service.lookup("fi", "helsingistä", true)).containsExactly(new DictionaryEntryDTO("helsingistä",
+                "Helsinki", "name", List.of("elative singular"), List.of("Helsinki (the capital city of Finland)")));
+    }
+
+    @Test
+    void otherCaseVariantsDoNotMatch() {
+        server.expect(requestTo(BASE + "/v1/en/word/HASSULTA?lang=fi")).andRespond(withResourceNotFound());
+        when(lemmaGuesser.guess("fi", "HASSULTA")).thenReturn(List.of("hassu"));
+        respond("/v1/en/word/hassu/forms?lang=fi", HASSU_FORMS);
+
+        assertThat(service.lookup("fi", "HASSULTA", true)).isEmpty();
+        server.verify(); // no definitions requested
     }
 
     @Test

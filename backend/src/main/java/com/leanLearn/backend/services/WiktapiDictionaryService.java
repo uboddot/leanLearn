@@ -106,7 +106,7 @@ public class WiktapiDictionaryService implements DictionaryService {
         for (String lemma : lemmaGuesser.guess(lang, word)) {
             List<String> forms = forms(lang, lemma).stream()
                     .flatMap(table -> table.forms().stream())
-                    .filter(form -> form.form().equalsIgnoreCase(word))
+                    .filter(form -> spells(form.form(), word))
                     .map(form -> String.join(" ", form.tags()))
                     .distinct()
                     .toList();
@@ -115,6 +115,14 @@ public class WiktapiDictionaryService implements DictionaryService {
             }
         }
         return result;
+    }
+
+    /**
+     * Whether a typed word is a form: exactly, or typed in lower case (e.g. "helsingistä" for "Helsingistä"). Other
+     * case variants do not match, so "HASSULTA", "hAssulta", ... cannot each fill the cache and each cost an LLM call.
+     */
+    private static boolean spells(String form, String word) {
+        return form.equals(word) || word.equals(word.toLowerCase(Locale.ROOT)) && form.equalsIgnoreCase(word);
     }
 
     @Override
