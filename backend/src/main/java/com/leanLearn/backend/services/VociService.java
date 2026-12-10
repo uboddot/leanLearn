@@ -5,16 +5,21 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.leanLearn.backend.model.CreateVociRequest;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.Voci;
 import com.leanLearn.backend.model.VociDTO;
+import com.leanLearn.backend.model.VociRequest;
 import com.leanLearn.backend.repository.VociRepository;
 
-/** The words of a user. A word of another user is treated as if it did not exist. */
+/**
+ * The words of a user. A word of another user is treated as if it did not exist. Transactional, so the
+ * lazily loaded example sentences can be read while building the DTOs.
+ */
 @Service
+@Transactional
 public class VociService {
 
     private final VociRepository vociRepository;
@@ -27,8 +32,19 @@ public class VociService {
         return vociRepository.findByUserIdOrderByOriginalAsc(userId).stream().map(VociDTO::from).toList();
     }
 
-    public VociDTO create(String userId, CreateVociRequest request) {
-        Voci voci = new Voci(userId, request.original().strip(), request.translation().strip(), Instant.now());
+    /** The request's values are already stripped, see {@link VociRequest}. */
+    public VociDTO create(String userId, VociRequest request) {
+        Voci voci = new Voci(userId, request.original(), request.translation(), request.examples(), Instant.now());
+        return VociDTO.from(vociRepository.save(voci));
+    }
+
+    /**
+     * Changes the text and example sentences of a word. Its level is kept: fixing a typo is not forgetting
+     * the word.
+     */
+    public VociDTO update(String userId, String id, VociRequest request) {
+        Voci voci = find(userId, id);
+        voci.setText(request.original(), request.translation(), request.examples());
         return VociDTO.from(vociRepository.save(voci));
     }
 

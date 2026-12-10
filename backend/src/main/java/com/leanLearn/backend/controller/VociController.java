@@ -8,15 +8,16 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
-import com.leanLearn.backend.model.CreateVociRequest;
 import com.leanLearn.backend.model.PracticeRequest;
 import com.leanLearn.backend.model.VociDTO;
+import com.leanLearn.backend.model.VociRequest;
 import com.leanLearn.backend.services.VociService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -62,8 +63,24 @@ public class VociController {
             content = @Content)
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
     public VociDTO create(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
-            @Valid @RequestBody CreateVociRequest request) {
+            @Valid @RequestBody VociRequest request) {
         return vociService.create(userId, request);
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Edit a word",
+            description = "Changes the original and translation of the word with the given id. Its level stays.")
+    @ApiResponse(responseCode = "200", description = "The edited word",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = VociDTO.class)))
+    @ApiResponse(responseCode = "400", description = "Original or translation is blank or too long",
+            content = @Content)
+    @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
+    @ApiResponse(responseCode = "404", description = "The user has no word with this id", content = @Content)
+    public VociDTO update(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
+            @Parameter(description = "Id of the word") @PathVariable String id,
+            @Valid @RequestBody VociRequest request) {
+        return vociService.update(userId, id, request);
     }
 
     @DeleteMapping("/{id}")

@@ -5,7 +5,9 @@
  *   translation: string,
  *   level: number,
  *   levelChangedAt: string,
- * }} Voci level 1 (unknown) ... 4 (well practiced), levelChangedAt is an ISO timestamp
+ *   examples: string[],
+ * }} Voci level 1 (unknown) ... 4 (well practiced), levelChangedAt is an ISO timestamp,
+ *   examples are sentences using the word, possibly none
  */
 
 async function request(url, options) {
@@ -22,12 +24,27 @@ export async function getVocis() {
 }
 
 /**
- * @param {{original: string, translation: string}} voci
+ * @param {{original: string, translation: string, examples?: string[]}} voci
  * @returns {Promise<Voci>}
  */
 export async function createVoci(voci) {
   const response = await request("/api/voci", {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(voci),
+  });
+  return response.json();
+}
+
+/**
+ * Changes the text and example sentences of a word; its level stays.
+ * @param {string} id
+ * @param {{original: string, translation: string, examples: string[]}} voci
+ * @returns {Promise<Voci>}
+ */
+export async function updateVoci(id, voci) {
+  const response = await request(`/api/voci/${encodeURIComponent(id)}`, {
+    method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(voci),
   });

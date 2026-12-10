@@ -1,6 +1,7 @@
 import { h } from "../laf/index.js";
 import { PracticeContext } from "../contexts.js";
 import { LEVELS } from "../models/PracticeModel.js";
+import { EditDialog } from "./EditDialog.js";
 import { FormsDialog } from "./FormsDialog.js";
 import { linkCSS, modal } from "./util.js";
 
@@ -10,6 +11,11 @@ const ANSWERS = [
   { result: "RESET", label: "Didn't know", hint: "back to level 1" },
   { result: "STAY", label: "Almost", hint: "level stays" },
   { result: "KNOWN", label: "Knew it", hint: "next level" },
+];
+
+const PROMPTS = [
+  { mode: "word", label: "Word" },
+  { mode: "sentence", label: "Sentence" },
 ];
 
 function ChooseLevel({ model }) {
@@ -38,8 +44,40 @@ function Card({ model }) {
   return h(
     "div",
     { class: "practice__card" },
-    h("p", { class: "practice__progress" }, model.progress),
-    h("p", { class: "practice__word" }, () => model.current()?.original),
+    h(
+      "div",
+      { class: "practice__head" },
+      h(
+        "div",
+        { class: "practice__prompt", role: "group", "aria-label": "Show on the card" },
+        PROMPTS.map(({ mode, label }) =>
+          h(
+            "button",
+            {
+              type: "button",
+              class: "practice__toggle",
+              "aria-pressed": () => String(model.prompt.subscribe() === mode),
+              onClick: () => model.setPrompt(mode),
+            },
+            label,
+          ),
+        ),
+      ),
+      h("p", { class: "practice__progress" }, model.progress),
+    ),
+    () => {
+      const parts = model.cardSentence();
+      return parts
+        ? h(
+            "p",
+            { class: "practice__sentence" },
+            parts.map(({ text, bold }) => (bold ? h("strong", {}, text) : text)),
+          )
+        : h("p", { class: "practice__word" }, model.current()?.original);
+    },
+    () =>
+      model.noSentence() &&
+      h("p", { class: "practice__hint" }, "No example sentence yet, add one with Edit word."),
     h(
       "button",
       { type: "button", class: "practice__forms", onClick: model.showForms },
@@ -49,6 +87,15 @@ function Card({ model }) {
       model.revealed.subscribe()
         ? [
             h("p", { class: "practice__translation" }, () => model.current()?.translation),
+            // a reactive child must sit directly in an element, not inside this array
+            h("ul", { class: "practice__examples" }, () =>
+              model.currentExamples().map((sentence) => h("li", {}, sentence)),
+            ),
+            h(
+              "button",
+              { type: "button", class: "practice__edit", onClick: model.editCurrent },
+              "Edit word",
+            ),
             h(
               "div",
               { class: "practice__answers" },
@@ -104,5 +151,6 @@ export function Practice() {
       const shown = model.shownForms();
       return shown && modal(h(FormsDialog, { ...shown, onClose: model.closeForms }));
     },
+    () => model.edit.editing.subscribe() && modal(h(EditDialog, { editor: model.edit })),
   );
 }
