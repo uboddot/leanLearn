@@ -1,5 +1,6 @@
 package com.leanLearn.backend.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,4 +16,6 @@ public interface VociRepository extends JpaRepository<Voci, String> {
     List<Voci> findByUserIdOrderByOriginalAsc(String userId);
 
     Optional<Voci> findByIdAndUserId(String id, String userId);
+
+    List<Voci> findByUserIdAndLevelIn(String userId, Collection<Integer> levels);
 }
