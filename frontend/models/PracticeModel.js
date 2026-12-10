@@ -104,7 +104,16 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     prompt.update(mode);
   }
   const countAt = (lvl) => words.subscribe().filter((w) => w.level === lvl).length;
-  const progress = () => `${index.subscribe() + 1} / ${queue.subscribe().length}`;
+  /** 1-based number of the current card, for the progress bar */
+  const cardNumber = () => Math.min(index.subscribe() + 1, queue.subscribe().length);
+  const cardCount = () => queue.subscribe().length;
+  const progress = () => `${cardNumber()} / ${cardCount()}`;
+  /** "Level 1 · Unknown" for the running session, "" while choosing */
+  const levelLabel = () => {
+    const found = LEVELS.find((l) => l.level === level.subscribe());
+    return found ? `Level ${found.level} · ${found.label}` : "";
+  };
+  let requested = null; // a level to start once the words are loaded, see request()
 
   /** {voci, forms} of the shown forms or null; the translation stays hidden until revealed */
   const shownForms = () => {
@@ -119,13 +128,30 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     if (word) await forms.show(word);
   }
 
+  /** Loads the words; starts the level asked for with request(), if any. */
   async function load() {
     try {
       words.update(await service.getVocis());
       error.update(null);
     } catch (e) {
       error.update(e.message);
+      return;
     }
+    if (requested !== null) {
+      const lvl = requested;
+      requested = null;
+      back();
+      start(lvl);
+    }
+  }
+
+  /**
+   * Asks to practice a level as soon as the words are loaded, e.g. from the home page before the
+   * practice page opens and loads them.
+   * @param {number} lvl
+   */
+  function request(lvl) {
+    requested = lvl;
   }
 
   function start(lvl) {
@@ -180,6 +206,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
   }
 
   function clear() {
+    requested = null;
     forms.clear();
     edit.close();
     back();
@@ -203,9 +230,13 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     noSentence,
     setPrompt,
     countAt,
+    cardNumber,
+    cardCount,
     progress,
+    levelLabel,
     shownForms,
     load,
+    request,
     start,
     reveal,
     answer,

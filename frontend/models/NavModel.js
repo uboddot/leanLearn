@@ -1,6 +1,6 @@
 import { State } from "../laf/index.js";
 
-export const PAGES = ["words", "practice"];
+export const PAGES = ["home", "words", "practice"];
 
 /** "#/practice" -> "practice". Unknown or empty hashes fall back to the first page. */
 function pageOf(hash) {

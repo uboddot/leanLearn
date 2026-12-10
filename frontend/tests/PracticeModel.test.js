@@ -318,3 +318,72 @@ test("the prompt stays for the next session, clear resets it", async () => {
   model.clear();
   assert.equal(model.prompt.peek(), "word");
 });
+
+test("levelLabel names the running level and is empty while choosing", async () => {
+  const model = await loaded();
+  assert.equal(model.levelLabel(), "");
+  model.start(3);
+  assert.equal(model.levelLabel(), "Level 3 · Familiar");
+});
+
+test("cardNumber and cardCount give the position for the progress bar", async () => {
+  const model = await loaded();
+  model.start(1);
+  assert.equal(model.cardNumber(), 1);
+  assert.equal(model.cardCount(), 2);
+  model.reveal();
+  await model.answer("KNOWN");
+  assert.equal(model.cardNumber(), 2);
+  model.reveal();
+  await model.answer("KNOWN");
+  assert.equal(model.phase(), "done");
+  assert.equal(model.cardNumber(), 2, "stays at the last card once done");
+});
+
+test("a requested level starts once the words are loaded", async () => {
+  const model = createPracticeModel(fakeService(), {}, keepOrder);
+  model.request(1);
+  assert.equal(model.phase(), "choose");
+
+  await model.load();
+
+  assert.equal(model.phase(), "practice");
+  assert.equal(model.level.peek(), 1);
+  assert.equal(model.current().id, "1");
+});
+
+test("a request is used only once", async () => {
+  const model = createPracticeModel(fakeService(), {}, keepOrder);
+  model.request(1);
+  await model.load();
+  model.back();
+
+  await model.load();
+
+  assert.equal(model.phase(), "choose");
+});
+
+test("a requested level without words stays on the level choice", async () => {
+  const model = createPracticeModel(fakeService(), {}, keepOrder);
+  model.request(2);
+  await model.load();
+  assert.equal(model.phase(), "choose");
+});
+
+test("a request survives a failed load, clear drops it", async () => {
+  let fail = true;
+  const service = { ...fakeService(), getVocis: async () => (fail ? failing() : words) };
+  const model = createPracticeModel(service, {}, keepOrder);
+  model.request(1);
+  await model.load();
+  assert.equal(model.phase(), "choose");
+
+  fail = false;
+  await model.load();
+  assert.equal(model.phase(), "practice", "started by the next successful load");
+
+  model.request(1);
+  model.clear();
+  await model.load();
+  assert.equal(model.phase(), "choose");
+});

@@ -1,6 +1,7 @@
 import { h } from "../laf/index.js";
 import { SearchContext } from "../contexts.js";
 import { Forms } from "./Forms.js";
+import { SearchBar } from "./SearchBar.js";
 import { linkCSS } from "./util.js";
 
 linkCSS("SearchPage.css");
@@ -67,6 +68,7 @@ export function SearchPage() {
   return h(
     "section",
     { class: "search-page" },
+    h(SearchBar),
     h("h1", {}, "Results for ", h("em", {}, model.term)),
     () => model.error.subscribe() && h("p", { class: "search-page__error" }, model.error),
     () => model.loading.subscribe() && h("p", { class: "search-page__status" }, "Searching…"),

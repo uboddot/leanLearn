@@ -8,6 +8,7 @@ import { linkCSS, modal } from "./util.js";
 
 linkCSS("Practice.css");
 
+// on a phone they stack the other way round, so "Knew it" comes first
 const ANSWERS = [
   { result: "RESET", label: "Didn't know", hint: "back to level 1" },
   { result: "STAY", label: "Almost", hint: "level stays" },
@@ -22,33 +23,75 @@ const PROMPTS = [
 function ChooseLevel({ model }) {
   return h(
     "div",
-    { class: "practice__levels" },
-    h("p", {}, "Which level do you want to practice?"),
-    LEVELS.map(({ level, label }) =>
-      h(
-        "button",
-        {
-          type: "button",
-          class: "practice__level",
-          disabled: () => model.countAt(level) === 0,
-          onClick: () => model.start(level),
-        },
-        h("span", { class: "level-badge", "data-level": level }, level),
-        h("span", {}, label),
-        h("span", { class: "practice__count" }, () => `${model.countAt(level)} words`),
+    { class: "practice__choose" },
+    h("p", { class: "practice__lead" }, "Which level do you want to practice?"),
+    h(
+      "ul",
+      { class: "practice__levels" },
+      LEVELS.map(({ level, label }) =>
+        h(
+          "li",
+          {},
+          h(
+            "button",
+            {
+              type: "button",
+              class: "practice__level",
+              disabled: () => model.countAt(level) === 0,
+              onClick: () => model.start(level),
+            },
+            h("span", { class: "level-badge", "data-level": level }, level),
+            h("span", { class: "practice__level-name" }, label),
+            h("span", { class: "practice__count" }, () => `${model.countAt(level)} words`),
+          ),
+        ),
       ),
     ),
     h(SentenceStart),
   );
 }
 
+/** what a card shows after "Show translation"; a list of children, so called directly, not with h() */
+function revealed(model) {
+  return [
+    h("p", { class: "practice__translation" }, () => model.current()?.translation),
+    // a reactive child must sit directly in an element, not inside this array
+    h("ul", { class: "practice__examples", lang: "fi" }, () =>
+      model.currentExamples().map((sentence) => h("li", {}, sentence)),
+    ),
+    h(
+      "button",
+      { type: "button", class: "button button--outline practice__edit", onClick: model.editCurrent },
+      "Edit word",
+    ),
+    h(
+      "div",
+      { class: "practice__answers" },
+      ANSWERS.map(({ result, label, hint }) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: `practice__answer practice__answer--${result.toLowerCase()}`,
+            disabled: model.busy,
+            onClick: () => model.answer(result),
+          },
+          h("span", {}, label),
+          h("small", {}, hint),
+        ),
+      ),
+    ),
+  ];
+}
+
 function Card({ model }) {
   return h(
     "div",
-    { class: "practice__card" },
+    { class: "practice__session" },
     h(
       "div",
       { class: "practice__head" },
+      h("span", { class: "practice__level-label" }, model.levelLabel),
       h(
         "div",
         { class: "practice__prompt", role: "group", "aria-label": "Show on the card" },
@@ -65,59 +108,44 @@ function Card({ model }) {
           ),
         ),
       ),
-      h("p", { class: "practice__progress" }, model.progress),
+      h("button", { type: "button", class: "button button--outline", onClick: model.back }, "Stop"),
     ),
-    () => {
-      const parts = model.cardSentence();
-      return parts
-        ? h(
-            "p",
-            { class: "practice__sentence" },
-            parts.map(({ text, bold }) => (bold ? h("strong", {}, text) : text)),
-          )
-        : h("p", { class: "practice__word" }, model.current()?.original);
-    },
-    () =>
-      model.noSentence() &&
-      h("p", { class: "practice__hint" }, "No example sentence yet, add one with Edit word."),
     h(
-      "button",
-      { type: "button", class: "practice__forms", onClick: model.showForms },
-      "Show forms",
+      "div",
+      { class: "practice__progress" },
+      h("progress", { max: model.cardCount, value: model.cardNumber, "aria-label": "Cards done" }),
+      h("span", {}, model.progress),
     ),
-    () =>
-      model.revealed.subscribe()
-        ? [
-            h("p", { class: "practice__translation" }, () => model.current()?.translation),
-            // a reactive child must sit directly in an element, not inside this array
-            h("ul", { class: "practice__examples" }, () =>
-              model.currentExamples().map((sentence) => h("li", {}, sentence)),
-            ),
-            h(
+    h(
+      "div",
+      { class: "practice__card" },
+      () => {
+        const parts = model.cardSentence();
+        return parts
+          ? h(
+              "p",
+              { class: "practice__sentence", lang: "fi" },
+              parts.map(({ text, bold }) => (bold ? h("strong", {}, text) : text)),
+            )
+          : h("p", { class: "practice__word", lang: "fi" }, () => model.current()?.original);
+      },
+      () =>
+        model.noSentence() &&
+        h("p", { class: "practice__hint" }, "No example sentence yet, add one with Edit word."),
+      h(
+        "button",
+        { type: "button", class: "button button--quiet practice__forms", onClick: model.showForms },
+        "Show forms",
+      ),
+      () =>
+        model.revealed.subscribe()
+          ? revealed(model)
+          : h(
               "button",
-              { type: "button", class: "practice__edit", onClick: model.editCurrent },
-              "Edit word",
+              { type: "button", class: "button button--accent practice__reveal", onClick: model.reveal },
+              "Show translation",
             ),
-            h(
-              "div",
-              { class: "practice__answers" },
-              ANSWERS.map(({ result, label, hint }) =>
-                h(
-                  "button",
-                  {
-                    type: "button",
-                    class: `practice__answer practice__answer--${result.toLowerCase()}`,
-                    disabled: model.busy,
-                    onClick: () => model.answer(result),
-                  },
-                  label,
-                  h("small", {}, hint),
-                ),
-              ),
-            ),
-          ]
-        : h("button", { type: "button", class: "practice__reveal", onClick: model.reveal }, "Show translation"),
-    h("button", { type: "button", class: "practice__back", onClick: model.back }, "Stop"),
+    ),
   );
 }
 
@@ -125,16 +153,17 @@ function Summary({ model }) {
   const r = () => model.results.subscribe();
   return h(
     "div",
-    { class: "practice__summary" },
-    h("p", {}, "Done with level ", model.level, "!"),
+    { class: "practice__card practice__summary" },
+    h("h2", { class: "practice__summary-title" }, "Done with level ", model.level, "!"),
+    h("p", { class: "practice__lead" }, "Here is how it went."),
     h(
       "ul",
-      {},
-      h("li", {}, () => `Knew it: ${r().KNOWN}`),
-      h("li", {}, () => `Almost: ${r().STAY}`),
-      h("li", {}, () => `Didn't know: ${r().RESET}`),
+      { class: "practice__results" },
+      h("li", { class: "practice__result practice__result--known" }, h("strong", {}, () => r().KNOWN), "Knew it"),
+      h("li", { class: "practice__result practice__result--stay" }, h("strong", {}, () => r().STAY), "Almost"),
+      h("li", { class: "practice__result practice__result--reset" }, h("strong", {}, () => r().RESET), "Didn't know"),
     ),
-    h("button", { type: "button", class: "practice__reveal", onClick: model.back }, "Practice again"),
+    h("button", { type: "button", class: "button button--accent practice__again", onClick: model.back }, "Practice again"),
   );
 }
 
@@ -143,11 +172,13 @@ export function Practice() {
   const sentences = SentenceContext.use();
 
   const views = { choose: ChooseLevel, practice: Card, done: Summary };
+  // the title shows on the level choice; in a session the level label takes its place
+  const titleShown = () => model.phase() === "choose" && !sentences.open.subscribe();
 
   return h(
     "section",
     { class: "practice" },
-    h("h1", {}, "Practice"),
+    h("h1", { class: () => (titleShown() ? "practice__title" : "visually-hidden") }, "Practice"),
     () => model.error.subscribe() && h("p", { class: "practice__error" }, model.error),
     () => (sentences.open.subscribe() ? h(SentencePractice) : h(views[model.phase()], { model })),
     () => {

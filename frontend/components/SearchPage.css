@@ -1,6 +1,5 @@
 .search-page {
-  width: min(100% - 2 * var(--space-m), 30rem);
-  font-family: var(--font);
+  width: min(100% - 2 * var(--space-m), var(--width-narrow));
 }
 
 .search-page ul {

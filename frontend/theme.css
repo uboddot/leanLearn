@@ -13,11 +13,14 @@
   --color-accent: aquamarine; /* highlights, stand out */
   --color-background: rgb(95, 95, 152);
   --color-surface: rgb(25, 32, 90);
-  --color-border: pink;
+  --color-border: var(--color-secondary); /* lines between and around content */
+  --color-border-strong: var(--color-background); /* inputs and outlined buttons */
+  --color-backdrop: rgb(5 8 30 / 0.7); /* behind dialogs */
 
   --color-text: beige;
   --color-text-muted: rgb(190, 190, 170);
   --color-on-primary: white;
+  --color-on-accent: var(--color-primary);
 
   --color-success: green;
   --color-warning: yellow;
@@ -25,11 +28,20 @@
   --color-info: rgb(191, 191, 116);
 
   /* spacing */
+  --space-xs: 0.25rem;
   --space-s: 0.5rem;
   --space-m: 1rem;
   --space-l: 2rem;
+  --space-xl: 3rem;
+
+  /* layout */
+  --width-page: 70rem; /* header, landing and home */
+  --width-narrow: 45rem; /* practice */
+  --tap: 2.75rem; /* smallest touch target */
 
   /* shape and type */
   --radius: 0.5rem;
+  --radius-l: 0.875rem; /* cards and tiles */
+  --radius-xl: 1.5rem; /* large panels */
   --font: system-ui, sans-serif;
 }

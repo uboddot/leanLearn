@@ -1,98 +1,192 @@
 .practice {
-  width: min(100% - 2 * var(--space-m), 30rem);
-  font-family: var(--font);
+  width: min(100% - 2 * var(--space-m), var(--width-narrow));
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
 }
 
-.practice button {
-  padding: var(--space-s) var(--space-m);
-  border: 1px solid var(--color-secondary);
-  border-radius: var(--radius);
-  background: none;
+.practice p {
+  margin: 0;
+}
+
+.practice__title {
+  margin: 0;
+  font-size: 2.5rem;
+  letter-spacing: -0.02em;
+}
+
+.practice__lead {
+  color: var(--color-text-muted);
+  font-size: 1.05rem;
+}
+
+.practice__error {
+  color: var(--color-danger);
+}
+
+/* level choice */
+.practice__choose {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.practice__levels {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.practice__level {
+  width: 100%;
+  min-height: 4.5rem;
+  padding: 0 1.375rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-l);
+  background-color: var(--color-primary);
   color: var(--color-text);
   font: inherit;
+  font-size: 1.125rem;
+  text-align: left;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
 }
 
-.practice button:disabled {
+.practice__level:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.practice__level:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.practice__levels {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-s);
+.practice__level .level-badge {
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.875rem;
 }
 
-.practice__level {
-  display: flex;
-  align-items: center;
-  gap: var(--space-m);
-  text-align: left;
+.practice__level-name {
+  flex-grow: 1;
+  font-weight: 600;
 }
 
 .practice__count {
-  margin-left: auto;
   color: var(--color-text-muted);
+  font-size: 0.95rem;
 }
 
-.practice__card,
-.practice__summary {
+/* a session: head, progress and the card */
+.practice__session {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--space-m);
-  padding: var(--space-l) var(--space-m);
-  border: 1px solid var(--color-secondary);
-  border-radius: var(--radius);
-}
-
-.practice__card p,
-.practice__summary p {
-  margin: 0;
+  gap: 1.25rem;
 }
 
 .practice__head {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-self: stretch;
+  align-items: center;
+  gap: 0.75rem var(--space-m);
 }
 
-.practice__progress {
+.practice__level-label {
   color: var(--color-text-muted);
+  font-size: 0.95rem;
 }
 
 .practice__prompt {
   display: flex;
+  padding: var(--space-xs);
+  border: 1px solid var(--color-border);
+  border-radius: 0.625rem;
+  background-color: var(--color-primary);
 }
 
-.practice .practice__toggle {
-  padding: 0.25rem var(--space-s);
-  font-size: 0.85em;
+.practice__toggle {
+  min-height: 2.25rem;
+  padding: 0 var(--space-m);
+  border: none;
+  border-radius: 0.45rem;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.practice .practice__toggle:first-child {
-  border-radius: var(--radius) 0 0 var(--radius);
+.practice__toggle[aria-pressed="true"] {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
-.practice .practice__toggle:last-child {
-  border-left: none;
-  border-radius: 0 var(--radius) var(--radius) 0;
+.practice__progress {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
 }
 
-.practice .practice__toggle[aria-pressed="true"] {
+.practice__progress progress {
+  flex-grow: 1;
+  height: 0.5rem;
+  border: none;
+  border-radius: 999px;
   background-color: var(--color-secondary);
-  color: var(--color-on-primary);
+  overflow: hidden;
+  appearance: none;
+}
+
+.practice__progress progress::-webkit-progress-bar {
+  background-color: var(--color-secondary);
+}
+
+.practice__progress progress::-webkit-progress-value {
+  border-radius: 999px;
+  background-color: var(--color-accent);
+}
+
+.practice__progress progress::-moz-progress-bar {
+  border-radius: 999px;
+  background-color: var(--color-accent);
+}
+
+.practice__card {
+  min-height: 24rem;
+  padding: 2.75rem 2.5rem;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.125rem;
+  text-align: center;
 }
 
 .practice__word {
-  font-size: 2rem;
+  font-size: 4rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 .practice__sentence {
-  font-size: 1.5rem;
-  text-align: center;
+  max-width: 35rem;
+  font-size: 2rem;
+  line-height: 1.3;
 }
 
 .practice__sentence strong {
@@ -101,19 +195,34 @@
 
 .practice__hint {
   color: var(--color-text-muted);
-  font-size: 0.85em;
+  font-size: 0.875rem;
+}
+
+.practice__forms {
+  text-decoration: underline;
+}
+
+.practice .practice__reveal {
+  min-height: 3.5rem;
+  padding: 0 var(--space-l);
+  border-radius: 0.75rem;
+  font-size: 1.125rem;
 }
 
 .practice__translation {
-  font-size: 1.5rem;
   color: var(--color-accent);
+  font-size: 1.75rem;
+  font-weight: 600;
 }
 
 .practice__examples {
   margin: 0;
-  padding-left: var(--space-m);
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
   color: var(--color-text-muted);
-  font-style: italic;
 }
 
 /* a word without examples; the comment anchor LAF leaves inside doesn't count against :empty */
@@ -121,61 +230,205 @@
   display: none;
 }
 
-.practice .practice__reveal {
-  border: none;
-  background-color: var(--color-secondary);
-  color: var(--color-on-primary);
-}
-
 .practice__answers {
-  display: flex;
-  gap: var(--space-s);
   width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
 }
 
-.practice .practice__answer {
-  flex: 1;
+.practice__answer {
+  flex: 1 1 10rem;
+  min-height: 4.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
 }
 
 .practice__answer small {
   color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
 }
 
-.practice .practice__answer--reset {
-  border-color: var(--color-danger);
+.practice__answer:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
-.practice .practice__answer--stay {
-  border-color: var(--color-warning);
+.practice__answer--reset {
+  border-color: var(--color-border-strong);
+  background-color: var(--color-surface);
 }
 
-.practice .practice__answer--known {
-  border-color: var(--color-success);
+.practice__answer--stay {
+  background-color: var(--color-secondary);
 }
 
-.practice .practice__forms,
-.practice .practice__edit {
-  padding: 0;
-  border: none;
-  color: var(--color-accent);
+.practice__answer--known {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 700;
 }
 
-.practice .practice__back {
-  border: none;
-  color: var(--color-text-muted);
-  text-decoration: underline;
+.practice__answer--known small {
+  color: inherit;
 }
 
-.practice__summary ul {
+/* summary */
+.practice__summary {
+  min-height: 0;
+  gap: 1.5rem;
+}
+
+.practice__summary-title {
+  margin: 0;
+  font-size: 2.5rem;
+  letter-spacing: -0.02em;
+}
+
+.practice__results {
+  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
-  text-align: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
-.practice__error {
-  color: var(--color-danger);
+.practice__result {
+  flex: 1 1 8rem;
+  padding: 1.125rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-l);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.practice__result strong {
+  color: var(--color-text);
+  font-size: 2.25rem;
+}
+
+.practice__result--known {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.practice__result--known strong {
+  color: inherit;
+}
+
+.practice__result--stay {
+  background-color: var(--color-secondary);
+}
+
+.practice__result--reset {
+  border-color: var(--color-border-strong);
+}
+
+.practice .practice__again {
+  min-height: 3.25rem;
+  padding: 0 1.75rem;
+}
+
+/* phone: smaller type, answers full width with "Knew it" first */
+@media (max-width: 40rem) {
+  .practice {
+    gap: 0.875rem;
+  }
+
+  .practice__title {
+    font-size: 2rem;
+  }
+
+  .practice__level {
+    min-height: 4rem;
+    padding: 0 1.125rem;
+    font-size: 1.05rem;
+  }
+
+  .practice__session {
+    gap: 0.875rem;
+  }
+
+  /* the toggle and Stop share the first row, the level label goes below them */
+  .practice__level-label {
+    order: 1;
+    width: 100%;
+    font-size: 0.8rem;
+  }
+
+  .practice__card {
+    min-height: 18rem;
+    padding: 1.5rem 1.125rem;
+    border-radius: 1.375rem;
+    gap: 0.75rem;
+  }
+
+  .practice__word {
+    font-size: 3rem;
+  }
+
+  .practice__sentence {
+    font-size: 1.6rem;
+  }
+
+  .practice .practice__reveal {
+    width: 100%;
+  }
+
+  .practice__translation {
+    font-size: 1.6rem;
+  }
+
+  .practice__answers {
+    flex-direction: column-reverse;
+    gap: var(--space-s);
+  }
+
+  .practice__answer {
+    flex-basis: auto;
+    min-height: 3.5rem;
+    padding: 0 1.25rem;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .practice__summary-title {
+    font-size: 1.875rem;
+  }
+
+  .practice__results {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-s);
+  }
+
+  .practice__result {
+    padding: 0.875rem var(--space-s);
+    text-align: center;
+  }
+
+  .practice__result strong {
+    font-size: 1.875rem;
+  }
+
+  .practice .practice__again {
+    width: 100%;
+  }
 }
