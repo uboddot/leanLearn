@@ -1,8 +1,9 @@
 import { h } from "../laf/index.js";
-import { PracticeContext } from "../contexts.js";
+import { PracticeContext, SentenceContext } from "../contexts.js";
 import { LEVELS } from "../models/PracticeModel.js";
 import { EditDialog } from "./EditDialog.js";
 import { FormsDialog } from "./FormsDialog.js";
+import { SentencePractice, SentenceStart } from "./SentencePractice.js";
 import { linkCSS, modal } from "./util.js";
 
 linkCSS("Practice.css");
@@ -37,6 +38,7 @@ function ChooseLevel({ model }) {
         h("span", { class: "practice__count" }, () => `${model.countAt(level)} words`),
       ),
     ),
+    h(SentenceStart),
   );
 }
 
@@ -138,6 +140,7 @@ function Summary({ model }) {
 
 export function Practice() {
   const model = PracticeContext.use();
+  const sentences = SentenceContext.use();
 
   const views = { choose: ChooseLevel, practice: Card, done: Summary };
 
@@ -146,7 +149,7 @@ export function Practice() {
     { class: "practice" },
     h("h1", {}, "Practice"),
     () => model.error.subscribe() && h("p", { class: "practice__error" }, model.error),
-    () => h(views[model.phase()], { model }),
+    () => (sentences.open.subscribe() ? h(SentencePractice) : h(views[model.phase()], { model })),
     () => {
       const shown = model.shownForms();
       return shown && modal(h(FormsDialog, { ...shown, onClose: model.closeForms }));
