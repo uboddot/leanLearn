@@ -21,6 +21,71 @@ test("open fills the inputs with the word, close clears editing and error", () =
   assert.equal(model.error.peek(), null);
 });
 
+test("openNew starts empty and save creates the word instead of updating one", async () => {
+  const calls = [];
+  const created = [];
+  const saved = [];
+  const model = createWordEditor(
+    {
+      createVoci: async (voci) => {
+        calls.push(["create", voci]);
+        return { id: "7", ...voci, level: 1 };
+      },
+      updateVoci: async () => calls.push(["update"]),
+    },
+    (updated) => saved.push(updated),
+    (word) => created.push(word),
+  );
+  model.openNew();
+  assert.equal(model.isNew(), true);
+  assert.equal(model.original.peek(), "");
+  assert.deepEqual(model.examples.peek(), []);
+  assert.equal(model.canSave(), false);
+
+  model.original.update(" talo ");
+  model.translation.update("house");
+  model.addExample();
+  model.examples.peek()[0].update(" Talo on iso. ");
+  await model.save();
+
+  assert.deepEqual(calls, [
+    ["create", { original: "talo", translation: "house", examples: ["Talo on iso."] }],
+  ]);
+  assert.deepEqual(
+    created.map((w) => w.id),
+    ["7"],
+  );
+  assert.deepEqual(saved, []);
+  assert.equal(model.editing.peek(), null);
+  assert.equal(model.isNew(), false);
+});
+
+test("a failed create keeps the new word open with the error", async () => {
+  const model = createWordEditor(
+    {
+      createVoci: async () => {
+        throw new Error("offline");
+      },
+    },
+    () => {},
+  );
+  model.openNew();
+  model.original.update("talo");
+  model.translation.update("house");
+
+  await model.save();
+
+  assert.equal(model.error.peek(), "offline");
+  assert.equal(model.isNew(), true);
+  assert.equal(model.original.peek(), "talo");
+});
+
+test("open of a saved word is not new", () => {
+  const model = editor();
+  model.open(danke);
+  assert.equal(model.isNew(), false);
+});
+
 test("save sends the trimmed text, hands over the result and closes", async () => {
   const calls = [];
   const saved = [];

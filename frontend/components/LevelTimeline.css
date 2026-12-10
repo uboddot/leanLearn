@@ -1,0 +1,214 @@
+.level-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-m);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-l);
+  background-color: var(--color-primary);
+}
+
+.level-timeline__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.level-timeline__title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.level-timeline__ranges {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.level-timeline__range {
+  padding: var(--space-xs) var(--space-s);
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.level-timeline__range[aria-pressed="true"] {
+  background-color: var(--color-secondary);
+  color: var(--color-on-primary);
+}
+
+.level-timeline__error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.level-timeline__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* the shown day and its counts per level, which is also the legend */
+.level-timeline__readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs) var(--space-m);
+  font-size: 0.85rem;
+}
+
+.level-timeline__day {
+  min-width: 4.5rem;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.level-timeline__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-m);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.level-timeline__key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-text-muted);
+}
+
+.level-timeline__value {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.level-timeline__swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 0.2rem;
+}
+
+/* one color per level, shared by the swatches and the areas */
+[data-level="1"].level-timeline__swatch,
+[data-level="1"].level-timeline__area {
+  --level-color: var(--color-level-1);
+}
+
+[data-level="2"].level-timeline__swatch,
+[data-level="2"].level-timeline__area {
+  --level-color: var(--color-level-2);
+}
+
+[data-level="3"].level-timeline__swatch,
+[data-level="3"].level-timeline__area {
+  --level-color: var(--color-level-3);
+}
+
+[data-level="4"].level-timeline__swatch,
+[data-level="4"].level-timeline__area {
+  --level-color: var(--color-level-4);
+}
+
+.level-timeline__swatch {
+  background-color: var(--level-color);
+}
+
+/* the plot: largest total top left, the date range below */
+.level-timeline__plot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.level-timeline__max {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-timeline__svg {
+  display: block;
+  width: 100%;
+  height: 9rem;
+  border-bottom: 1px solid var(--color-border-strong);
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.level-timeline__area {
+  fill: var(--level-color);
+  stroke: var(--color-primary); /* a thin gap between the stacked levels */
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.level-timeline__crosshair {
+  stroke: var(--color-text);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.level-timeline__axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+/* the numbers as a table, for exact values and screen readers */
+.level-timeline__table summary {
+  width: fit-content;
+  color: var(--color-accent);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.level-timeline__table-scroll {
+  max-height: 16rem;
+  margin-top: var(--space-s);
+  overflow: auto;
+}
+
+.level-timeline__table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-timeline__table th,
+.level-timeline__table td {
+  padding: var(--space-xs) var(--space-s);
+  border-bottom: 1px solid var(--color-border);
+  text-align: right;
+}
+
+.level-timeline__table th[scope="row"],
+.level-timeline__table thead th:first-child {
+  text-align: left;
+}
+
+.level-timeline__table thead th {
+  position: sticky;
+  top: 0;
+  background-color: var(--color-primary);
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+@media (max-width: 40rem) {
+  .level-timeline {
+    padding: var(--space-s) var(--space-m);
+  }
+
+  .level-timeline__svg {
+    height: 6.5rem;
+  }
+}

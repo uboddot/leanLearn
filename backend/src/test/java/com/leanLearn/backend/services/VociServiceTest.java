@@ -20,10 +20,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.Voci;
 import com.leanLearn.backend.model.VociDTO;
+import com.leanLearn.backend.model.VociLevelChange;
 import com.leanLearn.backend.model.VociRequest;
+import com.leanLearn.backend.repository.VociLevelChangeRepository;
 import com.leanLearn.backend.repository.VociRepository;
 
 class VociServiceTest {
@@ -31,7 +34,8 @@ class VociServiceTest {
     private static final Instant LONG_AGO = Instant.parse("2020-01-01T00:00:00Z");
 
     private final VociRepository vociRepository = mock(VociRepository.class);
-    private final VociService vociService = new VociService(vociRepository);
+    private final VociLevelChangeRepository levelChangeRepository = mock(VociLevelChangeRepository.class);
+    private final VociService vociService = new VociService(vociRepository, levelChangeRepository);
 
     @BeforeEach
     void saveReturnsArgument() {
@@ -185,6 +189,63 @@ class VociServiceTest {
         assertEquals(3, practiced.level());
         assertEquals(LONG_AGO, practiced.levelChangedAt());
         verify(vociRepository, never()).save(any());
+    }
+
+    @Test
+    void createRecordsLevelOneAtTheTimeItWasAdded() {
+        VociDTO created = vociService.create("u1", new VociRequest("danke", "kiitos"));
+
+        assertEquals(created.levelChangedAt(), created.createdAt());
+        verify(levelChangeRepository).save(argThat(change ->
+                change.getLevel() == Voci.MIN_LEVEL && change.getChangedAt().equals(created.createdAt())));
+    }
+
+    @Test
+    void knownRecordsTheNewLevel() {
+        wordAtLevel(2);
+
+        VociDTO practiced = vociService.practice("u1", "1", PracticeResult.KNOWN);
+
+        verify(levelChangeRepository).save(argThat(change ->
+                change.getLevel() == 3 && change.getChangedAt().equals(practiced.levelChangedAt())));
+    }
+
+    @Test
+    void resetRecordsLevelOne() {
+        wordAtLevel(3);
+
+        vociService.practice("u1", "1", PracticeResult.RESET);
+
+        verify(levelChangeRepository).save(argThat(change -> change.getLevel() == Voci.MIN_LEVEL));
+    }
+
+    @Test
+    void resetAtLevelOneRecordsNothing() {
+        wordAtLevel(Voci.MIN_LEVEL);
+
+        vociService.practice("u1", "1", PracticeResult.RESET);
+
+        verify(levelChangeRepository, never()).save(any());
+    }
+
+    @Test
+    void knownAtMaxLevelAndStayRecordNothing() {
+        wordAtLevel(Voci.MAX_LEVEL);
+
+        vociService.practice("u1", "1", PracticeResult.KNOWN);
+        vociService.practice("u1", "1", PracticeResult.STAY);
+
+        verify(levelChangeRepository, never()).save(any());
+    }
+
+    @Test
+    void getLevelChangesReturnsTheHistoryOfTheUsersWords() {
+        when(levelChangeRepository.findByUserId("u1"))
+                .thenReturn(List.of(new VociLevelChange("1", 1, LONG_AGO), new VociLevelChange("1", 2, LONG_AGO)));
+
+        List<LevelChangeDTO> changes = vociService.getLevelChanges("u1");
+
+        assertEquals(List.of(new LevelChangeDTO("1", 1, LONG_AGO), new LevelChangeDTO("1", 2, LONG_AGO)), changes);
     }
 
     @Test

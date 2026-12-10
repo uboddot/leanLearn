@@ -4,7 +4,7 @@ import { linkCSS } from "./util.js";
 linkCSS("EditDialog.css");
 
 /**
- * modal to change the word and translation of a saved word, for a word editor from WordEditModel.js;
+ * modal to add a word or change a saved one, for a word editor from WordEditModel.js;
  * Escape, Cancel or the backdrop close it without saving
  */
 export function EditDialog({ editor }) {
@@ -26,7 +26,9 @@ export function EditDialog({ editor }) {
           editor.save();
         },
       },
-      h("h2", { id: "edit-dialog-title", class: "edit-dialog__title" }, "Edit word"),
+      h("h2", { id: "edit-dialog-title", class: "edit-dialog__title" }, () =>
+        editor.isNew() ? "Add word" : "Edit word",
+      ),
       () => editor.error.subscribe() && h("p", { class: "edit-dialog__error" }, editor.error),
       h(
         "label",
@@ -100,7 +102,7 @@ export function EditDialog({ editor }) {
         h(
           "button",
           { type: "submit", class: "button button--accent", disabled: () => !editor.canSave() },
-          "Save",
+          () => (editor.isNew() ? "Add" : "Save"),
         ),
       ),
     ),

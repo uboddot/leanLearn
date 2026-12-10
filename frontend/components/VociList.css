@@ -1,83 +1,202 @@
 .voci-list {
-  width: min(100% - 2 * var(--space-m), 30rem);
+  width: min(100% - 2 * var(--space-m), var(--width-narrow));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
   font-family: var(--font);
 }
 
-.voci-list ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.voci-list__form {
+.voci-list__header {
   display: flex;
-  gap: var(--space-s);
-  margin-bottom: var(--space-m);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s) var(--space-m);
 }
 
-.voci-list__form input {
-  flex: 1;
+.voci-list__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-s);
+  margin: 0;
+}
+
+.voci-list__count {
+  color: var(--color-text-muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.voci-list__error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.voci-list__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* search and grouping */
+.voci-list__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+
+.voci-list__search {
+  flex: 1 1 14rem;
   min-width: 0;
-  padding: var(--space-s);
-  border: 1px solid var(--color-secondary);
+  min-height: var(--tap);
+  box-sizing: border-box;
+  padding: 0 var(--space-m);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
   background-color: var(--color-primary);
   color: var(--color-text);
   font: inherit;
 }
 
-.voci-list__form button {
-  padding: var(--space-s) var(--space-m);
-  border: none;
+.voci-list__sorts {
+  display: flex;
+  border: 1px solid var(--color-secondary);
   border-radius: var(--radius);
-  background-color: var(--color-secondary);
-  color: var(--color-on-primary);
+  overflow: hidden;
+}
+
+.voci-list__sort {
+  min-height: var(--tap);
+  padding: 0 var(--space-m);
+  border: none;
+  background-color: transparent;
+  color: var(--color-text-muted);
   font: inherit;
   cursor: pointer;
 }
 
-.voci-list__form button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.voci-list__sort + .voci-list__sort {
+  border-left: 1px solid var(--color-secondary);
 }
 
-.voci-list__item {
+.voci-list__sort[aria-pressed="true"] {
+  background-color: var(--color-secondary);
+  color: var(--color-on-primary);
+}
+
+/* the groups: a heading, then a box of words that scrolls inside after about ten */
+.voci-list__groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+}
+
+.voci-list__group-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-s);
+  margin: 0 0 var(--space-s);
+  padding-bottom: var(--space-xs);
+  border-bottom: 2px solid var(--color-accent);
+  font-size: 1.25rem;
+}
+
+.voci-list__group-count {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.voci-list__words {
+  max-height: 34rem; /* about ten cards */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* one word, like an entry in a dictionary */
+.word-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--space-m);
+  padding: var(--space-s) var(--space-m) var(--space-s) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.word-card__head {
   display: flex;
   align-items: center;
-  gap: var(--space-m);
-  padding: var(--space-s) var(--space-m);
-  border-bottom: 1px solid var(--color-secondary);
+  gap: var(--space-s);
+  min-width: 0;
 }
 
-.voci-list__translation {
-  margin-left: auto;
+.word-card__word {
+  overflow-wrap: anywhere;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.word-card__translation,
+.word-card__example {
+  grid-column: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.word-card__translation {
+  color: var(--color-text);
+}
+
+.word-card__example {
   color: var(--color-text-muted);
+  font-size: 0.9rem;
+  font-style: italic;
 }
 
-.voci-list__forms,
-.voci-list__edit {
-  padding: 0;
+.word-card__actions {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.word-card__action {
+  min-height: var(--tap);
+  padding: 0 var(--space-s);
   border: none;
   background: none;
   color: var(--color-accent);
   font: inherit;
-  font-size: 0.85em;
+  font-size: 0.85rem;
   cursor: pointer;
 }
 
-.voci-list__delete {
-  padding: 0 var(--space-s);
-  border: none;
-  background: none;
+.word-card__action--delete {
   color: var(--color-text-muted);
-  font: inherit;
-  cursor: pointer;
 }
 
-.voci-list__delete:hover {
+.word-card__action--delete:hover {
   color: var(--color-danger);
 }
 
-.voci-list__error {
-  color: var(--color-danger);
+@media (max-width: 40rem) {
+  .voci-list__sorts {
+    flex: 1 1 100%;
+  }
+
+  .voci-list__sort {
+    flex: 1;
+  }
+
+  .word-card__actions {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    margin-left: calc(-1 * var(--space-s));
+  }
+
+  .voci-list__words {
+    max-height: 70dvh;
+  }
 }

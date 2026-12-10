@@ -30,6 +30,7 @@ public class Voci {
     private String translation;
     private int level;
     private Instant levelChangedAt;
+    private Instant createdAt;
 
     @ElementCollection
     @CollectionTable(name = "voci_example", joinColumns = @JoinColumn(name = "voci_id"))
@@ -47,6 +48,7 @@ public class Voci {
         this.examples.addAll(examples);
         this.level = MIN_LEVEL;
         this.levelChangedAt = now;
+        this.createdAt = now;
     }
 
     public String getId() {
@@ -71,6 +73,10 @@ public class Voci {
 
     public Instant getLevelChangedAt() {
         return levelChangedAt;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 
     public List<String> getExamples() {
