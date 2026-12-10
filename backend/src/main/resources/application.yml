@@ -29,6 +29,7 @@ app:
     provider: gemini # gemini | none
     timeout: 10s
     max-output-tokens: 1024 # caps the cost of one request
+    daily-limit-per-user: 100 # LLM requests per user and UTC day, counted in memory
     gemini:
       base-url: https://generativelanguage.googleapis.com
       model: gemini-3.5-flash-lite # without the models/ prefix

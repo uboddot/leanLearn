@@ -47,6 +47,7 @@ Tests:
 | `app.dictionary.wiktapi.base-url` / `edition` / `timeout` | Dictionary API | `https://api.wiktapi.dev`, `en`, `5s` |
 | `GEMINI_API_KEY` (`app.llm.gemini.api-key`) | Gemini API key; compose passes it from the shell or `.env` | empty: LLM features off |
 | `app.llm.provider` / `timeout` / `max-output-tokens` | LLM provider (`gemini` or `none`), request timeout, cap on billed output tokens per request | `gemini`, `10s`, `1024` |
+| `app.llm.daily-limit-per-user` | LLM requests per user and UTC day, for all LLM features; counted in memory, so a restart resets it | `100` |
 | `app.llm.gemini.base-url` / `model` | Gemini API | `https://generativelanguage.googleapis.com`, `gemini-3.5-flash-lite` |
 | Spring profile `dev` | Swagger UI, all actuators, dev defaults above | off; `Dockerfile.dev` enables it |
 | `DB_PORT` / `BACKEND_PORT` / `FRONTEND_PORT` | Host ports in compose | `5432` / `8080` / `5173` |

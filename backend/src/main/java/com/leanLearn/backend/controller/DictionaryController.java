@@ -45,7 +45,8 @@ public class DictionaryController {
             description = "Resolves an inflected word to its dictionary form and returns its English meanings, "
                     + "e.g. fi/taloon gives the illative singular of talo (house). For users with AI features, an LLM "
                     + "guesses the dictionary form of words without an entry of their own (e.g. fi/hassulta); a guess "
-                    + "counts only if the word is one of its forms. Results are cached.")
+                    + "counts only if the word is one of its forms, and counts against the user's daily LLM limit. "
+                    + "Results are cached.")
     @ApiResponse(responseCode = "200", description = "Matching entries; empty if the word is unknown",
             content = @Content(mediaType = "application/json",
                     array = @ArraySchema(schema = @Schema(implementation = DictionaryEntryDTO.class))))
@@ -58,7 +59,8 @@ public class DictionaryController {
             @PathVariable @Pattern(regexp = "[a-z]{2,3}") String lang,
             @Parameter(description = "The word, inflected or not", example = "taloon")
             @PathVariable @NotBlank @Size(max = 100) String word) {
-        return dictionaryService.lookup(lang, word.strip(), authService.me(userId).usesAiFeatures());
+        String guessingUserId = authService.me(userId).usesAiFeatures() ? userId : null;
+        return dictionaryService.lookup(lang, word.strip(), guessingUserId);
     }
 
     @GetMapping("/{lang}/{word}/forms")

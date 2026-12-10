@@ -46,6 +46,7 @@ public class WiktapiDictionaryService implements DictionaryService {
     private static final Set<String> DOT_SEGMENTS = Set.of(".", "..");
     /** Empty results are not cached, so unknown words cannot fill the cache; it only grows with real words. */
     private static final String UNLESS_EMPTY = "#result.isEmpty()";
+    private static final String GUESSING_KEY = "{#lang, #word, #guessingUserId != null}";
 
     private final RestClient restClient;
     private final String edition;
@@ -60,13 +61,14 @@ public class WiktapiDictionaryService implements DictionaryService {
     }
 
     @Override
-    @Cacheable(cacheNames = CacheConfig.DICTIONARY, unless = UNLESS_EMPTY) // the key includes guessLemma
-    public List<DictionaryEntryDTO> lookup(String lang, String word, boolean guessLemma) {
+    // shared by all users: the key holds whether guessing is allowed, not who guesses
+    @Cacheable(cacheNames = CacheConfig.DICTIONARY, key = GUESSING_KEY, unless = UNLESS_EMPTY)
+    public List<DictionaryEntryDTO> lookup(String lang, String word, String guessingUserId) {
         List<DictionaryEntryDTO> result =
                 fetch(WordResponse.class, "/v1/{edition}/word/{word}?lang={lang}", word, lang)
                         .map(response -> entries(lang, word, response))
                         .orElse(List.of());
-        return result.isEmpty() && guessLemma ? guessedEntries(lang, word) : result;
+        return result.isEmpty() && guessingUserId != null ? guessedEntries(guessingUserId, lang, word) : result;
     }
 
     /** The entries of a word's own dictionary page: its meanings if it is a lemma, plus the lemmas it is a form of. */
@@ -101,9 +103,9 @@ public class WiktapiDictionaryService implements DictionaryService {
      * candidate lemmas, and a candidate counts only if the word is in its declension or conjugation table. The
      * matching table cells say which form the word is, e.g. "ablative singular".
      */
-    private List<DictionaryEntryDTO> guessedEntries(String lang, String word) {
+    private List<DictionaryEntryDTO> guessedEntries(String userId, String lang, String word) {
         List<DictionaryEntryDTO> result = new ArrayList<>();
-        for (String lemma : lemmaGuesser.guess(lang, word)) {
+        for (String lemma : lemmaGuesser.guess(userId, lang, word)) {
             List<String> forms = forms(lang, lemma).stream()
                     .flatMap(table -> table.forms().stream())
                     .filter(form -> spells(form.form(), word))

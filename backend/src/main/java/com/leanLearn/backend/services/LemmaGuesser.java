@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import com.leanLearn.backend.services.llm.LlmClient;
 import com.leanLearn.backend.services.llm.LlmException;
+import com.leanLearn.backend.services.llm.LlmUsageLimiter;
 
 /**
  * Asks the LLM which dictionary forms (lemmas) a word could be an inflection of, e.g. Finnish "hassulta" gives
@@ -30,21 +31,28 @@ public class LemmaGuesser {
             """;
 
     private final LlmClient llmClient;
+    private final LlmUsageLimiter usageLimiter;
 
-    public LemmaGuesser(LlmClient llmClient) {
+    public LemmaGuesser(LlmClient llmClient, LlmUsageLimiter usageLimiter) {
         this.llmClient = llmClient;
+        this.usageLimiter = usageLimiter;
     }
 
     /**
-     * Guesses the lemmas of a word.
+     * Guesses the lemmas of a word. Each call that reaches the LLM counts against the user's daily limit.
      *
+     * @param userId the user the guess is made for
      * @param lang language code of the word, e.g. {@code fi}
      * @param word the word, usually inflected
      * @return up to {@value #MAX_GUESSES} distinct guesses, most likely first; empty if the LLM is unavailable,
-     *         fails or does not know the word
+     *         the user's daily limit is used up, or the LLM fails or does not know the word
      */
-    public List<String> guess(String lang, String word) {
+    public List<String> guess(String userId, String lang, String word) {
         if (!llmClient.isAvailable()) {
+            return List.of();
+        }
+        if (!usageLimiter.tryAcquire(userId)) {
+            LOG.info("User {} has used up today's LLM requests", userId);
             return List.of();
         }
         String language = Locale.forLanguageTag(lang).getDisplayLanguage(Locale.ENGLISH); // fi -> Finnish

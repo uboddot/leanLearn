@@ -18,15 +18,18 @@ import org.junit.jupiter.api.Test;
 import com.leanLearn.backend.services.llm.DisabledLlmClient;
 import com.leanLearn.backend.services.llm.LlmClient;
 import com.leanLearn.backend.services.llm.LlmException;
+import com.leanLearn.backend.services.llm.LlmUsageLimiter;
 
 class LemmaGuesserTest {
 
     private final LlmClient llmClient = mock(LlmClient.class);
-    private final LemmaGuesser guesser = new LemmaGuesser(llmClient);
+    private final LlmUsageLimiter limiter = mock(LlmUsageLimiter.class);
+    private final LemmaGuesser guesser = new LemmaGuesser(llmClient, limiter);
 
     @BeforeEach
     void setUp() {
         when(llmClient.isAvailable()).thenReturn(true);
+        when(limiter.tryAcquire("u1")).thenReturn(true);
     }
 
     private void answer(String... lemmas) {
@@ -38,7 +41,7 @@ class LemmaGuesserTest {
     void asksForTheLemmasOfTheWordInItsLanguage() {
         answer("hassu");
 
-        assertThat(guesser.guess("fi", "hassulta")).containsExactly("hassu");
+        assertThat(guesser.guess("u1", "fi", "hassulta")).containsExactly("hassu");
         verify(llmClient).generateJson(contains("Finnish"), eq("hassulta"), eq(LemmaGuesser.Lemmas.class));
     }
 
@@ -46,21 +49,21 @@ class LemmaGuesserTest {
     void cleansUpTheAnswer() {
         answer(" hassu ", "", null, "hassu", "hassulta", "Hassu", "x".repeat(101), "hauska", "hupsu");
 
-        assertThat(guesser.guess("fi", "hassulta")).containsExactly("hassu", "Hassu", "hauska");
+        assertThat(guesser.guess("u1", "fi", "hassulta")).containsExactly("hassu", "Hassu", "hauska");
     }
 
     @Test
     void missingListGivesNoGuesses() {
         answer((String[]) null);
 
-        assertThat(guesser.guess("fi", "hassulta")).isEmpty();
+        assertThat(guesser.guess("u1", "fi", "hassulta")).isEmpty();
     }
 
     @Test
     void llmFailureGivesNoGuesses() {
         when(llmClient.generateJson(any(), any(), any())).thenThrow(new LlmException("quota exceeded"));
 
-        assertThat(guesser.guess("fi", "hassulta")).isEmpty();
+        assertThat(guesser.guess("u1", "fi", "hassulta")).isEmpty();
     }
 
     @Test
@@ -68,7 +71,16 @@ class LemmaGuesserTest {
         LlmClient disabled = mock(DisabledLlmClient.class);
         when(disabled.isAvailable()).thenReturn(false);
 
-        assertThat(new LemmaGuesser(disabled).guess("fi", "hassulta")).isEqualTo(List.of());
+        assertThat(new LemmaGuesser(disabled, limiter).guess("u1", "fi", "hassulta")).isEqualTo(List.of());
         verify(disabled, never()).generateJson(any(), any(), any());
+        verify(limiter, never()).tryAcquire(any()); // costs the user nothing
+    }
+
+    @Test
+    void userOverTheDailyLimitIsNotAsked() {
+        when(limiter.tryAcquire("u2")).thenReturn(false);
+
+        assertThat(guesser.guess("u2", "fi", "hassulta")).isEmpty();
+        verify(llmClient, never()).generateJson(any(), any(), any());
     }
 }
