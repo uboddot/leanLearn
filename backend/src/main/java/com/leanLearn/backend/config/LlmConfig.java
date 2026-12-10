@@ -31,7 +31,7 @@ public class LlmConfig {
      * @param provider {@code gemini} or {@code none}
      * @param timeout connect and read timeout of a request
      * @param geminiBaseUrl base URL of the Gemini API
-     * @param geminiModel Gemini model, e.g. {@code gemini-2.5-flash-lite}
+     * @param geminiModel Gemini model without the {@code models/} prefix, e.g. {@code gemini-3.5-flash-lite}
      * @param geminiApiKey Gemini API key; blank switches LLM features off
      * @param jsonMapper maps the model's JSON answers
      * @return the configured client, or a disabled one

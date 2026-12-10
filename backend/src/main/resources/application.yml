@@ -30,7 +30,7 @@ app:
     timeout: 10s
     gemini:
       base-url: https://generativelanguage.googleapis.com
-      model: gemini-2.5-flash-lite
+      model: gemini-3.5-flash-lite # without the models/ prefix
       api-key: ${GEMINI_API_KEY:} # empty switches LLM features off
 
 # Enable only health actuator endpoint per default
