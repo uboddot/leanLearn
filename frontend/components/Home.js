@@ -118,5 +118,11 @@ export function Home() {
       h(AddWord, { model }),
       () => model.sentencesAvailable() && h(SentencesEntry, { model }),
     ),
+    h(
+      "p",
+      { class: "home__grammar" },
+      "Grammar: ",
+      h("a", { href: "#/grammar/verbs" }, "Verb groups"),
+    ),
   );
 }
