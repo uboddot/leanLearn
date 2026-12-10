@@ -1,11 +1,13 @@
 import { State } from "../laf/index.js";
 import { createSavedWordForms } from "./FormsModel.js";
+import { createWordEditor } from "./WordEditModel.js";
 
 /**
  * Presentation model of the word list.
  * @param {{
  *   getVocis: () => Promise<object[]>,
  *   createVoci: (voci: {original: string, translation: string}) => Promise<object>,
+ *   updateVoci: (id: string, voci: {original: string, translation: string}) => Promise<object>,
  *   deleteVoci: (id: string) => Promise<void>,
  * }} service
  * @param {{forms: (lang: string, word: string) => Promise<object[]>}} [dictionary] for the forms of a word
@@ -16,6 +18,9 @@ export function createVociListModel(service, dictionary) {
   const original = new State("");
   const translation = new State("");
   const forms = createSavedWordForms(dictionary);
+  const edit = createWordEditor(service, (updated) =>
+    vocis.update(vocis.peek().map((voci) => (voci.id === updated.id ? updated : voci))),
+  );
 
   const canAdd = () =>
     original.subscribe().trim() !== "" && translation.subscribe().trim() !== "";
@@ -72,6 +77,7 @@ export function createVociListModel(service, dictionary) {
 
   function clear() {
     forms.clear();
+    edit.close();
     vocis.update([]);
     error.update(null);
     original.update("");
@@ -92,6 +98,7 @@ export function createVociListModel(service, dictionary) {
     remove,
     showForms: forms.show,
     closeForms: forms.close,
+    edit, // the word editor, see WordEditModel.js
     clear,
   };
 }

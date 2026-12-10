@@ -34,6 +34,21 @@ export async function createVoci(voci) {
   return response.json();
 }
 
+/**
+ * Changes the text of a word; its level stays.
+ * @param {string} id
+ * @param {{original: string, translation: string}} voci
+ * @returns {Promise<Voci>}
+ */
+export async function updateVoci(id, voci) {
+  const response = await request(`/api/voci/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(voci),
+  });
+  return response.json();
+}
+
 /** @param {string} id */
 export async function deleteVoci(id) {
   await request(`/api/voci/${encodeURIComponent(id)}`, { method: "DELETE" });

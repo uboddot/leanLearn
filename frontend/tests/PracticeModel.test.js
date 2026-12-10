@@ -186,3 +186,37 @@ test("showForms does nothing without a current word, clear closes the forms", as
   model.clear();
   assert.equal(model.shownForms(), null);
 });
+
+test("editCurrent edits the current word; the session goes on with the new text", async () => {
+  const service = {
+    ...fakeService(),
+    updateVoci: async (id, voci) => ({ ...words.find((w) => w.id === id), ...voci }),
+  };
+  const model = await loaded(service);
+  model.start(1);
+  model.reveal();
+
+  model.editCurrent();
+  assert.equal(model.edit.editing.peek().id, "1");
+  model.edit.translation.update("kiitos paljon");
+  await model.edit.save();
+
+  assert.equal(model.edit.editing.peek(), null);
+  assert.equal(model.current().translation, "kiitos paljon");
+  assert.equal(model.current().level, 1);
+  assert.equal(model.words.peek().find((w) => w.id === "1").translation, "kiitos paljon");
+  assert.equal(model.revealed.peek(), true);
+  assert.equal(model.countAt(1), 2);
+});
+
+test("editCurrent does nothing without a current word, clear closes the editor", async () => {
+  const model = await loaded();
+
+  model.editCurrent();
+  assert.equal(model.edit.editing.peek(), null);
+
+  model.start(1);
+  model.editCurrent();
+  model.clear();
+  assert.equal(model.edit.editing.peek(), null);
+});

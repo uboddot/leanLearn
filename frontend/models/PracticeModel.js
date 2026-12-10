@@ -1,5 +1,6 @@
 import { State } from "../laf/index.js";
 import { createSavedWordForms } from "./FormsModel.js";
+import { createWordEditor } from "./WordEditModel.js";
 
 export const LEVELS = [
   { level: 1, label: "Unknown" },
@@ -26,6 +27,7 @@ function shuffleCopy(items) {
  * @param {{
  *   getVocis: () => Promise<object[]>,
  *   practiceVoci: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
+ *   updateVoci: (id: string, voci: {original: string, translation: string}) => Promise<object>,
  * }} service
  * @param {{forms: (lang: string, word: string) => Promise<object[]>}} [dictionary] for the forms of a word
  * @param {(items: object[]) => object[]} shuffle injectable for tests
@@ -40,6 +42,12 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) 
   const results = new State(NO_RESULTS);
   const error = new State(null);
   const forms = createSavedWordForms(dictionary);
+  const replace = (list, updated) => list.map((w) => (w.id === updated.id ? updated : w));
+  // the session goes on with the edited word; its level is unchanged
+  const edit = createWordEditor(service, (updated) => {
+    words.update(replace(words.peek(), updated));
+    queue.update(replace(queue.peek(), updated));
+  });
 
   /** "choose" | "practice" | "done" */
   const phase = () => {
@@ -94,7 +102,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) 
     busy.update(true);
     try {
       const updated = await service.practiceVoci(word.id, result);
-      words.update(words.peek().map((w) => (w.id === updated.id ? updated : w)));
+      words.update(replace(words.peek(), updated));
       results.update({ ...results.peek(), [result]: results.peek()[result] + 1 });
       error.update(null);
       revealed.update(false);
@@ -115,8 +123,15 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) 
     error.update(null);
   }
 
+  /** opens the editor for the current word */
+  function editCurrent() {
+    const word = queue.peek()[index.peek()];
+    if (word) edit.open(word);
+  }
+
   function clear() {
     forms.clear();
+    edit.close();
     back();
     words.update([]);
     results.update(NO_RESULTS);
@@ -141,6 +156,8 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) 
     back,
     showForms,
     closeForms: forms.close,
+    edit, // the word editor, see WordEditModel.js
+    editCurrent,
     clear,
   };
 }

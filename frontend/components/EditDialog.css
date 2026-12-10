@@ -1,0 +1,74 @@
+.edit-dialog {
+  width: min(100% - 2 * var(--space-m), 24rem);
+  padding: 0;
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  background-color: var(--color-primary);
+  color: var(--color-text);
+  font-family: var(--font);
+}
+
+.edit-dialog::backdrop {
+  background-color: rgb(0 0 0 / 0.6);
+}
+
+/* the padding sits on the content, so clicks on the dialog element itself come from the backdrop */
+.edit-dialog__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-m);
+}
+
+.edit-dialog__title {
+  margin: 0;
+  font-size: 1.25em;
+}
+
+.edit-dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  color: var(--color-text-muted);
+}
+
+.edit-dialog input {
+  padding: var(--space-s);
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.edit-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-s);
+}
+
+/* two classes, so page styles like `.practice button` don't win */
+.edit-dialog .edit-dialog__button {
+  padding: var(--space-s) var(--space-m);
+  border: none;
+  border-radius: var(--radius);
+  background-color: var(--color-secondary);
+  color: var(--color-on-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.edit-dialog .edit-dialog__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.edit-dialog .edit-dialog__button--cancel {
+  background: none;
+  color: var(--color-text-muted);
+}
+
+.edit-dialog__error {
+  margin: 0;
+  color: var(--color-danger);
+}

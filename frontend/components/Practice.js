@@ -1,6 +1,7 @@
 import { h } from "../laf/index.js";
 import { PracticeContext } from "../contexts.js";
 import { LEVELS } from "../models/PracticeModel.js";
+import { EditDialog } from "./EditDialog.js";
 import { FormsDialog } from "./FormsDialog.js";
 import { linkCSS, modal } from "./util.js";
 
@@ -49,6 +50,11 @@ function Card({ model }) {
       model.revealed.subscribe()
         ? [
             h("p", { class: "practice__translation" }, () => model.current()?.translation),
+            h(
+              "button",
+              { type: "button", class: "practice__edit", onClick: model.editCurrent },
+              "Edit word",
+            ),
             h(
               "div",
               { class: "practice__answers" },
@@ -104,5 +110,6 @@ export function Practice() {
       const shown = model.shownForms();
       return shown && modal(h(FormsDialog, { ...shown, onClose: model.closeForms }));
     },
+    () => model.edit.editing.subscribe() && modal(h(EditDialog, { editor: model.edit })),
   );
 }

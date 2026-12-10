@@ -101,7 +101,8 @@
   border-color: var(--color-success);
 }
 
-.practice .practice__forms {
+.practice .practice__forms,
+.practice .practice__edit {
   padding: 0;
   border: none;
   color: var(--color-accent);

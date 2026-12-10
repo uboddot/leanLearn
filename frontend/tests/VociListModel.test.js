@@ -176,3 +176,34 @@ test("clear closes the forms", async () => {
 
   assert.equal(model.shownForms(), null);
 });
+
+test("edit replaces the saved word in the list", async () => {
+  const list = [
+    { id: "1", original: "danke", translation: "kiitos", level: 2 },
+    { id: "2", original: "Haus", translation: "talo", level: 1 },
+  ];
+  const model = createVociListModel({
+    getVocis: async () => list,
+    updateVoci: async (id, voci) => ({ ...list.find((w) => w.id === id), ...voci }),
+  });
+  await model.load();
+
+  model.edit.open(list[0]);
+  model.edit.original.update("Danke");
+  await model.edit.save();
+
+  assert.deepEqual(model.vocis.peek(), [
+    { id: "1", original: "Danke", translation: "kiitos", level: 2 },
+    list[1],
+  ]);
+  assert.equal(model.contains("Danke", "kiitos"), true);
+});
+
+test("clear closes the editor", () => {
+  const model = createVociListModel({});
+  model.edit.open({ id: "1", original: "talo", translation: "house" });
+
+  model.clear();
+
+  assert.equal(model.edit.editing.peek(), null);
+});
