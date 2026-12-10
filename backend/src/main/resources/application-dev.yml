@@ -9,6 +9,9 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/leanlearn}
     username: ${SPRING_DATASOURCE_USERNAME:leanlearn}
     password: ${SPRING_DATASOURCE_PASSWORD:leanlearn}
+  flyway:
+    # db/dev-seed adds the user "demo" (password "demo1234") with 100 Finnish words; prod only runs db/migration
+    locations: classpath:db/migration,classpath:db/dev-seed
   jpa:
     hibernate:
       ddl-auto: validate
