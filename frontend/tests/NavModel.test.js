@@ -49,3 +49,38 @@ test("other grammar hashes and other pages behave as before", () => {
   assert.equal(nav.page.peek(), "words");
   assert.equal(nav.group(), 1);
 });
+
+test("the More menu toggles, closes, and closes when navigating", () => {
+  const nav = createNavModel("#/home");
+  assert.equal(nav.menuOpen.peek(), false);
+  nav.toggleMenu();
+  assert.equal(nav.menuOpen.peek(), true);
+  nav.toggleMenu();
+  assert.equal(nav.menuOpen.peek(), false);
+  nav.toggleMenu();
+  nav.closeMenu();
+  assert.equal(nav.menuOpen.peek(), false);
+  nav.toggleMenu();
+  nav.sync("#/grammar/verbs/2");
+  assert.equal(nav.menuOpen.peek(), false);
+});
+
+test("More is active on the vocabulary and grammar pages", () => {
+  const nav = createNavModel("#/home");
+  assert.equal(nav.inMenu(), false);
+  nav.sync("#/practice");
+  assert.equal(nav.inMenu(), false);
+  nav.sync("#/words");
+  assert.equal(nav.inMenu(), true);
+  nav.sync("#/grammar/verbs");
+  assert.equal(nav.inMenu(), true);
+});
+
+test("a verb group link is active only on the grammar page with that group", () => {
+  const nav = createNavModel("#/grammar/verbs/3");
+  assert.equal(nav.isGroupActive(3), true);
+  assert.equal(nav.isGroupActive(1), false);
+  // home also has group 1, but no group link leads there
+  nav.sync("#/home");
+  assert.equal(nav.isGroupActive(1), false);
+});
