@@ -59,6 +59,11 @@ public class Voci {
         return levelChangedAt;
     }
 
+    public void setText(String original, String translation) {
+        this.original = original;
+        this.translation = translation;
+    }
+
     public void setLevel(int level, Instant now) {
         this.level = level;
         this.levelChangedAt = now;

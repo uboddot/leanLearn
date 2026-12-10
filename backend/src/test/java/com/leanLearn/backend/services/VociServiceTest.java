@@ -76,6 +76,29 @@ class VociServiceTest {
     }
 
     @Test
+    void updateStripsValuesAndKeepsLevel() {
+        wordAtLevel(3);
+
+        VociDTO updated = vociService.update("u1", "1", new VociRequest(" Danke ", " kiitos paljon "));
+
+        assertEquals("Danke", updated.original());
+        assertEquals("kiitos paljon", updated.translation());
+        assertEquals(3, updated.level());
+        assertEquals(LONG_AGO, updated.levelChangedAt());
+    }
+
+    @Test
+    void updateThrowsNotFoundForForeignWord() {
+        when(vociRepository.findByIdAndUserId("1", "u2")).thenReturn(Optional.empty());
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> vociService.update("u2", "1", new VociRequest("danke", "kiitos")));
+
+        assertEquals(HttpStatus.NOT_FOUND, e.getStatusCode());
+        verify(vociRepository, never()).save(any());
+    }
+
+    @Test
     void deleteRemovesOwnWord() {
         Voci voci = wordAtLevel(1);
 

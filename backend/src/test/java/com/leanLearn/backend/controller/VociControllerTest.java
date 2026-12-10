@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -103,6 +104,52 @@ class VociControllerTest {
                 .andExpect(status().isUnauthorized());
 
         verify(vociService, never()).create(any(), any());
+    }
+
+    @Test
+    void updateReturnsEditedWord() throws Exception {
+        when(vociService.update("u1", "1", new VociRequest("danke", "kiitos")))
+                .thenReturn(new VociDTO("1", "danke", "kiitos", 3, AT));
+
+        mockMvc.perform(put("/api/voci/1")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\"}"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"id\":\"1\",\"original\":\"danke\",\"level\":3}"));
+    }
+
+    @Test
+    void updateRejectsBlankTranslation() throws Exception {
+        mockMvc.perform(put("/api/voci/1")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"original\":\"danke\",\"translation\":\"\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(vociService, never()).update(any(), any(), any());
+    }
+
+    @Test
+    void updateReturnsNotFoundForUnknownId() throws Exception {
+        when(vociService.update("u1", "missing", new VociRequest("danke", "kiitos")))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        mockMvc.perform(put("/api/voci/missing")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void updateWithoutLoginIsUnauthorized() throws Exception {
+        mockMvc.perform(put("/api/voci/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\"}"))
+                .andExpect(status().isUnauthorized());
+
+        verify(vociService, never()).update(any(), any(), any());
     }
 
     @Test

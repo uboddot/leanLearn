@@ -32,6 +32,13 @@ public class VociService {
         return VociDTO.from(vociRepository.save(voci));
     }
 
+    /** Changes the text of a word. Its level is kept: fixing a typo is not forgetting the word. */
+    public VociDTO update(String userId, String id, VociRequest request) {
+        Voci voci = find(userId, id);
+        voci.setText(request.original().strip(), request.translation().strip());
+        return VociDTO.from(vociRepository.save(voci));
+    }
+
     public void delete(String userId, String id) {
         vociRepository.delete(find(userId, id));
     }
