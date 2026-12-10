@@ -41,6 +41,7 @@ class AuthServiceTest {
         UserDTO user = authService.register(request);
 
         assertThat(user.username()).isEqualTo("anna");
+        assertThat(user.usesAiFeatures()).isFalse();
         verify(repository).save(argThat(u ->
                 !u.getPasswordHash().equals("secret123") && encoder.matches("secret123", u.getPasswordHash())));
     }

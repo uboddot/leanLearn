@@ -37,7 +37,7 @@ class AuthControllerTest {
 
     static final String SECRET = "bGVhbmxlYXJuLXRlc3Qtb25seS1qd3Qtc2VjcmV0LW5vdC1mb3ItcHJvZHVjdGlvbg==";
     private static final String BODY = "{\"username\":\"anna\",\"password\":\"secret123\"}";
-    private static final UserDTO ANNA = new UserDTO("u1", "anna");
+    private static final UserDTO ANNA = new UserDTO("u1", "anna", true);
 
     @Autowired
     private MockMvc mockMvc;
@@ -115,6 +115,6 @@ class AuthControllerTest {
 
         mockMvc.perform(get("/api/auth/me").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1"))))
                 .andExpect(status().isOk())
-                .andExpect(content().json("{\"id\":\"u1\",\"username\":\"anna\"}"));
+                .andExpect(content().json("{\"id\":\"u1\",\"username\":\"anna\",\"usesAiFeatures\":true}"));
     }
 }

@@ -18,6 +18,8 @@ public class AppUser {
     private String username;
     private String passwordHash;
     private Instant createdAt;
+    /** Whether the user may use features backed by an LLM; off for new users. */
+    private boolean usesAiFeatures;
 
     protected AppUser() {
     }
@@ -42,5 +44,9 @@ public class AppUser {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public boolean usesAiFeatures() {
+        return usesAiFeatures;
     }
 }
