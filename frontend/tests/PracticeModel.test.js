@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createPracticeModel } from "../models/PracticeModel.js";
+import { createPracticeModel, highlight } from "../models/PracticeModel.js";
 
 const words = [
   { id: "1", original: "danke", translation: "kiitos", level: 1 },
@@ -238,4 +238,83 @@ test("currentExamples follows the current word, also after an edit", async () =>
   await model.edit.save();
 
   assert.deepEqual(model.currentExamples(), ["Danke schön!"]);
+});
+
+const plain = (text) => ({ text, bold: false });
+const bold = (text) => ({ text, bold: true });
+
+test("highlight marks the word, case-insensitively and every time", () => {
+  assert.deepEqual(highlight("Danke, danke!", "danke"), [bold("Danke"), plain(", "), bold("danke"), plain("!")]);
+});
+
+test("highlight marks the whole inflected word", () => {
+  assert.deepEqual(highlight("Asun talossa.", "talo"), [plain("Asun "), bold("talossa"), plain(".")]);
+  assert.deepEqual(highlight("Äiti on kotona.", "äiti"), [bold("Äiti"), plain(" on kotona.")]);
+});
+
+test("highlight marks a phrase and treats special characters literally", () => {
+  assert.deepEqual(highlight("Ole hyvä!", "ole hyvä"), [bold("Ole hyvä"), plain("!")]);
+  assert.deepEqual(highlight("Was ist (a+b)?", "(a+b)"), [plain("Was ist "), bold("(a+b)"), plain("?")]);
+});
+
+test("highlight leaves a sentence without the word plain", () => {
+  assert.deepEqual(highlight("Kädet ovat kylmät.", "käsi"), [plain("Kädet ovat kylmät.")]);
+  assert.deepEqual(highlight("Hallo.", " "), [plain("Hallo.")]);
+});
+
+const sentenceWords = [
+  { id: "1", original: "talo", translation: "house", level: 1, examples: ["Talo on iso.", "Asun talossa."] },
+  { id: "2", original: "vesi", translation: "water", level: 1, examples: [] },
+];
+
+async function sentenceModel(random) {
+  const service = {
+    getVocis: async () => sentenceWords,
+    practiceVoci: async (id) => sentenceWords.find((w) => w.id === id),
+  };
+  const model = createPracticeModel(service, {}, keepOrder, random);
+  await model.load();
+  model.start(1);
+  return model;
+}
+
+test("the card shows the word until the sentence prompt is chosen", async () => {
+  const model = await sentenceModel(() => 0);
+  assert.equal(model.prompt.peek(), "word");
+  assert.equal(model.cardSentence(), null);
+  assert.equal(model.noSentence(), false);
+
+  model.setPrompt("sentence");
+
+  assert.deepEqual(model.cardSentence(), [bold("Talo"), plain(" on iso.")]);
+});
+
+test("the card shows the picked sentence and keeps it", async () => {
+  const model = await sentenceModel(() => 0.9);
+  model.setPrompt("sentence");
+
+  assert.deepEqual(model.cardSentence(), [plain("Asun "), bold("talossa"), plain(".")]);
+  assert.deepEqual(model.cardSentence(), [plain("Asun "), bold("talossa"), plain(".")]); // stays put
+});
+
+test("a word without sentences falls back to the word in sentence mode", async () => {
+  const model = await sentenceModel(() => 0);
+  model.setPrompt("sentence");
+  model.reveal();
+  await model.answer("STAY");
+
+  assert.equal(model.current().id, "2");
+  assert.equal(model.cardSentence(), null);
+  assert.equal(model.noSentence(), true);
+});
+
+test("the prompt stays for the next session, clear resets it", async () => {
+  const model = await sentenceModel(() => 0);
+  model.setPrompt("sentence");
+  model.back();
+  model.start(1);
+  assert.equal(model.prompt.peek(), "sentence");
+
+  model.clear();
+  assert.equal(model.prompt.peek(), "word");
 });

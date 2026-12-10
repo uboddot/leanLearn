@@ -13,6 +13,11 @@ const ANSWERS = [
   { result: "KNOWN", label: "Knew it", hint: "next level" },
 ];
 
+const PROMPTS = [
+  { mode: "word", label: "Word" },
+  { mode: "sentence", label: "Sentence" },
+];
+
 function ChooseLevel({ model }) {
   return h(
     "div",
@@ -39,8 +44,40 @@ function Card({ model }) {
   return h(
     "div",
     { class: "practice__card" },
-    h("p", { class: "practice__progress" }, model.progress),
-    h("p", { class: "practice__word" }, () => model.current()?.original),
+    h(
+      "div",
+      { class: "practice__head" },
+      h(
+        "div",
+        { class: "practice__prompt", role: "group", "aria-label": "Show on the card" },
+        PROMPTS.map(({ mode, label }) =>
+          h(
+            "button",
+            {
+              type: "button",
+              class: "practice__toggle",
+              "aria-pressed": () => String(model.prompt.subscribe() === mode),
+              onClick: () => model.setPrompt(mode),
+            },
+            label,
+          ),
+        ),
+      ),
+      h("p", { class: "practice__progress" }, model.progress),
+    ),
+    () => {
+      const parts = model.cardSentence();
+      return parts
+        ? h(
+            "p",
+            { class: "practice__sentence" },
+            parts.map(({ text, bold }) => (bold ? h("strong", {}, text) : text)),
+          )
+        : h("p", { class: "practice__word" }, model.current()?.original);
+    },
+    () =>
+      model.noSentence() &&
+      h("p", { class: "practice__hint" }, "No example sentence yet, add one with Edit word."),
     h(
       "button",
       { type: "button", class: "practice__forms", onClick: model.showForms },

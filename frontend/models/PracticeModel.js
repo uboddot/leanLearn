@@ -21,18 +21,44 @@ function shuffleCopy(items) {
   return copy;
 }
 
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Splits a sentence into parts, marking every occurrence of the word as bold, case-insensitively. The
+ * whole surrounding word is marked, so an inflected form counts: "talo" marks "talossa". A form with a
+ * changed stem (käsi -> käden) is not found and stays plain.
+ * @param {string} sentence
+ * @param {string} word
+ * @returns {{text: string, bold: boolean}[]}
+ */
+export function highlight(sentence, word) {
+  const needle = word.trim();
+  if (needle === "") return [{ text: sentence, bold: false }];
+  const pattern = new RegExp(`[\\p{L}\\p{M}\\p{N}]*${escapeRegExp(needle)}[\\p{L}\\p{M}\\p{N}]*`, "giu");
+  const parts = [];
+  let end = 0;
+  for (const match of sentence.matchAll(pattern)) {
+    if (match.index > end) parts.push({ text: sentence.slice(end, match.index), bold: false });
+    parts.push({ text: match[0], bold: true });
+    end = match.index + match[0].length;
+  }
+  if (end < sentence.length) parts.push({ text: sentence.slice(end), bold: false });
+  return parts;
+}
+
 /**
  * Presentation model of the practice page: choose a level, go through its words
- * in random order, then see a summary.
+ * in random order, then see a summary. A card shows either the word or one of its example sentences.
  * @param {{
  *   getVocis: () => Promise<object[]>,
  *   practiceVoci: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
- *   updateVoci: (id: string, voci: {original: string, translation: string}) => Promise<object>,
+ *   updateVoci: (id: string, voci: {original: string, translation: string, examples: string[]}) => Promise<object>,
  * }} service
  * @param {{forms: (lang: string, word: string) => Promise<object[]>}} [dictionary] for the forms of a word
  * @param {(items: object[]) => object[]} shuffle injectable for tests
+ * @param {() => number} random in [0, 1), picks the sentence of a card; injectable for tests
  */
-export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) {
+export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, random = Math.random) {
   const words = new State([]); // all words of the user, for the counts per level
   const level = new State(null); // the level being practiced, null while choosing
   const queue = new State([]); // the words of the running session
@@ -41,6 +67,8 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) 
   const busy = new State(false);
   const results = new State(NO_RESULTS);
   const error = new State(null);
+  const prompt = new State("word"); // what a card shows: "word" | "sentence"; kept between sessions
+  const sentencePick = new State(0); // in [0, 1), chooses the sentence of the card; new per card
   const forms = createSavedWordForms(dictionary);
   const replace = (list, updated) => list.map((w) => (w.id === updated.id ? updated : w));
   // the session goes on with the edited word; its level is unchanged
@@ -57,6 +85,24 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) 
   const current = () => queue.subscribe()[index.subscribe()] ?? null;
   /** example sentences of the current word; the view shows them with the translation */
   const currentExamples = () => current()?.examples ?? [];
+  /**
+   * The sentence shown instead of the word, split into parts with the word in bold; null when the card
+   * shows the word, also for a word without sentences. Stays the same for a card, also after an edit.
+   * @returns {{text: string, bold: boolean}[] | null}
+   */
+  const cardSentence = () => {
+    const examples = currentExamples();
+    if (prompt.subscribe() !== "sentence" || examples.length === 0) return null;
+    const sentence = examples[Math.floor(sentencePick.subscribe() * examples.length)];
+    return highlight(sentence, current().original);
+  };
+  /** in sentence mode, the current word has no sentence to show */
+  const noSentence = () => prompt.subscribe() === "sentence" && currentExamples().length === 0;
+
+  /** @param {"word" | "sentence"} mode */
+  function setPrompt(mode) {
+    prompt.update(mode);
+  }
   const countAt = (lvl) => words.subscribe().filter((w) => w.level === lvl).length;
   const progress = () => `${index.subscribe() + 1} / ${queue.subscribe().length}`;
 
@@ -86,6 +132,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) 
     const selected = words.peek().filter((w) => w.level === lvl);
     if (selected.length === 0) return;
     queue.update(shuffle(selected));
+    sentencePick.update(random());
     index.update(0);
     revealed.update(false);
     results.update(NO_RESULTS);
@@ -108,6 +155,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) 
       results.update({ ...results.peek(), [result]: results.peek()[result] + 1 });
       error.update(null);
       revealed.update(false);
+      sentencePick.update(random());
       index.update(index.peek() + 1);
     } catch (e) {
       error.update(e.message);
@@ -137,6 +185,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) 
     back();
     words.update([]);
     results.update(NO_RESULTS);
+    prompt.update("word");
   }
 
   return {
@@ -149,6 +198,10 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy) 
     phase,
     current,
     currentExamples,
+    prompt,
+    cardSentence,
+    noSentence,
+    setPrompt,
     countAt,
     progress,
     shownForms,
