@@ -50,7 +50,7 @@ class SentenceServiceTest {
     }
 
     private static Voci voci(String original, String translation) {
-        return new Voci("u1", original, translation, Instant.EPOCH);
+        return new Voci("u1", original, translation, List.of(), Instant.EPOCH);
     }
 
     private void words(Voci... words) {
