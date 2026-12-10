@@ -32,6 +32,7 @@ Tests:
 |---------------|--------------------------------------------------------------------|------------------|
 | PostgreSQL 17 | App data, schema via Flyway                                        | `docker-compose.dev.yml` (`db`), `spring.datasource.*`, `backend/src/main/resources/db/migration/` |
 | wiktapi.dev   | Dictionary lookup and word forms (Wiktionary data), cached in memory until restart | `app.dictionary.wiktapi.*` in `application.yml`, `config/WiktapiConfig.java` |
+| Google Gemini | LLM features (optional), behind the provider-neutral `services/llm/LlmClient`. Today: guessing the lemma of words without a dictionary entry (e.g. `hassulta` → `hassu`), checked against the lemma's forms. Only for users with `app_user.uses_ai_features` (true for users created before it existed, false for new ones) | `app.llm.*` in `application.yml`, `config/LlmConfig.java` |
 | nginx         | Serves `frontend/`, proxies `/api/` to the backend (dev)           | `frontend/nginx.conf`, `docker-compose.dev.yml` (`frontend`) |
 
 ## Configuration
@@ -44,6 +45,9 @@ Tests:
 | `app.jwt.cookie-secure` | Secure flag on the auth cookie | `true`; dev `false` |
 | `app.cors.allowed-origins` | Allowed CORS origins | empty; dev `http://localhost:*,http://127.0.0.1:*` |
 | `app.dictionary.wiktapi.base-url` / `edition` / `timeout` | Dictionary API | `https://api.wiktapi.dev`, `en`, `5s` |
+| `GEMINI_API_KEY` (`app.llm.gemini.api-key`) | Gemini API key; compose passes it from the shell or `.env` | empty: LLM features off |
+| `app.llm.provider` / `timeout` | LLM provider (`gemini` or `none`) and request timeout | `gemini`, `10s` |
+| `app.llm.gemini.base-url` / `model` | Gemini API | `https://generativelanguage.googleapis.com`, `gemini-2.5-flash-lite` |
 | Spring profile `dev` | Swagger UI, all actuators, dev defaults above | off; `Dockerfile.dev` enables it |
 | `DB_PORT` / `BACKEND_PORT` / `FRONTEND_PORT` | Host ports in compose | `5432` / `8080` / `5173` |
 
@@ -52,7 +56,7 @@ Tests:
 ## Deployment
 
 - `backend/Dockerfile`: multi-stage build (`maven:*-temurin-25` builds the jar, `eclipse-temurin:25` runs it on port 8080), meant to be published as `ghcr.io/<owner>/backend_lean_learn`.
-- Prod needs `SPRING_DATASOURCE_*` and `APP_JWT_SECRET`.
+- Prod needs `SPRING_DATASOURCE_*` and `APP_JWT_SECRET`. `GEMINI_API_KEY` is optional; without it LLM features are off.
 - No CI workflows and no frontend production image yet.
 
 ## Branches

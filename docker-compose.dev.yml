@@ -26,6 +26,7 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/leanlearn
       - SPRING_DATASOURCE_USERNAME=leanlearn
       - SPRING_DATASOURCE_PASSWORD=leanlearn
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-} # from the shell or .env; empty switches LLM features off
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     healthcheck:
