@@ -21,9 +21,10 @@ app:
     secret: ${APP_JWT_SECRET:bGVhbmxlYXJuLWRldi1vbmx5LWp3dC1zZWNyZXQtbm90LWZvci1wcm9kdWN0aW9u} # dev only
     cookie-secure: false # dev runs on plain http
 
-# Enable all actuator endpoints for development
+# Enable all actuator endpoints for development, except dumps: a heap dump would contain secrets like GEMINI_API_KEY
 management:
   endpoints:
     web:
       exposure:
         include: "*"
+        exclude: heapdump,threaddump
