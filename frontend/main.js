@@ -6,6 +6,7 @@ import {
   PracticeContext,
   SearchContext,
   SentenceContext,
+  VerbGroupsContext,
   VociListContext,
 } from "./contexts.js";
 import { AppHeader } from "./components/AppHeader.js";
@@ -13,6 +14,7 @@ import { Home } from "./components/Home.js";
 import { Landing } from "./components/Landing.js";
 import { Practice } from "./components/Practice.js";
 import { SearchPage } from "./components/SearchPage.js";
+import { VerbGroups } from "./components/VerbGroups.js";
 import { VociList } from "./components/VociList.js";
 import { createAuthModel } from "./models/AuthModel.js";
 import { createHomeModel } from "./models/HomeModel.js";
@@ -20,6 +22,7 @@ import { createNavModel } from "./models/NavModel.js";
 import { createPracticeModel } from "./models/PracticeModel.js";
 import { createSearchModel } from "./models/SearchModel.js";
 import { createSentenceModel } from "./models/SentenceModel.js";
+import { createVerbGroupsModel } from "./models/VerbGroupsModel.js";
 import { createVociListModel } from "./models/VociListModel.js";
 import * as authService from "./services/authService.js";
 import * as dictionaryService from "./services/dictionaryService.js";
@@ -31,6 +34,7 @@ const nav = createNavModel(location.hash);
 const vociList = createVociListModel(vociService, dictionaryService);
 const practice = createPracticeModel(vociService, dictionaryService);
 const search = createSearchModel(dictionaryService, vociList);
+const verbGroups = createVerbGroupsModel(nav);
 const sentences = createSentenceModel(
   sentenceService,
   () => auth.user.subscribe()?.usesAiFeatures === true,
@@ -66,12 +70,13 @@ new Effect(() => {
     practice.load();
   } else {
     sentences.close();
-    vociList.load();
+    // the grammar page is static and needs no words
+    if (nav.page.peek() !== "grammar") vociList.load();
   }
 });
 auth.init();
 
-const pages = { home: Home, words: VociList, practice: Practice };
+const pages = { home: Home, words: VociList, practice: Practice, grammar: VerbGroups };
 
 function App() {
   return h(
@@ -92,17 +97,21 @@ function App() {
             h(
               Provider,
               { context: HomeContext, value: home },
-              h(Provider, { context: SearchContext, value: search }, () => {
-                if (!auth.ready.subscribe()) return null;
-                if (!auth.user.subscribe()) return h(Landing);
-                return [
-                  h(AppHeader),
-                  // a real element, so the outer swap removes whatever page is shown
-                  h("main", { class: "page" }, () =>
-                    search.open.subscribe() ? h(SearchPage) : h(pages[nav.page.subscribe()]),
-                  ),
-                ];
-              }),
+              h(
+                Provider,
+                { context: VerbGroupsContext, value: verbGroups },
+                h(Provider, { context: SearchContext, value: search }, () => {
+                  if (!auth.ready.subscribe()) return null;
+                  if (!auth.user.subscribe()) return h(Landing);
+                  return [
+                    h(AppHeader),
+                    // a real element, so the outer swap removes whatever page is shown
+                    h("main", { class: "page" }, () =>
+                      search.open.subscribe() ? h(SearchPage) : h(pages[nav.page.subscribe()]),
+                    ),
+                  ];
+                }),
+              ),
             ),
           ),
         ),

@@ -7,6 +7,7 @@
 .nav__link {
   display: flex;
   align-items: center;
+  gap: var(--space-xs);
   min-height: 2.5rem;
   padding: 0 0.875rem;
   border: none;
@@ -22,7 +23,8 @@
   color: var(--color-text);
 }
 
-.nav__link[aria-current="page"] {
+.nav__link[aria-current="page"],
+.nav__link--active {
   background-color: var(--color-secondary);
   color: var(--color-text);
   font-weight: 600;
@@ -32,6 +34,94 @@
 .nav__icon,
 .nav__logout {
   display: none;
+}
+
+/* More: a dropdown below the button */
+.nav__more {
+  position: relative;
+}
+
+.nav__chevron {
+  width: 1rem;
+  height: 1rem;
+  transform: rotate(90deg);
+}
+
+.nav__link[aria-expanded="true"] .nav__chevron {
+  transform: rotate(-90deg);
+}
+
+.nav__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.nav__menu {
+  position: absolute;
+  top: calc(100% + var(--space-xs));
+  left: 0;
+  z-index: 21;
+  min-width: 14rem;
+  padding: var(--space-s);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-l);
+  background-color: var(--color-primary);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.nav__menu-link {
+  padding: var(--space-s) 0.75rem;
+  border-radius: var(--radius);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.nav__menu-link:hover,
+.nav__menu-number:hover {
+  background-color: var(--color-secondary);
+}
+
+.nav__menu-link[aria-current="page"] {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.nav__menu-heading {
+  margin: var(--space-s) 0 0;
+  padding: 0 0.75rem;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
+.nav__menu-group {
+  padding: var(--space-xs) 0.75rem var(--space-s);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.nav__menu-numbers {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.nav__menu-number {
+  min-width: 2rem;
+  min-height: 2rem;
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
+  text-decoration: none;
+  display: grid;
+  place-items: center;
+}
+
+.nav__menu-number[aria-current="page"] {
+  background-color: var(--color-secondary);
+  color: var(--color-on-primary);
 }
 
 @media (max-width: 40rem) {
@@ -59,13 +149,57 @@
     font-size: 0.75rem;
   }
 
-  .nav__link[aria-current="page"] {
+  .nav__link[aria-current="page"],
+  .nav__link--active {
+    background: none;
     color: var(--color-accent);
+  }
+
+  .nav__more {
+    position: static;
+    display: grid;
   }
 
   .nav__icon {
     display: block;
     width: 1.375rem;
     height: 1.375rem;
+  }
+
+  .nav__chevron {
+    display: none;
+  }
+
+  /* More: an overlay above the tab bar, the page dimmed behind it */
+  .nav__backdrop {
+    z-index: -1;
+    background-color: var(--color-backdrop);
+  }
+
+  .nav__menu {
+    position: fixed;
+    top: auto;
+    right: var(--space-m);
+    bottom: 5.5rem;
+    left: var(--space-m);
+    z-index: 1;
+    padding: var(--space-m);
+  }
+
+  .nav__menu-link {
+    min-height: var(--tap);
+    display: flex;
+    align-items: center;
+    font-size: 1.05rem;
+  }
+
+  .nav__menu-numbers {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-s);
+  }
+
+  .nav__menu-number {
+    min-height: var(--tap);
   }
 }
