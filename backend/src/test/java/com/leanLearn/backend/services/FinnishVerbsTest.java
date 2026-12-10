@@ -27,6 +27,7 @@ class FinnishVerbsTest {
         assertThat(FinnishVerbs.kotusType("no gradation")).isEmpty();
         assertThat(FinnishVerbs.kotusType("k–∅ gradation")).isEmpty();
         assertThat(FinnishVerbs.kotusType("64")).isEmpty();
+        assertThat(FinnishVerbs.kotusType("99999999999/juoda")).isEmpty(); // would overflow an int
         assertThat(FinnishVerbs.kotusType("")).isEmpty();
         assertThat(FinnishVerbs.kotusType(null)).isEmpty();
     }

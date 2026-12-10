@@ -14,8 +14,11 @@ import com.leanLearn.backend.model.WordFormDTO;
  */
 public final class FinnishVerbs {
 
-    /** "73*D/salata": the type number, optionally "*" and a gradation letter, then the model word. */
-    private static final Pattern CLASS_FORM = Pattern.compile("(\\d+)(?:\\*\\p{L})?/.+");
+    /**
+     * "73*D/salata": the type number, optionally "*" and a gradation letter, then the model word. Kotus types have at
+     * most two digits; the cap keeps an edited Wiktionary entry from overflowing {@link Integer#parseInt}.
+     */
+    private static final Pattern CLASS_FORM = Pattern.compile("(\\d{1,3})(?:\\*\\p{L})?/.+");
     private static final Set<String> FIRST_PERSON_SINGULAR =
             Set.of("first-person", "indicative", "present", "singular");
     private static final Set<String> PAST_PARTICIPLE = Set.of("infinitive-i-long", "past");
