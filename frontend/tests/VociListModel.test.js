@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createVociListModel } from "../models/VociListModel.js";
+import {
+  createVociListModel,
+  groupByAdded,
+  groupByLetter,
+  groupByLevel,
+  search,
+} from "../models/VociListModel.js";
 
 const words = [{ id: "1", original: "danke", translation: "kiitos" }];
 
@@ -15,17 +21,17 @@ test("load fills vocis", async () => {
   assert.equal(model.error.peek(), null);
 });
 
-test("clear empties vocis, error and the inputs", async () => {
+test("clear empties vocis and error and resets search and sort", async () => {
   const model = createVociListModel({ getVocis: async () => words });
   await model.load();
   model.error.update("old error");
-  model.original.update("danke");
-  model.translation.update("kiitos");
+  model.query.update("dan");
+  model.selectSort("level");
   model.clear();
   assert.deepEqual(model.vocis.peek(), []);
   assert.equal(model.error.peek(), null);
-  assert.equal(model.original.peek(), "");
-  assert.equal(model.translation.peek(), "");
+  assert.equal(model.query.peek(), "");
+  assert.equal(model.sort.peek(), "letter");
 });
 
 test("load sets error when the service fails", async () => {
@@ -33,56 +39,6 @@ test("load sets error when the service fails", async () => {
   await model.load();
   assert.deepEqual(model.vocis.peek(), []);
   assert.equal(model.error.peek(), "offline");
-});
-
-test("add appends the created word and clears the inputs", async () => {
-  let sent;
-  const model = createVociListModel({
-    createVoci: async (voci) => {
-      sent = voci;
-      return { id: "2", ...voci };
-    },
-  });
-  model.original.update(" bitte ");
-  model.translation.update("ole hyvä");
-
-  await model.add();
-
-  assert.deepEqual(sent, { original: "bitte", translation: "ole hyvä" });
-  assert.deepEqual(model.vocis.peek(), [{ id: "2", original: "bitte", translation: "ole hyvä" }]);
-  assert.equal(model.original.peek(), "");
-  assert.equal(model.translation.peek(), "");
-  assert.equal(model.error.peek(), null);
-});
-
-test("add does nothing when an input is blank", async () => {
-  let called = false;
-  const model = createVociListModel({
-    createVoci: async () => {
-      called = true;
-    },
-  });
-  model.original.update("bitte");
-  model.translation.update("   ");
-
-  assert.equal(model.canAdd(), false);
-  await model.add();
-
-  assert.equal(called, false);
-  assert.deepEqual(model.vocis.peek(), []);
-});
-
-test("add sets error on failure and keeps the inputs", async () => {
-  const model = createVociListModel({ createVoci: failing });
-  model.original.update("bitte");
-  model.translation.update("ole hyvä");
-
-  await model.add();
-
-  assert.equal(model.error.peek(), "offline");
-  assert.equal(model.original.peek(), "bitte");
-  assert.equal(model.translation.peek(), "ole hyvä");
-  assert.deepEqual(model.vocis.peek(), []);
 });
 
 test("remove drops the entry", async () => {
@@ -111,15 +67,13 @@ test("remove sets error on failure and keeps the entry", async () => {
   assert.deepEqual(model.vocis.peek(), words);
 });
 
-test("addWord appends the created word and keeps the inputs", async () => {
+test("addWord appends the created word", async () => {
   const model = createVociListModel({ createVoci: async (voci) => ({ id: "2", ...voci }) });
-  model.original.update("typing");
 
   const created = await model.addWord({ original: "talo", translation: "house" });
 
   assert.deepEqual(created, { id: "2", original: "talo", translation: "house" });
   assert.deepEqual(model.vocis.peek(), [created]);
-  assert.equal(model.original.peek(), "typing");
 });
 
 test("addWord throws when the service fails", async () => {
@@ -205,5 +159,180 @@ test("clear closes the editor", () => {
 
   model.clear();
 
+  assert.equal(model.edit.editing.peek(), null);
+});
+
+const word = (original, extra = {}) => ({
+  id: original,
+  original,
+  translation: `${original} (en)`,
+  level: 1,
+  createdAt: "2026-01-01T00:00:00Z",
+  ...extra,
+});
+const originals = (group) => group.vocis.map((v) => v.original);
+/** local time, as the user sees it */
+const at = (y, m, d, h = 0, min = 0, s = 0, ms = 0) =>
+  new Date(y, m - 1, d, h, min, s, ms).toISOString();
+
+test("groupByLetter groups in Finnish order with non-letters last", () => {
+  const groups = groupByLetter(
+    ["öljy", "talo", "Äiti", "äänestää", "avain", "Åland", "3D", "-ko", "Talvi", "zeta"].map((w) =>
+      word(w),
+    ),
+  );
+  assert.deepEqual(
+    groups.map((g) => g.label),
+    ["A", "T", "Z", "Å", "Ä", "Ö", "#"],
+  );
+  assert.deepEqual(originals(groups[1]), ["talo", "Talvi"]);
+  assert.deepEqual(originals(groups[4]), ["Äiti", "äänestää"]); // ä sorts after i, like after z
+  assert.deepEqual(originals(groups[6]), ["-ko", "3D"]);
+});
+
+test("groupByAdded puts each word into the first period it fits, newest first", () => {
+  const now = new Date(2026, 11, 17, 15); // Thursday
+  const added = {
+    today: at(2026, 12, 17, 0), // exactly midnight
+    lateYesterday: at(2026, 12, 16, 23, 59, 59, 999),
+    monday: at(2026, 12, 14),
+    sunday: at(2026, 12, 13, 23, 59),
+    lastMonday: at(2026, 12, 7),
+    firstOfMonth: at(2026, 12, 1),
+    endOfNovember: at(2026, 11, 30, 23, 59),
+    newYear: at(2026, 1, 1),
+    newYearsEve: at(2025, 12, 31, 23, 59),
+    old: at(2024, 6, 1),
+  };
+  const vocis = Object.entries(added).map(([w, createdAt]) => word(w, { createdAt }));
+
+  const groups = groupByAdded(vocis, now);
+
+  assert.deepEqual(
+    groups.map((g) => [g.label, originals(g)]),
+    [
+      ["Today", ["today"]],
+      ["Yesterday", ["lateYesterday"]],
+      ["This week", ["monday"]],
+      ["Last week", ["sunday", "lastMonday"]],
+      ["This month", ["firstOfMonth"]],
+      ["This year", ["endOfNovember", "newYear"]],
+      ["2025", ["newYearsEve"]],
+      ["2024", ["old"]],
+    ],
+  );
+});
+
+test("groupByAdded on a Monday: yesterday wins over last week, this week is just today", () => {
+  const monday = new Date(2026, 11, 14, 9);
+  const groups = groupByAdded(
+    [
+      word("sunday", { createdAt: at(2026, 12, 13, 12) }),
+      word("saturday", { createdAt: at(2026, 12, 12, 12) }),
+      word("today", { createdAt: at(2026, 12, 14, 8) }),
+    ],
+    monday,
+  );
+  assert.deepEqual(
+    groups.map((g) => [g.label, originals(g)]),
+    [
+      ["Today", ["today"]],
+      ["Yesterday", ["sunday"]],
+      ["Last week", ["saturday"]],
+    ],
+  );
+});
+
+test("groupByAdded puts last December under its year once a new year starts", () => {
+  const groups = groupByAdded(
+    [word("december", { createdAt: at(2026, 12, 20) })],
+    new Date(2027, 0, 2, 12), // Saturday 2 January
+  );
+  assert.deepEqual(
+    groups.map((g) => g.label),
+    ["2026"],
+  );
+});
+
+test("groupByLevel goes from level 1 up, A–Z inside, without empty levels", () => {
+  const groups = groupByLevel([
+    word("talo", { level: 3 }),
+    word("vesi", { level: 1 }),
+    word("auto", { level: 3 }),
+  ]);
+  assert.deepEqual(
+    groups.map((g) => [g.key, originals(g)]),
+    [
+      ["level-1", ["vesi"]],
+      ["level-3", ["auto", "talo"]],
+    ],
+  );
+  assert.equal(groups[0].label, "Level 1 · Unknown");
+});
+
+test("search matches word or translation, ignoring case", () => {
+  const vocis = [word("Talo", { translation: "house" }), word("vesi", { translation: "water" })];
+  assert.deepEqual(search(vocis, " TAL "), [vocis[0]]);
+  assert.deepEqual(search(vocis, "Wat"), [vocis[1]]);
+  assert.deepEqual(search(vocis, "  "), vocis);
+});
+
+test("groups combine search and the selected sort, emptyMessage explains an empty list", async () => {
+  const list = [
+    word("talo", { translation: "house", level: 2 }),
+    word("tuli", { translation: "fire", level: 1 }),
+    word("vesi", { translation: "water", level: 2 }),
+  ];
+  const model = createVociListModel({ getVocis: async () => list });
+  assert.equal(model.emptyMessage(), "No words yet. Add one or look one up.");
+  await model.load();
+
+  assert.equal(model.isSort("letter"), true);
+  assert.deepEqual(
+    model.groups().map((g) => [g.label, originals(g)]),
+    [
+      ["T", ["talo", "tuli"]],
+      ["V", ["vesi"]],
+    ],
+  );
+
+  model.query.update("e"); // house, fire, vesi/water
+  model.selectSort("level");
+  assert.deepEqual(
+    model.groups().map((g) => [g.key, originals(g)]),
+    [
+      ["level-1", ["tuli"]],
+      ["level-2", ["talo", "vesi"]],
+    ],
+  );
+  assert.equal(model.emptyMessage(), null);
+
+  model.query.update("xyz");
+  assert.deepEqual(model.groups(), []);
+  assert.equal(model.emptyMessage(), "No words match your search.");
+  assert.equal(model.count(), 3);
+});
+
+test("openAdd adds the word from the modal to the list", async () => {
+  let sent;
+  const model = createVociListModel({
+    getVocis: async () => [],
+    createVoci: async (voci) => {
+      sent = voci;
+      return { id: "9", ...voci, level: 1, createdAt: "2026-12-10T10:00:00Z" };
+    },
+  });
+  model.openAdd();
+  assert.equal(model.edit.isNew(), true);
+  model.edit.original.update(" talo ");
+  model.edit.translation.update("house");
+
+  await model.edit.save();
+
+  assert.deepEqual(sent, { original: "talo", translation: "house", examples: [] });
+  assert.deepEqual(
+    model.vocis.peek().map((v) => v.id),
+    ["9"],
+  );
   assert.equal(model.edit.editing.peek(), null);
 });

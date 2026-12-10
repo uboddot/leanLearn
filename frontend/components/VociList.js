@@ -6,81 +6,138 @@ import { linkCSS, modal } from "./util.js";
 
 linkCSS("VociList.css");
 
+/** one word like a dictionary entry: headword, level, translation, first example and quiet actions */
+function WordCard({ model, voci }) {
+  const example = voci.examples?.[0];
+  return h(
+    "li",
+    { class: "word-card" },
+    h(
+      "div",
+      { class: "word-card__head" },
+      h("span", { class: "word-card__word", lang: "fi" }, voci.original),
+      h(
+        "span",
+        { class: "level-badge", "data-level": voci.level, title: `Level ${voci.level} of 4` },
+        voci.level,
+      ),
+    ),
+    h("p", { class: "word-card__translation" }, voci.translation),
+    example && h("p", { class: "word-card__example", lang: "fi" }, example),
+    h(
+      "div",
+      { class: "word-card__actions" },
+      h(
+        "button",
+        {
+          type: "button",
+          class: "word-card__action",
+          "aria-label": `Forms of ${voci.original}`,
+          onClick: () => model.showForms(voci),
+        },
+        "Forms",
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "word-card__action",
+          "aria-label": `Edit ${voci.original}`,
+          onClick: () => model.edit.open(voci),
+        },
+        "Edit",
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "word-card__action word-card__action--delete",
+          "aria-label": `Delete ${voci.original}`,
+          onClick: () => model.remove(voci.id),
+        },
+        "Delete",
+      ),
+    ),
+  );
+}
+
+/** a heading and its words, in a box that scrolls once it holds more than about ten */
+function Group({ model, group }) {
+  const id = `voci-group-${group.key}`;
+  return h(
+    "section",
+    { class: "voci-list__group", "aria-labelledby": id },
+    h(
+      "h2",
+      { id, class: "voci-list__group-title" },
+      group.label,
+      h("span", { class: "voci-list__group-count" }, group.vocis.length),
+    ),
+    h(
+      "ul",
+      { class: "voci-list__words" },
+      group.vocis.map((voci) => h(WordCard, { model, voci })),
+    ),
+  );
+}
+
+/** search and the choice of grouping */
+function Toolbar({ model }) {
+  return h(
+    "div",
+    { class: "voci-list__toolbar" },
+    h("input", {
+      type: "search",
+      class: "voci-list__search",
+      placeholder: "Search your words",
+      "aria-label": "Search your words",
+      value: model.query,
+      onInput: (e) => model.query.update(e.target.value),
+    }),
+    h(
+      "div",
+      { class: "voci-list__sorts", role: "group", "aria-label": "Group by" },
+      model.sorts.map(({ sort, label }) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: "voci-list__sort",
+            "aria-pressed": () => String(model.isSort(sort)),
+            onClick: () => model.selectSort(sort),
+          },
+          label,
+        ),
+      ),
+    ),
+  );
+}
+
+/** the user's words, like a small dictionary */
 export function VociList() {
   const model = VociListContext.use();
 
   return h(
     "section",
     { class: "voci-list" },
-    h("h1", {}, "Vocabulary"),
-    () => model.error.subscribe() && h("p", { class: "voci-list__error" }, model.error),
     h(
-      "form",
-      {
-        class: "voci-list__form",
-        onSubmit: (e) => {
-          e.preventDefault();
-          model.add();
-        },
-      },
-      h("input", {
-        placeholder: "Word",
-        "aria-label": "Word",
-        value: model.original,
-        onInput: (e) => model.original.update(e.target.value),
-      }),
-      h("input", {
-        placeholder: "Translation",
-        "aria-label": "Translation",
-        value: model.translation,
-        onInput: (e) => model.translation.update(e.target.value),
-      }),
-      h("button", { type: "submit", disabled: () => !model.canAdd() }, "Add"),
-    ),
-    h("ul", {}, () =>
-      model.vocis.subscribe().map((voci) =>
-        h(
-          "li",
-          { class: "voci-list__item" },
-          h(
-            "span",
-            { class: "level-badge", "data-level": voci.level, title: `Level ${voci.level} of 4` },
-            voci.level,
-          ),
-          h("span", {}, voci.original),
-          h("span", { class: "voci-list__translation" }, voci.translation),
-          h(
-            "button",
-            {
-              type: "button",
-              class: "voci-list__forms",
-              "aria-label": `Forms of ${voci.original}`,
-              onClick: () => model.showForms(voci),
-            },
-            "Forms",
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              class: "voci-list__edit",
-              "aria-label": `Edit ${voci.original}`,
-              onClick: () => model.edit.open(voci),
-            },
-            "Edit",
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              class: "voci-list__delete",
-              "aria-label": `Delete ${voci.original}`,
-              onClick: () => model.remove(voci.id),
-            },
-            "×",
-          ),
+      "div",
+      { class: "voci-list__header" },
+      h(
+        "h1",
+        { class: "voci-list__title" },
+        "Vocabulary",
+        h("span", { class: "voci-list__count" }, () =>
+          model.count() === 1 ? "1 word" : `${model.count()} words`,
         ),
       ),
+      h("button", { type: "button", class: "button button--accent", onClick: model.openAdd }, "Add word"),
+    ),
+    () => model.error.subscribe() && h("p", { class: "voci-list__error" }, model.error),
+    h(Toolbar, { model }),
+    () => model.emptyMessage() && h("p", { class: "voci-list__empty" }, model.emptyMessage()),
+    h("div", { class: "voci-list__groups" }, () =>
+      model.groups().map((group) => h(Group, { model, group })),
     ),
     () => {
       const shown = model.shownForms();
