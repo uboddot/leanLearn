@@ -30,6 +30,7 @@ public class LlmConfig {
      *
      * @param provider {@code gemini} or {@code none}
      * @param timeout connect and read timeout of a request
+     * @param maxOutputTokens upper bound of billed output tokens per request
      * @param geminiBaseUrl base URL of the Gemini API
      * @param geminiModel Gemini model without the {@code models/} prefix, e.g. {@code gemini-3.5-flash-lite}
      * @param geminiApiKey Gemini API key; blank switches LLM features off
@@ -39,6 +40,7 @@ public class LlmConfig {
     @Bean
     public LlmClient llmClient(@Value("${app.llm.provider}") String provider,
                                @Value("${app.llm.timeout}") Duration timeout,
+                               @Value("${app.llm.max-output-tokens}") int maxOutputTokens,
                                @Value("${app.llm.gemini.base-url}") String geminiBaseUrl,
                                @Value("${app.llm.gemini.model}") String geminiModel,
                                @Value("${app.llm.gemini.api-key}") String geminiApiKey,
@@ -47,12 +49,12 @@ public class LlmConfig {
             case "none" -> disabled("app.llm.provider is none");
             case "gemini" -> geminiApiKey.isBlank()
                     ? disabled("GEMINI_API_KEY is not set")
-                    : gemini(geminiBaseUrl, geminiModel, geminiApiKey, timeout, jsonMapper);
+                    : gemini(geminiBaseUrl, geminiModel, geminiApiKey, timeout, maxOutputTokens, jsonMapper);
             default -> throw new IllegalStateException("Unknown app.llm.provider: " + provider);
         };
     }
 
-    private static LlmClient gemini(String baseUrl, String model, String apiKey, Duration timeout,
+    private static LlmClient gemini(String baseUrl, String model, String apiKey, Duration timeout, int maxOutputTokens,
                                     JsonMapper jsonMapper) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(timeout);
@@ -63,7 +65,7 @@ public class LlmConfig {
                 .defaultHeader("x-goog-api-key", apiKey)
                 .build();
         LOG.info("LLM features use Gemini ({})", model);
-        return new GeminiLlmClient(restClient, model, jsonMapper);
+        return new GeminiLlmClient(restClient, model, jsonMapper, maxOutputTokens);
     }
 
     private static LlmClient disabled(String reason) {

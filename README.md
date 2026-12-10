@@ -46,7 +46,7 @@ Tests:
 | `app.cors.allowed-origins` | Allowed CORS origins | empty; dev `http://localhost:*,http://127.0.0.1:*` |
 | `app.dictionary.wiktapi.base-url` / `edition` / `timeout` | Dictionary API | `https://api.wiktapi.dev`, `en`, `5s` |
 | `GEMINI_API_KEY` (`app.llm.gemini.api-key`) | Gemini API key; compose passes it from the shell or `.env` | empty: LLM features off |
-| `app.llm.provider` / `timeout` | LLM provider (`gemini` or `none`) and request timeout | `gemini`, `10s` |
+| `app.llm.provider` / `timeout` / `max-output-tokens` | LLM provider (`gemini` or `none`), request timeout, cap on billed output tokens per request | `gemini`, `10s`, `1024` |
 | `app.llm.gemini.base-url` / `model` | Gemini API | `https://generativelanguage.googleapis.com`, `gemini-3.5-flash-lite` |
 | Spring profile `dev` | Swagger UI, all actuators, dev defaults above | off; `Dockerfile.dev` enables it |
 | `DB_PORT` / `BACKEND_PORT` / `FRONTEND_PORT` | Host ports in compose | `5432` / `8080` / `5173` |

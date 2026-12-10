@@ -36,7 +36,7 @@ class GeminiLlmClientTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder().baseUrl(BASE).defaultHeader("x-goog-api-key", "k");
         server = MockRestServiceServer.bindTo(builder).build();
-        client = new GeminiLlmClient(builder.build(), "test-model", JsonMapper.builder().build());
+        client = new GeminiLlmClient(builder.build(), "test-model", JsonMapper.builder().build(), 256);
     }
 
     private static String answering(String text) {
@@ -54,7 +54,7 @@ class GeminiLlmClientTest {
                 .andExpect(content().json("""
                         {"systemInstruction":{"parts":[{"text":"find lemmas"}]},
                         "contents":[{"role":"user","parts":[{"text":"hassulta"}]}],
-                        "generationConfig":{"responseMimeType":"application/json"}}
+                        "generationConfig":{"responseMimeType":"application/json","maxOutputTokens":256}}
                         """, true))
                 .andRespond(withSuccess(answering("{\"lemmas\":[\"hassu\"]}"), MediaType.APPLICATION_JSON));
 

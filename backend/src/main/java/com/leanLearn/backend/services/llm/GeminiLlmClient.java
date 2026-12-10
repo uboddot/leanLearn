@@ -24,11 +24,22 @@ public class GeminiLlmClient implements LlmClient {
     private final RestClient restClient;
     private final String model;
     private final JsonMapper jsonMapper;
+    private final int maxOutputTokens;
 
-    public GeminiLlmClient(RestClient geminiRestClient, String model, JsonMapper jsonMapper) {
+    /**
+     * Creates the client.
+     *
+     * @param geminiRestClient client with the base URL and the API key header
+     * @param model model name without the {@code models/} prefix
+     * @param jsonMapper maps the JSON answers
+     * @param maxOutputTokens upper bound of billed output tokens per request, so a prompt injected through the input
+     *        cannot make the model write at length
+     */
+    public GeminiLlmClient(RestClient geminiRestClient, String model, JsonMapper jsonMapper, int maxOutputTokens) {
         this.restClient = geminiRestClient;
         this.model = model;
         this.jsonMapper = jsonMapper;
+        this.maxOutputTokens = maxOutputTokens;
     }
 
     @Override
@@ -36,7 +47,7 @@ public class GeminiLlmClient implements LlmClient {
         GenerateRequest request = new GenerateRequest(
                 new Content(null, List.of(new Part(instructions))),
                 List.of(new Content("user", List.of(new Part(input)))),
-                new GenerationConfig(JSON));
+                new GenerationConfig(JSON, maxOutputTokens));
         GenerateResponse response;
         try {
             response = restClient.post()
@@ -87,7 +98,7 @@ public class GeminiLlmClient implements LlmClient {
     private record Part(String text) {
     }
 
-    private record GenerationConfig(String responseMimeType) {
+    private record GenerationConfig(String responseMimeType, int maxOutputTokens) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
