@@ -70,10 +70,23 @@ function Declension({ model }) {
   });
 }
 
+/** e.g. "Group 2 · stem syö- · past participle syönyt", without the unknown parts */
+function verbInfoText({ group, stem, pastParticiple }) {
+  const text = [
+    group !== null && `group ${group}`,
+    stem !== null && `stem ${stem}-`,
+    pastParticiple !== null && `past participle ${pastParticiple}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 function Conjugation({ model }) {
   return h(
     "div",
     { class: "forms__conjugation" },
+    () => model.verbInfo() && h("p", { class: "forms__verb-info" }, verbInfoText(model.verbInfo())),
     h(Options, {
       label: "Mood",
       options: model.moods,

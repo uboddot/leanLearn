@@ -22,6 +22,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.leanLearn.backend.config.CacheConfig;
 import com.leanLearn.backend.model.DictionaryEntryDTO;
+import com.leanLearn.backend.model.VerbInfoDTO;
 import com.leanLearn.backend.model.WordFormDTO;
 import com.leanLearn.backend.model.WordFormsDTO;
 
@@ -30,7 +31,8 @@ import com.leanLearn.backend.model.WordFormsDTO;
  *
  * <p>A lookup fetches the word's entry. Senses tagged {@code form-of} point to their lemma, whose definitions are
  * fetched next, because only the lemma carries the meanings and the part of speech. Forms come from the declension
- * and conjugation tables of a lemma's entry. Many inflected forms have no entry of their own; for those an LLM may
+ * and conjugation tables of a lemma's entry; for Finnish verbs they also give the group, stem and past participle
+ * ({@link FinnishVerbs}). Many inflected forms have no entry of their own; for those an LLM may
  * guess the lemma ({@link LemmaGuesser}), which counts only if its forms contain the word. Results are cached; empty
  * results and upstream errors are not.
  */
@@ -40,9 +42,12 @@ public class WiktapiDictionaryService implements DictionaryService {
     private static final String FORM_OF = "form-of";
     private static final String MISSING_FORM = "-";
     private static final Set<String> TABLE_SOURCES = Set.of("declension", "conjugation");
+    private static final String CLASS = "class";
     /** Tags of table entries that describe the table instead of being a form, e.g. the inflection class. */
     private static final Set<String> TABLE_META_TAGS =
-            Set.of("table-tags", "inflection-template", "class", "error-unrecognized-form");
+            Set.of("table-tags", "inflection-template", CLASS, "error-unrecognized-form");
+    private static final String FINNISH = "fi";
+    private static final String VERB = "verb";
     private static final Set<String> DOT_SEGMENTS = Set.of(".", "..");
     /** Empty results are not cached, so unknown words cannot fill the cache; it only grows with real words. */
     private static final String UNLESS_EMPTY = "#result.isEmpty()";
@@ -140,10 +145,36 @@ public class WiktapiDictionaryService implements DictionaryService {
                     .distinct() // Wiktionary repeats forms across tables
                     .toList();
             if (!forms.isEmpty()) {
-                result.add(new WordFormsDTO(word, posForms.pos(), forms));
+                VerbInfoDTO verb = FINNISH.equals(lang) && VERB.equals(posForms.pos())
+                        ? finnishVerbInfo(orEmpty(posForms.forms()), forms)
+                        : null;
+                result.add(new WordFormsDTO(word, posForms.pos(), forms, verb));
             }
         }
         return result;
+    }
+
+    /**
+     * Group, stem and past participle of a Finnish verb. The Kotus type comes from the table's class entry (e.g.
+     * "64/juoda"), which is metadata and so only in the raw rows; the rest comes from the table cells.
+     *
+     * @return null if none of them can be found
+     */
+    private static VerbInfoDTO finnishVerbInfo(List<Form> rows, List<WordFormDTO> forms) {
+        Integer kotusType = rows.stream()
+                .filter(row -> row.source() != null && TABLE_SOURCES.contains(row.source())
+                        && orEmpty(row.tags()).contains(CLASS))
+                .map(row -> FinnishVerbs.kotusType(row.form()))
+                .flatMap(Optional::stream)
+                .findFirst()
+                .orElse(null);
+        Integer group = kotusType == null ? null : FinnishVerbs.group(kotusType).orElse(null);
+        String stem = FinnishVerbs.firstPersonSingular(forms).flatMap(FinnishVerbs::stem).orElse(null);
+        String pastParticiple = FinnishVerbs.pastParticiple(forms).orElse(null);
+        if (kotusType == null && stem == null && pastParticiple == null) {
+            return null;
+        }
+        return new VerbInfoDTO(kotusType, group, stem, pastParticiple);
     }
 
     /** Whether a form is a cell of a declension or conjugation table, not table metadata or a missing form. */

@@ -23,6 +23,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.model.DictionaryEntryDTO;
+import com.leanLearn.backend.model.VerbInfoDTO;
 import com.leanLearn.backend.model.WordFormDTO;
 import com.leanLearn.backend.model.WordFormsDTO;
 
@@ -286,7 +287,7 @@ class WiktapiDictionaryServiceTest {
 
         assertThat(result).containsExactly(new WordFormsDTO("talo", "noun", List.of(
                 new WordFormDTO("talo", List.of("nominative", "singular")),
-                new WordFormDTO("taloon", List.of("illative", "singular")))));
+                new WordFormDTO("taloon", List.of("illative", "singular"))), null));
         server.verify();
     }
 
@@ -301,7 +302,58 @@ class WiktapiDictionaryServiceTest {
                 """);
 
         assertThat(service.forms("fi", "mennä")).containsExactly(new WordFormsDTO("mennä", "verb", List.of(
-                new WordFormDTO("en mene", List.of("first-person", "indicative", "negative", "present", "singular")))));
+                new WordFormDTO("en mene", List.of("first-person", "indicative", "negative", "present", "singular"))),
+                null)); // neither a class entry, nor a stem or participle
+    }
+
+    @Test
+    void finnishVerbGetsGroupStemAndPastParticiple() {
+        respond("/v1/en/word/sy%C3%B6d%C3%A4/forms?lang=fi", """
+                {"forms":[{"pos":"verb","forms":[
+                {"form":"64/juoda","tags":["class"],"source":"conjugation"},
+                {"form":"no gradation","tags":["class"],"source":"conjugation"},
+                {"form":"syön","tags":["first-person","indicative","present","singular"],"source":"conjugation"},
+                {"form":"en syö","tags":["first-person","indicative","negative","present","singular"],
+                "source":"conjugation"},
+                {"form":"syöty","tags":["infinitive-i-long","past"],"source":"conjugation"},
+                {"form":"syönyt","tags":["infinitive-i-long","past"],"source":"conjugation"}]}]}
+                """);
+
+        assertThat(service.forms("fi", "syödä")).singleElement().satisfies(table -> {
+            assertThat(table.verb()).isEqualTo(new VerbInfoDTO(64, 2, "syö", "syönyt"));
+            assertThat(table.forms()).extracting(WordFormDTO::form)
+                    .containsExactly("syön", "en syö", "syöty", "syönyt"); // the class entries stay out
+        });
+    }
+
+    @Test
+    void finnishVerbWithoutClassEntryHasNoGroup() {
+        respond("/v1/en/word/haluta/forms?lang=fi", """
+                {"forms":[{"pos":"verb","forms":[
+                {"form":"haluan","tags":["first-person","indicative","present","singular"],"source":"conjugation"},
+                {"form":"halunnut","tags":["infinitive-i-long","past"],"source":"conjugation"},
+                {"form":"haluttu","tags":["infinitive-i-long","past"],"source":"conjugation"}]}]}
+                """);
+
+        assertThat(service.forms("fi", "haluta")).singleElement()
+                .satisfies(table -> assertThat(table.verb()).isEqualTo(new VerbInfoDTO(null, null, "halua", "halunnut")));
+    }
+
+    @Test
+    void verbInfoIsOnlyForFinnishVerbs() {
+        respond("/v1/en/word/talo/forms?lang=fi", """
+                {"forms":[{"pos":"noun","forms":[
+                {"form":"1/valo","source":"declension","tags":["class"]},
+                {"form":"talon","tags":["genitive","singular"],"source":"declension"}]}]}
+                """);
+        respond("/v1/en/word/sy%C3%B6d%C3%A4/forms?lang=et", """
+                {"forms":[{"pos":"verb","forms":[
+                {"form":"64/juoda","tags":["class"],"source":"conjugation"},
+                {"form":"syön","tags":["first-person","indicative","present","singular"],"source":"conjugation"}]}]}
+                """);
+
+        assertThat(service.forms("fi", "talo")).singleElement().satisfies(table -> assertThat(table.verb()).isNull());
+        assertThat(service.forms("et", "syödä")).singleElement().satisfies(table -> assertThat(table.verb()).isNull());
     }
 
     @Test

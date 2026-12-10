@@ -184,6 +184,64 @@ test("an option the new mood lacks falls back to its first one and comes back", 
   assert.equal(model.selectedVoice(), "passive");
 });
 
+test("a verb offers its group, stem and past participle", async () => {
+  const verb = { kotusType: 67, group: 3, stem: "mene", pastParticiple: "mennyt" };
+  const model = createFormsModel(
+    service([{ word: "mennä", pos: "verb", forms: MENNA, verb }]),
+    "fi",
+    MENIN,
+  );
+  assert.equal(model.verbInfo(), null); // not loaded yet
+
+  await model.toggle();
+
+  assert.deepEqual(model.verbInfo(), { group: 3, stem: "mene", pastParticiple: "mennyt" });
+});
+
+test("missing verb facts are null, and a verb without any has no info", async () => {
+  const partial = createFormsModel(
+    service([{ word: "mennä", pos: "verb", forms: MENNA, verb: { kotusType: 68, group: null, stem: "mene" } }]),
+    "fi",
+    MENIN,
+  );
+  await partial.toggle();
+  assert.deepEqual(partial.verbInfo(), { group: null, stem: "mene", pastParticiple: null });
+
+  const kotusTypeOnly = createFormsModel(
+    service([{ word: "mennä", pos: "verb", forms: MENNA, verb: { kotusType: 68, group: null } }]),
+    "fi",
+    MENIN,
+  );
+  await kotusTypeOnly.toggle();
+  assert.equal(kotusTypeOnly.verbInfo(), null);
+
+  const without = createFormsModel(
+    service([{ word: "mennä", pos: "verb", forms: MENNA, verb: null }]),
+    "fi",
+    MENIN,
+  );
+  await without.toggle();
+  assert.equal(without.verbInfo(), null);
+});
+
+test("only the selected part of speech, if it is a verb, has verb info", async () => {
+  const verb = { kotusType: 67, group: 3, stem: "mene", pastParticiple: "mennyt" };
+  const model = createFormsModel(
+    service([
+      { word: "talo", pos: "noun", forms: TALO, verb: null },
+      { word: "talo", pos: "verb", forms: MENNA, verb },
+    ]),
+    "fi",
+    { word: "talo", lemma: "talo" },
+  );
+
+  await model.show();
+  assert.equal(model.verbInfo(), null); // the noun is selected
+
+  model.selectPos("verb");
+  assert.deepEqual(model.verbInfo(), { group: 3, stem: "mene", pastParticiple: "mennyt" });
+});
+
 test("toggle sets error when the service fails and retries on the next open", async () => {
   let fail = true;
   const model = createFormsModel(

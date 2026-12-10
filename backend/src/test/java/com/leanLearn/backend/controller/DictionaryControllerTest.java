@@ -25,6 +25,7 @@ import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
 import com.leanLearn.backend.model.DictionaryEntryDTO;
 import com.leanLearn.backend.model.UserDTO;
+import com.leanLearn.backend.model.VerbInfoDTO;
 import com.leanLearn.backend.model.WordFormDTO;
 import com.leanLearn.backend.model.WordFormsDTO;
 import com.leanLearn.backend.services.AuthService;
@@ -110,13 +111,15 @@ class DictionaryControllerTest {
     @Test
     void formsReturnsTheInflectionTable() throws Exception {
         when(dictionaryService.forms("fi", "mennä")).thenReturn(List.of(new WordFormsDTO("mennä", "verb",
-                List.of(new WordFormDTO("menen", List.of("first-person", "indicative", "present", "singular"))))));
+                List.of(new WordFormDTO("menen", List.of("first-person", "indicative", "present", "singular"))),
+                new VerbInfoDTO(67, 3, "mene", "mennyt"))));
 
         mockMvc.perform(get("/api/dictionary/fi/{word}/forms", "mennä").cookie(loginCookie()))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
                         [{"word":"mennä","pos":"verb","forms":[
-                        {"form":"menen","tags":["first-person","indicative","present","singular"]}]}]
+                        {"form":"menen","tags":["first-person","indicative","present","singular"]}],
+                        "verb":{"kotusType":67,"group":3,"stem":"mene","pastParticiple":"mennyt"}}]
                         """));
     }
 

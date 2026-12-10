@@ -178,6 +178,22 @@ export function createFormsModel(service, lang, entry) {
           voice: selectedVoice(),
         });
 
+  /**
+   * Group, stem and past participle of the selected verb, each null if unknown; null if it is no
+   * verb or none of them is known (the backend sends them only for Finnish verbs).
+   * @returns {{group: number|null, stem: string|null, pastParticiple: string|null}|null}
+   */
+  const verbInfo = () => {
+    if (!isVerb()) return null;
+    const verb = (tables.subscribe() ?? []).find((t) => t.pos === selectedPos() && t.verb)?.verb;
+    const info = {
+      group: verb?.group ?? null,
+      stem: verb?.stem ?? null,
+      pastParticiple: verb?.pastParticiple ?? null,
+    };
+    return Object.values(info).some((v) => v !== null) ? info : null;
+  };
+
   /** whether there is a table to show; independent of the selection, so it can gate the view */
   const hasTable = () => (isVerb() ? moods().length > 0 : declensionRows().length > 0);
   const empty = () => tables.subscribe() !== null && !hasTable();
@@ -236,6 +252,7 @@ export function createFormsModel(service, lang, entry) {
     selectedVoice,
     declensionRows,
     conjugationRows,
+    verbInfo,
     hasTable,
     empty,
     isLookedUp,

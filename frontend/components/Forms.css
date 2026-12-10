@@ -10,6 +10,12 @@
   color: var(--color-danger);
 }
 
+.forms__verb-info {
+  margin: 0 0 var(--space-s);
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
 .forms__options {
   display: flex;
   flex-wrap: wrap;
