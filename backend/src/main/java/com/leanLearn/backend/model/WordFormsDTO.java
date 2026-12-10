@@ -11,5 +11,8 @@ public record WordFormsDTO(
         @Schema(description = "Part of speech", example = "noun")
         String pos,
         @Schema(description = "The forms of the declension or conjugation table")
-        List<WordFormDTO> forms) {
+        List<WordFormDTO> forms,
+        @Schema(description = "Group, stem and past participle; only for Finnish verbs, null otherwise",
+                nullable = true)
+        VerbInfoDTO verb) {
 }
