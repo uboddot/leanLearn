@@ -32,9 +32,9 @@ public class VociService {
         return vociRepository.findByUserIdOrderByOriginalAsc(userId).stream().map(VociDTO::from).toList();
     }
 
+    /** The request's values are already stripped, see {@link VociRequest}. */
     public VociDTO create(String userId, VociRequest request) {
-        Voci voci = new Voci(userId, request.original().strip(), request.translation().strip(),
-                stripped(request.examples()), Instant.now());
+        Voci voci = new Voci(userId, request.original(), request.translation(), request.examples(), Instant.now());
         return VociDTO.from(vociRepository.save(voci));
     }
 
@@ -44,12 +44,8 @@ public class VociService {
      */
     public VociDTO update(String userId, String id, VociRequest request) {
         Voci voci = find(userId, id);
-        voci.setText(request.original().strip(), request.translation().strip(), stripped(request.examples()));
+        voci.setText(request.original(), request.translation(), request.examples());
         return VociDTO.from(vociRepository.save(voci));
-    }
-
-    private static List<String> stripped(List<String> examples) {
-        return examples.stream().map(String::strip).toList();
     }
 
     public void delete(String userId, String id) {

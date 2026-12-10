@@ -22,9 +22,19 @@ public record VociRequest(
     public static final int MAX_EXAMPLES = 20;
     public static final int MAX_EXAMPLE_LENGTH = 500;
 
-    /** Missing examples mean none. */
+    /**
+     * Strips every value before it is validated, so {@code @NotBlank} sees what gets stored: a value of only
+     * Unicode spaces (e.g. U+3000) becomes blank and is rejected. Missing examples mean none; a null
+     * sentence stays null for {@code @NotBlank} to reject.
+     */
     public VociRequest {
-        examples = examples == null ? List.of() : examples;
+        original = strip(original);
+        translation = strip(translation);
+        examples = examples == null ? List.of() : examples.stream().map(VociRequest::strip).toList();
+    }
+
+    private static String strip(String value) {
+        return value == null ? null : value.strip();
     }
 
     /** A word without example sentences. */

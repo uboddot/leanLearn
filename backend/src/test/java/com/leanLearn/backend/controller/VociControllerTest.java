@@ -147,6 +147,33 @@ class VociControllerTest {
     }
 
     @Test
+    void updateRejectsValuesOfOnlyUnicodeSpaces() throws Exception {
+        // U+3000 is stripped by String.strip() but not by trim(), which @NotBlank uses
+        for (String body : List.of(
+                "{\"original\":\"danke\",\"translation\":\"kiitos\",\"examples\":[\"　\"]}",
+                "{\"original\":\"　\",\"translation\":\"kiitos\"}")) {
+            mockMvc.perform(put("/api/voci/1")
+                            .cookie(loginCookie())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(vociService, never()).update(any(), any(), any());
+    }
+
+    @Test
+    void updateRejectsNullExample() throws Exception {
+        mockMvc.perform(put("/api/voci/1")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\",\"examples\":[null]}"))
+                .andExpect(status().isBadRequest());
+
+        verify(vociService, never()).update(any(), any(), any());
+    }
+
+    @Test
     void updateRejectsTooManyExamples() throws Exception {
         String examples = String.join(",", Collections.nCopies(VociRequest.MAX_EXAMPLES + 1, "\"Danke.\""));
         mockMvc.perform(put("/api/voci/1")
