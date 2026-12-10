@@ -17,6 +17,7 @@ docker compose -f docker-compose.dev.yml up -d --build
 | db       | localhost:5432 (db/user/password `leanlearn`)  |
 
 - Swagger UI (dev profile only): http://localhost:8080/swagger-ui/index.html
+- Demo user (dev profile only): `demo` / `demo1234`, with AI features and 100 common Finnish words at mixed levels. Seeded by `backend/src/main/resources/db/dev-seed/`, which `application-dev.yml` adds to the Flyway locations; skipped if a user `demo` already exists.
 - Frontend changes: refresh the browser (nginx serves `frontend/` live).
 - Backend `src/` changes: `docker compose -f docker-compose.dev.yml restart backend` (`src/` is mounted and recompiled on start). `pom.xml` changes need `docker compose -f docker-compose.dev.yml up -d --build backend`.
 - Worktrees: each gets a `.env` with free `DB_PORT`/`BACKEND_PORT`/`FRONTEND_PORT` from `scripts/git-hooks/post-checkout`. Enable it once per clone with `git config core.hooksPath scripts/git-hooks`.
@@ -32,7 +33,7 @@ Tests:
 |---------------|--------------------------------------------------------------------|------------------|
 | PostgreSQL 17 | App data, schema via Flyway                                        | `docker-compose.dev.yml` (`db`), `spring.datasource.*`, `backend/src/main/resources/db/migration/` |
 | wiktapi.dev   | Dictionary lookup and word forms (Wiktionary data), cached in memory until restart | `app.dictionary.wiktapi.*` in `application.yml`, `config/WiktapiConfig.java` |
-| Google Gemini | LLM features (optional), behind the provider-neutral `services/llm/LlmClient`. Today: guessing the lemma of words without a dictionary entry (e.g. `hassulta` → `hassu`), checked against the lemma's forms. Only for users with `app_user.uses_ai_features` (true for users created before it existed, false for new ones) | `app.llm.*` in `application.yml`, `config/LlmConfig.java` |
+| Google Gemini | LLM features (optional), behind the provider-neutral `services/llm/LlmClient`. Today: guessing the lemma of words without a dictionary entry (e.g. `hassulta` → `hassu`), checked against the lemma's forms, and writing practice sentences from a random pick of the user's words. Only for users with `app_user.uses_ai_features` (true for users created before it existed, false for new ones) | `app.llm.*` in `application.yml`, `config/LlmConfig.java` |
 | nginx         | Serves `frontend/`, proxies `/api/` to the backend (dev)           | `frontend/nginx.conf`, `docker-compose.dev.yml` (`frontend`) |
 
 ## Configuration
