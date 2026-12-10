@@ -2,6 +2,7 @@ import { Context } from "./laf/index.js";
 
 export const VociListContext = new Context(null);
 export const AuthContext = new Context(null);
+export const HomeContext = new Context(null);
 export const NavContext = new Context(null);
 export const PracticeContext = new Context(null);
 export const SearchContext = new Context(null);

@@ -1,22 +1,71 @@
 .nav {
-  width: min(100% - 2 * var(--space-m), 30rem);
+  flex-grow: 1;
   display: flex;
-  gap: var(--space-s);
-  margin-bottom: var(--space-m);
-  font-family: var(--font);
+  gap: var(--space-xs);
 }
 
 .nav__link {
-  flex: 1;
-  padding: var(--space-s) var(--space-m);
-  border: 1px solid var(--color-secondary);
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.875rem;
+  border: none;
   border-radius: var(--radius);
+  background: none;
   color: var(--color-text-muted);
-  text-align: center;
+  font: inherit;
   text-decoration: none;
+  cursor: pointer;
+}
+
+.nav__link:hover {
+  color: var(--color-text);
 }
 
 .nav__link[aria-current="page"] {
   background-color: var(--color-secondary);
-  color: var(--color-on-primary);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* icons and Log out belong to the phone tab bar */
+.nav__icon,
+.nav__logout {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 10;
+    padding: var(--space-s) 0.75rem 0.875rem;
+    border-top: 1px solid var(--color-border);
+    background-color: var(--color-primary);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+
+  .nav__link,
+  .nav__logout {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-xs);
+    min-height: 3.25rem;
+    padding: 0;
+    border-radius: 0.625rem;
+    font-size: 0.75rem;
+  }
+
+  .nav__link[aria-current="page"] {
+    color: var(--color-accent);
+  }
+
+  .nav__icon {
+    display: block;
+    width: 1.375rem;
+    height: 1.375rem;
+  }
 }

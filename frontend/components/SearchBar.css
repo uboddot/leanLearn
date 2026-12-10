@@ -1,33 +1,95 @@
 .search-bar {
-  width: min(100% - 2 * var(--space-m), 30rem);
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-s);
-  margin-bottom: var(--space-m);
-  font-family: var(--font);
 }
 
-.search-bar input {
-  flex: 1;
+.search-bar__field {
+  flex: 999 1 16rem;
   min-width: 0;
-  padding: var(--space-s);
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0 0.875rem;
   border: 1px solid var(--color-accent);
   border-radius: var(--radius);
   background-color: var(--color-primary);
+}
+
+.search-bar__icon {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--color-accent);
+}
+
+.search-bar__field input {
+  flex-grow: 1;
+  min-width: 0;
+  padding: 0.75rem 0;
+  border: none;
+  background: none;
   color: var(--color-text);
   font: inherit;
+  font-size: 1rem;
+  outline: none;
 }
 
-.search-bar button {
-  padding: var(--space-s) var(--space-m);
-  border: none;
-  border-radius: var(--radius);
-  background-color: var(--color-accent);
-  color: var(--color-primary);
-  font: inherit;
-  cursor: pointer;
+/* the field shows the focus, as the input inside has no outline */
+.search-bar__field:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
-.search-bar button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.search-bar__submit {
+  flex: 1 1 6rem;
+}
+
+/* the big search on the home page */
+.search-bar--large {
+  gap: 0.75rem;
+}
+
+.search-bar--large .search-bar__field {
+  flex-basis: 26rem;
+  gap: 0.875rem;
+  padding: 0 1.375rem;
+  border-width: 2px;
+  border-radius: var(--radius-l);
+  background-color: var(--color-surface);
+}
+
+.search-bar--large .search-bar__icon {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+
+.search-bar--large input {
+  padding: 1.25rem 0;
+  font-size: 1.5rem;
+}
+
+.search-bar--large .search-bar__submit {
+  flex-basis: 10rem;
+  min-height: 4.5rem;
+  border-radius: var(--radius-l);
+  font-size: 1.25rem;
+}
+
+@media (max-width: 40rem) {
+  .search-bar--large .search-bar__field {
+    flex-basis: 100%;
+    padding: 0 1rem;
+  }
+
+  .search-bar--large input {
+    padding: 1.05rem 0;
+    font-size: 1.25rem;
+  }
+
+  .search-bar--large .search-bar__submit {
+    flex-basis: 100%;
+    min-height: 3.5rem;
+    font-size: 1.125rem;
+  }
 }
