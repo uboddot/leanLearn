@@ -19,7 +19,7 @@ import com.leanLearn.backend.repository.VociRepository;
 
 /**
  * The words of a user. A word of another user is treated as if it did not exist. Transactional, so the
- * lazily loaded example sentences can be read while building the DTOs.
+ * lazily loaded translations and example sentences can be read while building the DTOs.
  */
 @Service
 @Transactional
@@ -45,19 +45,20 @@ public class VociService {
     /** The request's values are already stripped, see {@link VociRequest}. Records level 1 as its first level. */
     public VociDTO create(String userId, VociRequest request) {
         Instant now = Instant.now();
-        Voci voci = vociRepository.save(
-                new Voci(userId, request.original(), request.translation(), request.examples(), now));
+        Voci voci = vociRepository.save(new Voci(userId, request.original(), request.pos(),
+                request.toTranslations(), request.examples(), now));
         levelChangeRepository.save(new VociLevelChange(voci.getId(), voci.getLevel(), now));
         return VociDTO.from(voci);
     }
 
     /**
-     * Changes the text and example sentences of a word. Its level is kept: fixing a typo is not forgetting
-     * the word.
+     * Changes the text, part of speech, translations and example sentences of a word. The translations are stored
+     * in the request's order, so reordering them is an update too. Its level is kept: fixing a typo is not
+     * forgetting the word.
      */
     public VociDTO update(String userId, String id, VociRequest request) {
         Voci voci = find(userId, id);
-        voci.setText(request.original(), request.translation(), request.examples());
+        voci.setText(request.original(), request.pos(), request.toTranslations(), request.examples());
         return VociDTO.from(vociRepository.save(voci));
     }
 

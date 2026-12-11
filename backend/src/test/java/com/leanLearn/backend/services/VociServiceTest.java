@@ -2,6 +2,7 @@ package com.leanLearn.backend.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeResult;
+import com.leanLearn.backend.model.Translation;
+import com.leanLearn.backend.model.TranslationDTO;
+import com.leanLearn.backend.model.TranslationRequest;
 import com.leanLearn.backend.model.Voci;
 import com.leanLearn.backend.model.VociDTO;
 import com.leanLearn.backend.model.VociLevelChange;
@@ -42,22 +47,76 @@ class VociServiceTest {
         when(vociRepository.save(any(Voci.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
+    private static Voci danke() {
+        return new Voci("u1", "danke", null, List.of(new Translation("kiitos")), List.of(), LONG_AGO);
+    }
+
     private Voci wordAtLevel(int level) {
-        Voci voci = new Voci("u1", "danke", "kiitos", List.of(), LONG_AGO);
+        Voci voci = danke();
         voci.setLevel(level, LONG_AGO);
         when(vociRepository.findByIdAndUserId("1", "u1")).thenReturn(Optional.of(voci));
         return voci;
     }
 
+    private static VociRequest withExamples(List<String> examples) {
+        return new VociRequest("danke", null, List.of(new TranslationRequest("kiitos")), examples);
+    }
+
+    private static VociRequest withTranslations(String pos, String... translations) {
+        return new VociRequest("talo", pos, Stream.of(translations).map(TranslationRequest::new).toList(), null);
+    }
+
+    private static List<String> texts(VociDTO voci) {
+        return voci.translations().stream().map(TranslationDTO::text).toList();
+    }
+
     @Test
     void getAllReturnsTheWordsOfTheUser() {
-        when(vociRepository.findByUserIdOrderByOriginalAsc("u1"))
-                .thenReturn(List.of(new Voci("u1", "danke", "kiitos", List.of(), LONG_AGO)));
+        when(vociRepository.findByUserIdOrderByOriginalAsc("u1")).thenReturn(List.of(danke()));
 
         List<VociDTO> words = vociService.getAll("u1");
 
         assertEquals(1, words.size());
         assertEquals("danke", words.getFirst().original());
+        assertEquals(List.of("kiitos"), texts(words.getFirst()));
+    }
+
+    @Test
+    void createKeepsTheStrippedTranslationsInOrderAndThePos() {
+        VociDTO created = vociService.create("u1", withTranslations(" noun ", " house ", "building", " home"));
+
+        assertEquals(List.of("house", "building", "home"), texts(created));
+        assertEquals("noun", created.pos());
+    }
+
+    @Test
+    void createWithBlankPosStoresNone() {
+        VociDTO created = vociService.create("u1", withTranslations("  ", "house"));
+
+        assertNull(created.pos());
+    }
+
+    @Test
+    void updateStoresTheTranslationsInTheirNewOrder() {
+        Voci voci = wordAtLevel(2);
+        voci.setText("talo", "noun", List.of(new Translation("house"), new Translation("building")), List.of());
+
+        VociDTO updated = vociService.update("u1", "1", withTranslations("noun", "building", "house"));
+
+        assertEquals(List.of("building", "house"), texts(updated));
+        assertEquals(List.of("building", "house"), voci.getTranslations().stream().map(Translation::getText).toList());
+        assertEquals(2, updated.level());
+    }
+
+    @Test
+    void updateCanRemoveTranslationsAndThePos() {
+        Voci voci = wordAtLevel(1);
+        voci.setText("talo", "noun", List.of(new Translation("house"), new Translation("building")), List.of());
+
+        VociDTO updated = vociService.update("u1", "1", withTranslations(null, "house"));
+
+        assertEquals(List.of("house"), texts(updated));
+        assertNull(updated.pos());
     }
 
     @Test
@@ -67,7 +126,7 @@ class VociServiceTest {
         VociDTO created = vociService.create("u1", new VociRequest("  danke ", " kiitos  "));
 
         assertEquals("danke", created.original());
-        assertEquals("kiitos", created.translation());
+        assertEquals(List.of(new TranslationDTO("kiitos")), created.translations());
         assertEquals(Voci.MIN_LEVEL, created.level());
         assertFalse(created.levelChangedAt().isBefore(before));
     }
@@ -86,7 +145,7 @@ class VociServiceTest {
         VociDTO updated = vociService.update("u1", "1", new VociRequest(" Danke ", " kiitos paljon "));
 
         assertEquals("Danke", updated.original());
-        assertEquals("kiitos paljon", updated.translation());
+        assertEquals(List.of(new TranslationDTO("kiitos paljon")), updated.translations());
         assertEquals(3, updated.level());
         assertEquals(LONG_AGO, updated.levelChangedAt());
     }
@@ -94,7 +153,7 @@ class VociServiceTest {
     @Test
     void createKeepsTheStrippedExamplesInOrder() {
         VociDTO created = vociService.create("u1",
-                new VociRequest("danke", "kiitos", List.of(" Danke schön! ", "Nein, danke.")));
+                withExamples(List.of(" Danke schön! ", "Nein, danke.")));
 
         assertEquals(List.of("Danke schön!", "Nein, danke."), created.examples());
     }
@@ -102,9 +161,9 @@ class VociServiceTest {
     @Test
     void updateReplacesTheExamples() {
         Voci voci = wordAtLevel(1);
-        voci.setText("danke", "kiitos", List.of("old one", "old two"));
+        voci.setText("danke", null, List.of(new Translation("kiitos")), List.of("old one", "old two"));
 
-        VociDTO updated = vociService.update("u1", "1", new VociRequest("danke", "kiitos", List.of(" new ")));
+        VociDTO updated = vociService.update("u1", "1", withExamples(List.of(" new ")));
 
         assertEquals(List.of("new"), updated.examples());
         assertEquals(List.of("new"), voci.getExamples());
@@ -113,9 +172,9 @@ class VociServiceTest {
     @Test
     void updateWithoutExamplesRemovesThem() {
         Voci voci = wordAtLevel(1);
-        voci.setText("danke", "kiitos", List.of("old one"));
+        voci.setText("danke", null, List.of(new Translation("kiitos")), List.of("old one"));
 
-        VociDTO updated = vociService.update("u1", "1", new VociRequest("danke", "kiitos", null));
+        VociDTO updated = vociService.update("u1", "1", withExamples(null));
 
         assertEquals(List.of(), updated.examples());
     }

@@ -68,11 +68,13 @@ public class VociController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Add a word", description = "Creates a word for the logged in user at level 1")
+    @Operation(summary = "Add a word", description = "Creates a word for the logged in user at level 1, with its "
+            + "translations in the given order")
     @ApiResponse(responseCode = "201", description = "Word created",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = VociDTO.class)))
-    @ApiResponse(responseCode = "400", description = "Original or translation is blank or too long",
+    @ApiResponse(responseCode = "400", description = "Original is blank, there is no translation or more than 20, "
+            + "a translation is blank, or a value is too long",
             content = @Content)
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
     public VociDTO create(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
@@ -82,11 +84,14 @@ public class VociController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Edit a word",
-            description = "Changes the original and translation of the word with the given id. Its level stays.")
+            description = "Replaces the original, part of speech, translations and examples of the word with the "
+                    + "given id. The translations are stored in the given order, so this also reorders them. Its "
+                    + "level stays.")
     @ApiResponse(responseCode = "200", description = "The edited word",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = VociDTO.class)))
-    @ApiResponse(responseCode = "400", description = "Original or translation is blank or too long",
+    @ApiResponse(responseCode = "400", description = "Original is blank, there is no translation or more than 20, "
+            + "a translation is blank, or a value is too long",
             content = @Content)
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
     @ApiResponse(responseCode = "404", description = "The user has no word with this id", content = @Content)

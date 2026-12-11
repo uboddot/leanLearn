@@ -11,11 +11,13 @@ import com.leanLearn.backend.model.Voci;
 
 public interface VociRepository extends JpaRepository<Voci, String> {
 
-    /** Loads the examples in the same query, not one query per word. */
-    @EntityGraph(attributePaths = "examples")
+    /** Loads the translations and examples in the same query, not two queries per word. */
+    @EntityGraph(attributePaths = {"translations", "examples"})
     List<Voci> findByUserIdOrderByOriginalAsc(String userId);
 
     Optional<Voci> findByIdAndUserId(String id, String userId);
 
+    /** Loads the translations too: the caller reads them outside a transaction. */
+    @EntityGraph(attributePaths = "translations")
     List<Voci> findByUserIdAndLevelIn(String userId, Collection<Integer> levels);
 }

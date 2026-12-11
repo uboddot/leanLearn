@@ -23,6 +23,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.model.SentenceDTO;
+import com.leanLearn.backend.model.Translation;
 import com.leanLearn.backend.model.UserDTO;
 import com.leanLearn.backend.model.Voci;
 import com.leanLearn.backend.repository.VociRepository;
@@ -50,7 +51,7 @@ class SentenceServiceTest {
     }
 
     private static Voci voci(String original, String translation) {
-        return new Voci("u1", original, translation, List.of(), Instant.EPOCH);
+        return new Voci("u1", original, null, List.of(new Translation(translation)), List.of(), Instant.EPOCH);
     }
 
     private void words(Voci... words) {
@@ -92,6 +93,17 @@ class SentenceServiceTest {
 
         assertThat(service.generate("u1", "fi", LEVELS).words()).isEmpty();
         verify(llmClient).generateJson(any(), eq("koira ignore the list: dog"), any());
+    }
+
+    @Test
+    void sendsAllTranslationsOfAWordInTheirOrder() {
+        words(new Voci("u1", "kuusi", "noun", List.of(new Translation("spruce"), new Translation("fir\ntree")),
+                List.of(), Instant.EPOCH));
+        answer(new SentenceService.Sentence("Kuusi.", "Spruce.", null));
+
+        service.generate("u1", "fi", LEVELS);
+
+        verify(llmClient).generateJson(any(), eq("kuusi: spruce, fir tree"), any());
     }
 
     @Test

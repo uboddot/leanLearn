@@ -86,7 +86,8 @@ public class SentenceService {
         }
         String language = Locale.forLanguageTag(lang).getDisplayLanguage(Locale.ENGLISH); // fi -> Finnish
         String input = words.stream()
-                .map(w -> oneLine(w.getOriginal()) + ": " + oneLine(w.getTranslation()))
+                .map(w -> oneLine(w.getOriginal()) + ": " + w.getTranslations().stream()
+                        .map(t -> oneLine(t.getText())).collect(Collectors.joining(", ")))
                 .collect(Collectors.joining("\n"));
         try {
             return clean(llmClient.generateJson(INSTRUCTIONS.formatted(language, language), input, Sentence.class),
