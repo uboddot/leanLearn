@@ -61,6 +61,8 @@ public class WiktapiDictionaryService implements DictionaryService {
     private static final Set<String> PARTITIVE = Set.of("partitive", "singular");
     private static final Set<String> PLURAL_PARTITIVE = Set.of("partitive", "plural");
     private static final int MAX_KOTUS_TYPE = 99;
+    /** a word is rarely a form of more lemmas; each costs up to three upstream requests */
+    private static final int MAX_LEMMAS = 3;
     private static final int MAX_IPA_LENGTH = 100;
     private static final Set<String> DOT_SEGMENTS = Set.of(".", "..");
     /** Empty results are not cached, so unknown words cannot fill the cache; it only grows with real words. */
@@ -113,8 +115,11 @@ public class WiktapiDictionaryService implements DictionaryService {
             result.addAll(definitions(lang, word, word, List.of(), lemmas,
                     () -> ipaOf(response), () -> formTables(lang, word)));
         }
-        formsByLemma.forEach((lemma, forms) -> result.addAll(definitions(lang, word, lemma, List.copyOf(forms),
-                lemmas, () -> lemmaIpa(lang, lemma), () -> formTables(lang, lemma))));
+        formsByLemma.entrySet().stream().limit(MAX_LEMMAS).forEach(lemmaForms -> {
+            String lemma = lemmaForms.getKey();
+            result.addAll(definitions(lang, word, lemma, List.copyOf(lemmaForms.getValue()), lemmas,
+                    () -> lemmaIpa(lang, lemma), () -> formTables(lang, lemma)));
+        });
         return result;
     }
 
@@ -241,7 +246,7 @@ public class WiktapiDictionaryService implements DictionaryService {
         }
         List<WordFormDTO> forms = tableForms(new PosForms(pos, rows));
         Integer kotusType = kotusType(rows);
-        if (kotusType != null && kotusType > MAX_KOTUS_TYPE) {
+        if (kotusType != null && (kotusType < 1 || kotusType > MAX_KOTUS_TYPE)) {
             kotusType = null;
         }
         if (VERB.equals(pos)) {
@@ -347,14 +352,18 @@ public class WiktapiDictionaryService implements DictionaryService {
         for (PosDefinitions definitions : orEmpty(response.map(DefinitionsResponse::definitions).orElse(null))) {
             List<SenseDTO> senses = orEmpty(definitions.senses()).stream()
                     .filter(sense -> !isFormOf(sense) && !glossesFormOf(sense, formLemmas))
-                    .filter(sense -> !orEmpty(sense.glosses()).isEmpty())
+                    .filter(sense -> !orEmpty(sense.glosses()).isEmpty() && sense.glosses().getLast() != null)
                     // nested glosses go from general to specific
                     .map(sense -> Glosses.sense(sense.glosses().getLast(), sense.tags()))
                     .distinct()
                     .toList();
-            if (!senses.isEmpty()) {
-                sensesByPos.put(definitions.pos(), senses);
-            }
+            // two etymologies can share a part of speech; their meanings go into one entry
+            senses.forEach(sense -> {
+                List<SenseDTO> ofPos = sensesByPos.computeIfAbsent(definitions.pos(), pos -> new ArrayList<>());
+                if (!ofPos.contains(sense)) {
+                    ofPos.add(sense);
+                }
+            });
         }
         if (sensesByPos.isEmpty()) {
             return List.of();

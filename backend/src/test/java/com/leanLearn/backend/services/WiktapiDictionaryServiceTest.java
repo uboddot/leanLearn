@@ -570,4 +570,67 @@ class WiktapiDictionaryServiceTest {
         });
         server.verify();
     }
+
+    @Test
+    void sensesWithoutGlossOrWithNullTagsDoNotBreakTheLookup() {
+        respond("/v1/en/word/talo?lang=fi", """
+                {"entries":[{"senses":[{"glosses":["house"]}]}]}
+                """);
+        respond("/v1/en/word/talo/definitions?lang=fi", """
+                {"definitions":[{"pos":"noun","senses":[
+                {"glosses":[null],"tags":["rare"]},
+                {"glosses":["house"],"tags":[null,"informal"]}]}]}
+                """);
+        noGrammar("talo", false);
+
+        assertThat(service.lookup("fi", "talo", null)).singleElement().satisfies(entry -> assertThat(entry.glosses())
+                .containsExactly(new SenseDTO("house", null, List.of("informal"))));
+    }
+
+    @Test
+    void etymologiesWithTheSamePartOfSpeechShareOneEntry() {
+        respond("/v1/en/word/kuusi?lang=fi", """
+                {"entries":[{"senses":[{"glosses":["spruce"]}]}]}
+                """);
+        respond("/v1/en/word/kuusi/definitions?lang=fi", """
+                {"definitions":[{"pos":"noun","senses":[{"glosses":["spruce"]}]},
+                {"pos":"num","senses":[{"glosses":["six"]}]},
+                {"pos":"noun","senses":[{"glosses":["spruce"]},{"glosses":["six (the digit)"]}]}]}
+                """);
+        noGrammar("kuusi", false);
+
+        assertThat(service.lookup("fi", "kuusi", null))
+                .extracting(DictionaryEntryDTO::pos, entry -> entry.glosses().stream().map(SenseDTO::text).toList())
+                .containsExactly(tuple("noun", List.of("spruce", "six")), tuple("num", List.of("six")));
+    }
+
+    @Test
+    void kotusTypeOutsideOneToNinetyNineIsUnknown() {
+        respond("/v1/en/word/talo?lang=fi", TALO);
+        respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+        respond("/v1/en/word/talo/forms?lang=fi", TALO_FORMS.replace("1/valo", "0/valo"));
+
+        assertThat(service.lookup("fi", "talo", null)).singleElement()
+                .satisfies(entry -> assertThat(entry.grammar().kotusType()).isNull());
+    }
+
+    @Test
+    void aWordIsResolvedToAtMostThreeLemmas() {
+        respond("/v1/en/word/x?lang=fi", """
+                {"entries":[{"senses":[
+                {"glosses":["form of a"],"tags":["form-of"],"form_of":[{"word":"a"}]},
+                {"glosses":["form of b"],"tags":["form-of"],"form_of":[{"word":"b"}]},
+                {"glosses":["form of c"],"tags":["form-of"],"form_of":[{"word":"c"}]},
+                {"glosses":["form of d"],"tags":["form-of"],"form_of":[{"word":"d"}]}]}]}
+                """);
+        for (String lemma : List.of("a", "b", "c")) {
+            respond("/v1/en/word/" + lemma + "/definitions?lang=fi", """
+                    {"definitions":[{"pos":"noun","senses":[{"glosses":["meaning"]}]}]}
+                    """);
+            noGrammar(lemma, true);
+        }
+
+        assertThat(service.lookup("fi", "x", null)).extracting(DictionaryEntryDTO::lemma).containsExactly("a", "b", "c");
+        server.verify(); // nothing is asked about d
+    }
 }

@@ -56,7 +56,11 @@ public final class Glosses {
     }
 
     private static List<String> labels(List<String> tags) {
-        return tags == null ? List.of() : tags.stream().filter(LABELS::contains).distinct().limit(MAX_LABELS).toList();
+        return tags == null ? List.of() : tags.stream()
+                .filter(tag -> tag != null && LABELS.contains(tag)) // Set.of throws on contains(null)
+                .distinct()
+                .limit(MAX_LABELS)
+                .toList();
     }
 
     private static String cut(String text) {
