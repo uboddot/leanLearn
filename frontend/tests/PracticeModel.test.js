@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { createPracticeModel, highlight } from "../models/PracticeModel.js";
 
 const words = [
-  { id: "1", original: "danke", translation: "kiitos", level: 1 },
-  { id: "2", original: "Haus", translation: "talo", level: 1 },
-  { id: "3", original: "gut", translation: "hyvä", level: 3 },
+  { id: "1", original: "danke", translations: [{ text: "kiitos" }], level: 1 },
+  { id: "2", original: "Haus", translations: [{ text: "talo" }], level: 1 },
+  { id: "3", original: "gut", translations: [{ text: "hyvä" }], level: 3 },
 ];
 
 const keepOrder = (items) => [...items];
@@ -166,9 +166,9 @@ test("showForms shows the current word and hides its translation until revealed"
 
   assert.deepEqual(asked, ["danke"]);
   assert.equal(model.shownForms().voci.original, "danke");
-  assert.equal(model.shownForms().voci.translation, null);
+  assert.equal(model.shownForms().translation, null);
   model.reveal();
-  assert.equal(model.shownForms().voci.translation, "kiitos");
+  assert.equal(model.shownForms().translation, "kiitos");
 
   model.closeForms();
   assert.equal(model.shownForms(), null);
@@ -198,13 +198,13 @@ test("editCurrent edits the current word; the session goes on with the new text"
 
   model.editCurrent();
   assert.equal(model.edit.editing.peek().id, "1");
-  model.edit.translation.update("kiitos paljon");
+  model.edit.translations.peek()[0].update("kiitos paljon");
   await model.edit.save();
 
   assert.equal(model.edit.editing.peek(), null);
-  assert.equal(model.current().translation, "kiitos paljon");
+  assert.equal(model.currentTranslation(), "kiitos paljon");
   assert.equal(model.current().level, 1);
-  assert.equal(model.words.peek().find((w) => w.id === "1").translation, "kiitos paljon");
+  assert.deepEqual(model.words.peek().find((w) => w.id === "1").translations, [{ text: "kiitos paljon" }]);
   assert.equal(model.revealed.peek(), true);
   assert.equal(model.countAt(1), 2);
 });
@@ -263,8 +263,8 @@ test("highlight leaves a sentence without the word plain", () => {
 });
 
 const sentenceWords = [
-  { id: "1", original: "talo", translation: "house", level: 1, examples: ["Talo on iso.", "Asun talossa."] },
-  { id: "2", original: "vesi", translation: "water", level: 1, examples: [] },
+  { id: "1", original: "talo", translations: [{ text: "house" }], level: 1, examples: ["Talo on iso.", "Asun talossa."] },
+  { id: "2", original: "vesi", translations: [{ text: "water" }], level: 1, examples: [] },
 ];
 
 async function sentenceModel(random) {
@@ -386,4 +386,78 @@ test("a request survives a failed load, clear drops it", async () => {
   model.clear();
   await model.load();
   assert.equal(model.phase(), "choose");
+});
+
+const kuusi = {
+  id: "9",
+  original: "kuusi",
+  pos: "noun",
+  translations: [{ text: "spruce" }, { text: "fir" }, { text: "Christmas tree" }],
+  level: 2,
+};
+
+test("a revealed card shows the main translation, the others on request until the next card", async () => {
+  const two = [kuusi, { ...words[0], level: 2 }];
+  const model = createPracticeModel(
+    { getVocis: async () => two, practiceVoci: async (id) => two.find((w) => w.id === id) },
+    undefined,
+    keepOrder,
+  );
+  await model.load();
+  model.start(2);
+  model.reveal();
+
+  assert.equal(model.currentTranslation(), "spruce");
+  assert.deepEqual(model.currentOtherTranslations(), ["fir", "Christmas tree"]);
+  assert.equal(model.hasMoreTranslations(), true);
+  assert.equal(model.allTranslations.peek(), false);
+  assert.equal(model.moreTranslationsLabel(), "+2 more");
+
+  model.toggleAllTranslations();
+  assert.equal(model.allTranslations.peek(), true);
+  assert.equal(model.moreTranslationsLabel(), "Show less");
+
+  await model.answer("STAY");
+  assert.equal(model.current().id, "1");
+  assert.equal(model.allTranslations.peek(), false);
+  assert.equal(model.hasMoreTranslations(), false);
+});
+
+test("starting again or going back hides the other translations", async () => {
+  const model = createPracticeModel({ getVocis: async () => [kuusi] }, undefined, keepOrder);
+  await model.load();
+  model.start(2);
+  model.reveal();
+  model.toggleAllTranslations();
+
+  model.back();
+  assert.equal(model.allTranslations.peek(), false);
+
+  model.start(2);
+  model.reveal();
+  model.toggleAllTranslations();
+  model.start(2);
+  assert.equal(model.allTranslations.peek(), false);
+});
+
+test("editing reorders the translations of the running card", async () => {
+  const model = createPracticeModel(
+    {
+      getVocis: async () => [kuusi],
+      updateVoci: async (id, voci) => ({ ...kuusi, ...voci }),
+    },
+    undefined,
+    keepOrder,
+  );
+  await model.load();
+  model.start(2);
+  model.reveal();
+
+  model.editCurrent();
+  model.edit.moveTranslation(model.edit.translations.peek()[1], -1);
+  await model.edit.save();
+
+  assert.equal(model.currentTranslation(), "fir");
+  assert.deepEqual(model.currentOtherTranslations(), ["spruce", "Christmas tree"]);
+  assert.equal(model.words.peek()[0].translations[0].text, "fir");
 });

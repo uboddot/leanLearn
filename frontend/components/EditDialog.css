@@ -45,7 +45,7 @@
   font-size: 1rem;
 }
 
-.edit-dialog__examples {
+.edit-dialog__list {
   display: flex;
   flex-direction: column;
   gap: var(--space-s);
@@ -54,7 +54,7 @@
   border: none;
 }
 
-.edit-dialog__examples legend {
+.edit-dialog__list legend {
   margin-bottom: var(--space-s);
   padding: 0;
   color: var(--color-text-muted);
@@ -66,19 +66,21 @@
   padding: 0 var(--space-xs);
 }
 
-.edit-dialog__example {
+/* a translation or a sentence with its buttons */
+.edit-dialog__row {
   display: flex;
   align-items: flex-start;
   gap: var(--space-s);
 }
 
-.edit-dialog__example textarea {
+.edit-dialog__row textarea,
+.edit-dialog__field {
   flex: 1;
   min-width: 0;
   resize: vertical;
 }
 
-.edit-dialog__remove {
+.edit-dialog__icon {
   flex-shrink: 0;
   width: var(--tap);
   height: var(--tap);
@@ -91,9 +93,43 @@
   cursor: pointer;
 }
 
-.edit-dialog__remove:hover {
+.edit-dialog__remove:not(:disabled):hover {
   border-color: var(--color-danger);
   color: var(--color-danger);
+}
+
+.edit-dialog__icon:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* the input of a translation, with "main" inside it for the first one */
+.edit-dialog__field {
+  position: relative;
+  display: flex;
+}
+
+.edit-dialog__field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.edit-dialog__field:has(.edit-dialog__main) input {
+  padding-right: 3.5rem;
+}
+
+.edit-dialog__main {
+  position: absolute;
+  top: 50%;
+  right: var(--space-s);
+  translate: 0 -50%;
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--radius);
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 0.7rem;
+  font-weight: 600;
+  pointer-events: none;
 }
 
 .edit-dialog__actions {

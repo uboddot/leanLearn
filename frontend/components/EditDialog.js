@@ -42,22 +42,90 @@ export function EditDialog({ editor }) {
       h(
         "label",
         {},
-        "Translation",
+        "Part of speech (optional)",
         h("input", {
-          value: editor.translation,
-          onInput: (e) => editor.translation.update(e.target.value),
+          value: editor.pos,
+          placeholder: "e.g. noun",
+          maxLength: 20,
+          onInput: (e) => editor.pos.update(e.target.value),
         }),
       ),
       h(
         "fieldset",
-        { class: "edit-dialog__examples" },
+        { class: "edit-dialog__list" },
+        h("legend", {}, "Translations"),
+        // re-renders only when a translation is added, removed or moved, not while typing
+        () =>
+          editor.translations.subscribe().map((translation, i) =>
+            h(
+              "div",
+              { class: "edit-dialog__row" },
+              h(
+                "div",
+                { class: "edit-dialog__field" },
+                h("input", {
+                  "aria-label": i === 0 ? "Main translation" : `Translation ${i + 1}`,
+                  value: translation,
+                  onInput: (e) => translation.update(e.target.value),
+                }),
+                i === 0 && h("span", { class: "edit-dialog__main", "aria-hidden": "true" }, "main"),
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "edit-dialog__icon",
+                  "aria-label": `Move translation ${i + 1} up`,
+                  disabled: () => !editor.canMoveTranslation(translation, -1),
+                  onClick: () => editor.moveTranslation(translation, -1),
+                },
+                "↑",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "edit-dialog__icon",
+                  "aria-label": `Move translation ${i + 1} down`,
+                  disabled: () => !editor.canMoveTranslation(translation, 1),
+                  onClick: () => editor.moveTranslation(translation, 1),
+                },
+                "↓",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "edit-dialog__icon edit-dialog__remove",
+                  "aria-label": `Remove translation ${i + 1}`,
+                  disabled: () => !editor.canRemoveTranslation(),
+                  onClick: () => editor.removeTranslation(translation),
+                },
+                "×",
+              ),
+            ),
+          ),
+        h(
+          "button",
+          {
+            type: "button",
+            class: "button button--quiet edit-dialog__add",
+            disabled: () => !editor.canAddTranslation(),
+            onClick: editor.addTranslation,
+          },
+          "+ Add translation",
+        ),
+      ),
+      h(
+        "fieldset",
+        { class: "edit-dialog__list" },
         h("legend", {}, "Example sentences"),
         // re-renders only when a sentence is added or removed, not while typing
         () =>
           editor.examples.subscribe().map((example, i) =>
             h(
               "div",
-              { class: "edit-dialog__example" },
+              { class: "edit-dialog__row" },
               h("textarea", {
                 rows: 2,
                 "aria-label": `Example sentence ${i + 1}`,
@@ -68,7 +136,7 @@ export function EditDialog({ editor }) {
                 "button",
                 {
                   type: "button",
-                  class: "edit-dialog__remove",
+                  class: "edit-dialog__icon edit-dialog__remove",
                   "aria-label": `Remove example sentence ${i + 1}`,
                   onClick: () => editor.removeExample(example),
                 },

@@ -1,4 +1,5 @@
 import { State } from "../laf/index.js";
+import { mainTranslation, moreLabel, otherTranslations } from "./dictionary.js";
 import { createSavedWordForms } from "./FormsModel.js";
 import { createWordEditor } from "./WordEditModel.js";
 
@@ -48,11 +49,12 @@ export function highlight(sentence, word) {
 
 /**
  * Presentation model of the practice page: choose a level, go through its words
- * in random order, then see a summary. A card shows either the word or one of its example sentences.
+ * in random order, then see a summary. A card shows either the word or one of its example sentences;
+ * revealed, it shows the main translation and, on request, the other ones.
  * @param {{
  *   getVocis: () => Promise<object[]>,
  *   practiceVoci: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
- *   updateVoci: (id: string, voci: {original: string, translation: string, examples: string[]}) => Promise<object>,
+ *   updateVoci: (id: string, voci: import("./WordEditModel.js").VociText) => Promise<object>,
  * }} service
  * @param {{forms: (lang: string, word: string) => Promise<object[]>}} [dictionary] for the forms of a word
  * @param {(items: object[]) => object[]} shuffle injectable for tests
@@ -64,6 +66,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
   const queue = new State([]); // the words of the running session
   const index = new State(0);
   const revealed = new State(false);
+  const allTranslations = new State(false); // whether the revealed card shows all translations; new per card
   const busy = new State(false);
   const results = new State(NO_RESULTS);
   const error = new State(null);
@@ -99,6 +102,19 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
   /** in sentence mode, the current word has no sentence to show */
   const noSentence = () => prompt.subscribe() === "sentence" && currentExamples().length === 0;
 
+  /** the first translation of the current word, shown large once revealed */
+  const currentTranslation = () => mainTranslation(current());
+  /** the current word's other translations, in their order */
+  const currentOtherTranslations = () => otherTranslations(current());
+  const hasMoreTranslations = () => currentOtherTranslations().length > 0;
+  /** "+2 more" or "Show less" */
+  const moreTranslationsLabel = () => moreLabel(current(), allTranslations.subscribe());
+
+  /** shows or hides the other translations of the current card */
+  function toggleAllTranslations() {
+    allTranslations.update(!allTranslations.peek());
+  }
+
   /** @param {"word" | "sentence"} mode */
   function setPrompt(mode) {
     prompt.update(mode);
@@ -115,11 +131,11 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
   };
   let requested = null; // a level to start once the words are loaded, see request()
 
-  /** {voci, forms} of the shown forms or null; the translation stays hidden until revealed */
+  /** {voci, forms, translation} of the shown forms or null; the translation is null until revealed */
   const shownForms = () => {
     const shown = forms.shown.subscribe();
-    if (!shown || revealed.subscribe()) return shown;
-    return { ...shown, voci: { ...shown.voci, translation: null } };
+    if (!shown) return null;
+    return { ...shown, translation: revealed.subscribe() ? mainTranslation(shown.voci) : null };
   };
 
   /** shows the forms of the current word; resolves once they are loaded */
@@ -161,6 +177,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     sentencePick.update(random());
     index.update(0);
     revealed.update(false);
+    allTranslations.update(false);
     results.update(NO_RESULTS);
     error.update(null);
     level.update(lvl);
@@ -181,6 +198,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
       results.update({ ...results.peek(), [result]: results.peek()[result] + 1 });
       error.update(null);
       revealed.update(false);
+      allTranslations.update(false);
       sentencePick.update(random());
       index.update(index.peek() + 1);
     } catch (e) {
@@ -196,6 +214,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     queue.update([]);
     index.update(0);
     revealed.update(false);
+    allTranslations.update(false);
     error.update(null);
   }
 
@@ -228,6 +247,12 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     prompt,
     cardSentence,
     noSentence,
+    allTranslations,
+    currentTranslation,
+    currentOtherTranslations,
+    hasMoreTranslations,
+    moreTranslationsLabel,
+    toggleAllTranslations,
     setPrompt,
     countAt,
     cardNumber,

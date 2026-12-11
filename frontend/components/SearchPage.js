@@ -27,36 +27,34 @@ function SearchResult({ entry }) {
     model.formOf(entry) &&
       h("p", { class: "search-result__form" }, h("em", {}, entry.word), " is the ", model.formOf(entry)),
     h(
-      "ul",
+      "ol",
       { class: "search-result__glosses" },
-      entry.glosses.map((gloss) =>
-        h(
-          "li",
-          { class: "search-result__gloss" },
-          h("span", {}, gloss),
-          h(
-            "button",
-            {
-              type: "button",
-              class: "search-result__add",
-              "aria-label": `Add ${entry.lemma}: ${gloss}`,
-              disabled: () => model.adding.subscribe() || model.isAdded(entry, gloss),
-              onClick: () => model.add(entry, gloss),
-            },
-            () => (model.isAdded(entry, gloss) ? "Added" : "Add"),
-          ),
-        ),
-      ),
+      entry.glosses.map((gloss) => h("li", { class: "search-result__gloss" }, gloss)),
     ),
     h(
-      "button",
-      {
-        type: "button",
-        class: "search-result__forms",
-        "aria-expanded": () => String(forms.open.subscribe()),
-        onClick: forms.toggle,
-      },
-      () => (forms.open.subscribe() ? "Hide forms" : "Show forms"),
+      "div",
+      { class: "search-result__actions" },
+      h(
+        "button",
+        {
+          type: "button",
+          class: "search-result__forms",
+          "aria-expanded": () => String(forms.open.subscribe()),
+          onClick: forms.toggle,
+        },
+        () => (forms.open.subscribe() ? "Hide forms" : "Show forms"),
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "search-result__add",
+          "aria-label": `${model.addLabel(entry)}: ${entry.lemma}, with all its meanings`,
+          disabled: () => model.adding.subscribe() || model.isAdded(entry),
+          onClick: () => model.add(entry),
+        },
+        () => (model.isAdded(entry) ? "Added" : model.addLabel(entry)),
+      ),
     ),
     () => forms.open.subscribe() && h(Forms, { model: forms }),
   );

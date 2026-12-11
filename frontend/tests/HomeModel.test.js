@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { State } from "../laf/index.js";
 import { createHomeModel } from "../models/HomeModel.js";
 
-const word = (id, level) => ({ id, original: `w${id}`, translation: `t${id}`, level, examples: [] });
+const word = (id, level) => ({ id, original: `w${id}`, translations: [{ text: `t${id}` }], level, examples: [] });
 
 /** A home model with stubbed collaborators; `log` records what it asked them to do. */
 function home({ vocis = [], aiFeatures = true, addWord } = {}) {
@@ -63,7 +63,7 @@ test("add saves the trimmed word, clears the form and confirms", async () => {
 
   await model.add();
 
-  assert.deepEqual(log, [["addWord", { original: "kirja", translation: "book" }]]);
+  assert.deepEqual(log, [["addWord", { original: "kirja", translations: [{ text: "book" }] }]]);
   assert.equal(model.original.peek(), "");
   assert.equal(model.translation.peek(), "");
   assert.equal(model.added.peek(), "kirja");

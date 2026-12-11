@@ -7,7 +7,41 @@ import { linkCSS, modal } from "./util.js";
 
 linkCSS("VociList.css");
 
-/** one word like a dictionary entry: headword, level, translation, first example and quiet actions */
+/** the main translation, and the other ones behind a toggle */
+function Translations({ model, voci }) {
+  const others = model.otherTranslations(voci);
+  const id = `word-card-more-${voci.id}`;
+  return h(
+    "div",
+    { class: "word-card__translations" },
+    h(
+      "p",
+      { class: "word-card__translation" },
+      model.mainTranslation(voci),
+      model.hasMoreTranslations(voci) &&
+        h(
+          "button",
+          {
+            type: "button",
+            class: "word-card__more",
+            "aria-expanded": () => String(model.isExpanded(voci.id)),
+            "aria-controls": id,
+            onClick: () => model.toggleTranslations(voci.id),
+          },
+          () => model.moreLabel(voci),
+        ),
+    ),
+    () =>
+      model.isExpanded(voci.id) &&
+      h(
+        "ol",
+        { id, class: "word-card__others", start: 2 },
+        others.map((text) => h("li", {}, text)),
+      ),
+  );
+}
+
+/** one word like a dictionary entry: headword, part of speech, level, translations, first example and quiet actions */
 function WordCard({ model, voci }) {
   const example = voci.examples?.[0];
   return h(
@@ -17,13 +51,14 @@ function WordCard({ model, voci }) {
       "div",
       { class: "word-card__head" },
       h("span", { class: "word-card__word", lang: "fi" }, voci.original),
+      voci.pos && h("em", { class: "word-card__pos" }, voci.pos),
       h(
         "span",
         { class: "level-badge", "data-level": voci.level, title: `Level ${voci.level} of 4` },
         voci.level,
       ),
     ),
-    h("p", { class: "word-card__translation" }, voci.translation),
+    h(Translations, { model, voci }),
     example && h("p", { class: "word-card__example", lang: "fi" }, example),
     h(
       "div",

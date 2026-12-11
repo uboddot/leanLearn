@@ -148,6 +148,36 @@
   color: var(--color-text);
 }
 
+.word-card__pos {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.word-card__translations {
+  grid-column: 1;
+  min-width: 0;
+}
+
+.word-card__more {
+  margin-left: var(--space-s);
+  padding: 0 var(--space-xs);
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+/* the other translations, numbered on from the main one */
+.word-card__others {
+  margin: var(--space-xs) 0 0;
+  padding-left: 1.75rem;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
 .word-card__example {
   color: var(--color-text-muted);
   font-size: 0.9rem;

@@ -1,7 +1,9 @@
 import { State } from "../laf/index.js";
 import { createFormsModel, LANG } from "./FormsModel.js";
 
-const MAX_TRANSLATION = 255; // column size of voci.translation
+const MAX_TRANSLATION = 255; // column size of voci_translation.text
+const MAX_TRANSLATIONS = 20; // as many as the backend accepts
+const MAX_POS = 20; // column size of voci.pos
 
 /**
  * Shortens a dictionary meaning to a vocabulary translation:
@@ -19,14 +21,29 @@ export function translationOf(gloss) {
 }
 
 /**
- * Presentation model of the word search and its result page.
+ * The word to save for a dictionary entry: the lemma with its part of speech and all its meanings as
+ * translations, shortened, in the dictionary's order and without repeats.
+ * @param {{lemma: string, pos: string, glosses: string[]}} entry
+ */
+export function vociOf(entry) {
+  const texts = [...new Set(entry.glosses.map(translationOf))].filter((text) => text !== "");
+  return {
+    original: entry.lemma,
+    pos: entry.pos ? entry.pos.slice(0, MAX_POS) : null,
+    translations: texts.slice(0, MAX_TRANSLATIONS).map((text) => ({ text })),
+  };
+}
+
+/**
+ * Presentation model of the word search and its result page. Each result is one part of speech of a
+ * word; adding it saves all its meanings as one word.
  * @param {{
  *   lookup: (lang: string, word: string) => Promise<object[]>,
  *   forms: (lang: string, word: string) => Promise<object[]>,
  * }} service
  * @param {{
- *   addWord: (voci: {original: string, translation: string}) => Promise<object>,
- *   contains: (original: string, translation: string) => boolean,
+ *   addWord: (voci: {original: string, pos: string | null, translations: {text: string}[]}) => Promise<object>,
+ *   contains: (original: string, pos: string | null) => boolean,
  * }} vocabulary the word list that results are added to
  */
 export function createSearchModel(service, vocabulary) {
@@ -82,13 +99,22 @@ export function createSearchModel(service, vocabulary) {
     return inflections.get(key);
   }
 
-  const isAdded = (entry, gloss) => vocabulary.contains(entry.lemma, translationOf(gloss));
+  /** whether the word list has this lemma with this part of speech */
+  const isAdded = (entry) => {
+    const { original, pos } = vociOf(entry);
+    return vocabulary.contains(original, pos);
+  };
 
-  async function add(entry, gloss) {
-    if (adding.peek() || isAdded(entry, gloss)) return;
+  /** "Add as noun", or "Add" for an entry without a part of speech */
+  const addLabel = (entry) => (entry.pos ? `Add as ${entry.pos}` : "Add");
+
+  /** Saves the entry with all its meanings, once; an entry without meanings cannot be saved. */
+  async function add(entry) {
+    const voci = vociOf(entry);
+    if (adding.peek() || voci.translations.length === 0 || isAdded(entry)) return;
     adding.update(true);
     try {
-      await vocabulary.addWord({ original: entry.lemma, translation: translationOf(gloss) });
+      await vocabulary.addWord(voci);
       error.update(null);
     } catch (e) {
       error.update(e.message);
@@ -123,6 +149,7 @@ export function createSearchModel(service, vocabulary) {
     sourceUrl,
     inflection,
     isAdded,
+    addLabel,
     search,
     close,
     add,

@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_EXAMPLES, createWordEditor } from "../models/WordEditModel.js";
+import { MAX_EXAMPLES, MAX_TRANSLATIONS, createWordEditor } from "../models/WordEditModel.js";
 
-const danke = { id: "1", original: "danke", translation: "kiitos", level: 3 };
+const danke = { id: "1", original: "danke", pos: null, translations: [{ text: "kiitos" }], level: 3 };
+
+/** the texts in the translation inputs */
+const texts = (model) => model.translations.peek().map((t) => t.peek());
 
 function editor(updateVoci, saved = []) {
   return createWordEditor({ updateVoci }, (updated) => saved.push(updated));
@@ -13,7 +16,7 @@ test("open fills the inputs with the word, close clears editing and error", () =
   model.open(danke);
   assert.equal(model.editing.peek(), danke);
   assert.equal(model.original.peek(), "danke");
-  assert.equal(model.translation.peek(), "kiitos");
+  assert.deepEqual(texts(model), ["kiitos"]);
 
   model.error.update("old error");
   model.close();
@@ -43,13 +46,13 @@ test("openNew starts empty and save creates the word instead of updating one", a
   assert.equal(model.canSave(), false);
 
   model.original.update(" talo ");
-  model.translation.update("house");
+  model.translations.peek()[0].update("house");
   model.addExample();
   model.examples.peek()[0].update(" Talo on iso. ");
   await model.save();
 
   assert.deepEqual(calls, [
-    ["create", { original: "talo", translation: "house", examples: ["Talo on iso."] }],
+    ["create", { original: "talo", pos: null, translations: [{ text: "house" }], examples: ["Talo on iso."] }],
   ]);
   assert.deepEqual(
     created.map((w) => w.id),
@@ -71,7 +74,7 @@ test("a failed create keeps the new word open with the error", async () => {
   );
   model.openNew();
   model.original.update("talo");
-  model.translation.update("house");
+  model.translations.peek()[0].update("house");
 
   await model.save();
 
@@ -95,13 +98,14 @@ test("save sends the trimmed text, hands over the result and closes", async () =
   }, saved);
   model.open(danke);
   model.original.update(" Danke ");
-  model.translation.update("kiitos paljon ");
+  model.translations.peek()[0].update("kiitos paljon ");
 
   await model.save();
 
-  assert.deepEqual(calls, [["1", { original: "Danke", translation: "kiitos paljon", examples: [] }]]);
+  const sent = { original: "Danke", pos: null, translations: [{ text: "kiitos paljon" }], examples: [] };
+  assert.deepEqual(calls, [["1", sent]]);
   assert.deepEqual(saved, [
-    { ...danke, original: "Danke", translation: "kiitos paljon", examples: [] },
+    { ...danke, ...sent },
   ]);
   assert.equal(model.editing.peek(), null);
   assert.equal(model.busy.peek(), false);
@@ -127,7 +131,7 @@ test("save does nothing when an input is blank", async () => {
     called = true;
   });
   model.open(danke);
-  model.translation.update("  ");
+  model.translations.peek()[0].update("  ");
 
   assert.equal(model.canSave(), false);
   await model.save();
@@ -224,4 +228,148 @@ test("addExample stops at the maximum the backend accepts", () => {
   for (let i = 0; i < MAX_EXAMPLES + 3; i++) model.addExample();
   assert.equal(model.examples.peek().length, MAX_EXAMPLES);
   assert.equal(model.canAddExample(), false);
+});
+
+const talo = {
+  id: "2",
+  original: "talo",
+  pos: "noun",
+  translations: [{ text: "house" }, { text: "building" }, { text: "home" }],
+  examples: [],
+  level: 2,
+};
+
+test("open fills one input per translation in order, and the part of speech", () => {
+  const model = editor();
+  model.open(talo);
+  assert.deepEqual(texts(model), ["house", "building", "home"]);
+  assert.equal(model.pos.peek(), "noun");
+
+  model.open(danke);
+  assert.equal(model.pos.peek(), "");
+});
+
+test("openNew starts with one empty translation input", () => {
+  const model = editor();
+  model.openNew();
+  assert.deepEqual(texts(model), [""]);
+  assert.equal(model.pos.peek(), "");
+});
+
+test("moveTranslation swaps with the neighbour and save sends the new order", async () => {
+  const calls = [];
+  const model = editor(async (id, voci) => {
+    calls.push(voci);
+    return { ...talo, ...voci };
+  });
+  model.open(talo);
+  const [house, building, home] = model.translations.peek();
+
+  model.moveTranslation(building, -1); // building becomes the main one
+  model.moveTranslation(house, 1);
+  assert.deepEqual(texts(model), ["building", "home", "house"]);
+  model.moveTranslation(building, -1); // already first
+  model.moveTranslation(house, 1); // already last
+  assert.deepEqual(texts(model), ["building", "home", "house"]);
+  assert.equal(model.canMoveTranslation(home, -1), true);
+  assert.equal(model.canMoveTranslation(building, -1), false);
+  assert.equal(model.canMoveTranslation(house, 1), false);
+
+  await model.save();
+
+  assert.deepEqual(calls, [
+    {
+      original: "talo",
+      pos: "noun",
+      translations: [{ text: "building" }, { text: "home" }, { text: "house" }],
+      examples: [],
+    },
+  ]);
+});
+
+test("addTranslation and removeTranslation change the list; the last input stays", () => {
+  const model = editor();
+  model.open(danke);
+  assert.equal(model.canRemoveTranslation(), false);
+  model.removeTranslation(model.translations.peek()[0]);
+  assert.deepEqual(texts(model), ["kiitos"]);
+
+  model.addTranslation();
+  model.translations.peek()[1].update("danke");
+  assert.deepEqual(texts(model), ["kiitos", "danke"]);
+  assert.equal(model.canRemoveTranslation(), true);
+
+  model.removeTranslation(model.translations.peek()[0]);
+  assert.deepEqual(texts(model), ["danke"]);
+});
+
+test("addTranslation stops at the maximum the backend accepts", () => {
+  const model = editor();
+  model.open(danke);
+  for (let i = 0; i < MAX_TRANSLATIONS + 3; i++) model.addTranslation();
+  assert.equal(model.translations.peek().length, MAX_TRANSLATIONS);
+  assert.equal(model.canAddTranslation(), false);
+});
+
+test("canSave needs the word and at least one translation that is not blank", () => {
+  const model = editor();
+  model.openNew();
+  model.original.update("talo");
+  assert.equal(model.canSave(), false);
+
+  model.addTranslation();
+  model.translations.peek()[1].update(" house ");
+  assert.equal(model.canSave(), true);
+
+  model.original.update(" ");
+  assert.equal(model.canSave(), false);
+});
+
+test("save drops blank translations and trims the others and the part of speech", async () => {
+  const calls = [];
+  const model = editor(async (id, voci) => {
+    calls.push(voci);
+    return { ...talo, ...voci };
+  });
+  model.open(talo);
+  model.translations.peek()[0].update("  ");
+  model.translations.peek()[1].update(" building ");
+  model.addTranslation(); // left blank
+  model.pos.update(" verb ");
+
+  await model.save();
+
+  assert.deepEqual(calls[0].translations, [{ text: "building" }, { text: "home" }]);
+  assert.equal(calls[0].pos, "verb");
+});
+
+test("save sends a blank part of speech as none", async () => {
+  const calls = [];
+  const model = editor(async (id, voci) => {
+    calls.push(voci);
+    return { ...talo, ...voci };
+  });
+  model.open(talo);
+  model.pos.update("  ");
+
+  await model.save();
+
+  assert.equal(calls[0].pos, null);
+});
+
+test("save of unchanged translations closes without a request, a new order is a change", async () => {
+  let calls = 0;
+  const model = editor(async (id, voci) => {
+    calls++;
+    return { ...talo, ...voci };
+  });
+  model.open(talo);
+  model.addTranslation(); // blank, so dropped
+  await model.save();
+  assert.equal(calls, 0);
+
+  model.open(talo);
+  model.moveTranslation(model.translations.peek()[2], -1);
+  await model.save();
+  assert.equal(calls, 1);
 });

@@ -1,6 +1,7 @@
 import { State } from "../laf/index.js";
 import { createSavedWordForms } from "./FormsModel.js";
 import { createLevelTimelineModel } from "./LevelTimelineModel.js";
+import { mainTranslation, moreLabel, otherTranslations, translationTexts } from "./dictionary.js";
 import { LEVELS } from "./PracticeModel.js";
 import { createWordEditor } from "./WordEditModel.js";
 
@@ -12,13 +13,17 @@ export const SORTS = [
 ];
 
 /**
- * @typedef {{id: string, original: string, translation: string, level: number, createdAt: string}} Voci
+ * @typedef {{
+ *   id: string, original: string, pos: string | null, translations: {text: string}[], level: number,
+ *   createdAt: string,
+ * }} Voci
  * @typedef {{key: string, label: string, vocis: Voci[]}} Group
  */
 
 /** compares like a Finnish dictionary: Å, Ä and Ö after Z, case and accents only break ties */
 const collate = (a, b) => a.localeCompare(b, "fi");
-const byWord = (a, b) => collate(a.original, b.original) || collate(a.translation, b.translation);
+const byWord = (a, b) =>
+  collate(a.original, b.original) || collate(mainTranslation(a), mainTranslation(b));
 
 /** "Äiti" -> "Ä"; words that do not start with a letter go under "#" */
 function letterOf(word) {
@@ -106,27 +111,30 @@ export function groupByLevel(vocis) {
 }
 
 /**
- * The words whose word or translation contains the query, ignoring case; all words for a blank query.
+ * The words whose word or one of whose translations contains the query, ignoring case; all words for a
+ * blank query.
  * @param {Voci[]} vocis
  * @param {string} query
  */
 export function search(vocis, query) {
   const q = query.trim().toLocaleLowerCase("fi");
   if (q === "") return vocis;
-  return vocis.filter(({ original, translation }) =>
-    `${original}\n${translation}`.toLocaleLowerCase("fi").includes(q),
+  return vocis.filter((voci) =>
+    [voci.original, ...translationTexts(voci)].join("\n").toLocaleLowerCase("fi").includes(q),
   );
 }
 
 const GROUPINGS = { letter: groupByLetter, added: groupByAdded, level: groupByLevel };
 
+/** @typedef {import("./WordEditModel.js").VociText} VociText */
+
 /**
  * Presentation model of the word list: the words grouped by letter, date added or level, a search,
- * and adding, editing and deleting words.
+ * adding, editing and deleting words, and the other translations of a word shown on request.
  * @param {{
  *   getVocis: () => Promise<object[]>,
- *   createVoci: (voci: {original: string, translation: string, examples?: string[]}) => Promise<object>,
- *   updateVoci: (id: string, voci: {original: string, translation: string}) => Promise<object>,
+ *   createVoci: (voci: VociText) => Promise<object>,
+ *   updateVoci: (id: string, voci: VociText) => Promise<object>,
  *   deleteVoci: (id: string) => Promise<void>,
  *   getLevelChanges?: () => Promise<object[]>,
  * }} service
@@ -138,6 +146,7 @@ export function createVociListModel(service, dictionary, now = () => new Date())
   const error = new State(null);
   const sort = new State(SORTS[0].sort);
   const query = new State("");
+  const expanded = new State(new Set()); // ids of the words whose other translations are shown
   const forms = createSavedWordForms(dictionary);
   const timeline = createLevelTimelineModel(service, now);
   const edit = createWordEditor(
@@ -170,7 +179,7 @@ export function createVociListModel(service, dictionary, now = () => new Date())
 
   /**
    * Saves a word and appends it to the list. Throws if the service fails.
-   * @param {{original: string, translation: string}} voci
+   * @param {{original: string, pos?: string | null, translations: {text: string}[]}} voci
    */
   async function addWord(voci) {
     const created = await service.createVoci(voci);
@@ -179,11 +188,21 @@ export function createVociListModel(service, dictionary, now = () => new Date())
     return created;
   }
 
-  /** @returns {boolean} whether this exact word and translation is in the list */
-  const contains = (original, translation) =>
+  /** @returns {boolean} whether the list has this word with this part of speech; null and missing are alike */
+  const contains = (original, pos) =>
     vocis
       .subscribe()
-      .some((voci) => voci.original === original && voci.translation === translation);
+      .some((voci) => voci.original === original && (voci.pos ?? null) === (pos ?? null));
+
+  /** whether the other translations of the word are shown */
+  const isExpanded = (id) => expanded.subscribe().has(id);
+
+  /** shows or hides the other translations of a word */
+  function toggleTranslations(id) {
+    const ids = new Set(expanded.peek());
+    if (!ids.delete(id)) ids.add(id);
+    expanded.update(ids);
+  }
 
   async function remove(id) {
     try {
@@ -203,6 +222,7 @@ export function createVociListModel(service, dictionary, now = () => new Date())
     vocis.update([]);
     error.update(null);
     query.update("");
+    expanded.update(new Set());
     sort.update(SORTS[0].sort);
   }
 
@@ -217,8 +237,18 @@ export function createVociListModel(service, dictionary, now = () => new Date())
     emptyMessage,
     isSort: (s) => sort.subscribe() === s,
     selectSort: (s) => sort.update(s),
-    shownForms: () => forms.shown.subscribe(), // {voci, forms} or null
+    /** {voci, forms, translation} of the shown forms, or null */
+    shownForms: () => {
+      const shown = forms.shown.subscribe();
+      return shown && { ...shown, translation: mainTranslation(shown.voci) };
+    },
     contains,
+    mainTranslation,
+    otherTranslations,
+    hasMoreTranslations: (voci) => otherTranslations(voci).length > 0,
+    moreLabel: (voci) => moreLabel(voci, isExpanded(voci.id)),
+    isExpanded,
+    toggleTranslations,
     load,
     addWord,
     openAdd: edit.openNew,

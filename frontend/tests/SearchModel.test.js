@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSearchModel, translationOf } from "../models/SearchModel.js";
+import { createSearchModel, translationOf, vociOf } from "../models/SearchModel.js";
 
 const taloon = {
   word: "taloon",
@@ -19,8 +19,7 @@ function vocabulary() {
       words.push(voci);
       return { id: String(words.length), ...voci };
     },
-    contains: (original, translation) =>
-      words.some((w) => w.original === original && w.translation === translation),
+    contains: (original, pos) => words.some((w) => w.original === original && w.pos === pos),
   };
 }
 
@@ -148,24 +147,79 @@ test("inflection keeps one forms model per lemma and part of speech until the ne
   assert.notEqual(model.inflection(taloon), first);
 });
 
-test("add saves the lemma with the shortened meaning once", async () => {
+test("vociOf takes the lemma, the part of speech and all meanings, shortened and without repeats", () => {
+  assert.deepEqual(
+    vociOf({
+      lemma: "kuusi",
+      pos: "noun",
+      glosses: ["spruce (tree of genus Picea)", "spruce [wood]", "Christmas tree", "  "],
+    }),
+    {
+      original: "kuusi",
+      pos: "noun",
+      translations: [{ text: "spruce" }, { text: "Christmas tree" }],
+    },
+  );
+  assert.equal(vociOf({ lemma: "x", pos: "", glosses: ["y"] }).pos, null);
+  assert.equal(
+    vociOf({ lemma: "x", pos: "n", glosses: Array.from({ length: 25 }, (_, i) => `m${i}`) }).translations.length,
+    20,
+  );
+});
+
+test("add saves the whole entry with all its meanings once", async () => {
   const words = vocabulary();
   const model = createSearchModel({}, words);
-  const gloss = taloon.glosses[0];
 
-  await model.add(taloon, gloss);
-  await model.add(taloon, gloss);
+  await model.add(taloon);
+  await model.add(taloon);
 
-  assert.deepEqual(words.words, [{ original: "talo", translation: "house" }]);
-  assert.equal(model.isAdded(taloon, gloss), true);
-  assert.equal(model.isAdded(taloon, "building"), false);
+  assert.deepEqual(words.words, [
+    { original: "talo", pos: "noun", translations: [{ text: "house" }, { text: "building" }] },
+  ]);
+  assert.equal(model.isAdded(taloon), true);
   assert.equal(model.adding.peek(), false);
+});
+
+test("the noun and the numeral of a word are added separately", async () => {
+  const words = vocabulary();
+  const model = createSearchModel({}, words);
+  const noun = { word: "kuusi", lemma: "kuusi", pos: "noun", forms: [], glosses: ["spruce"] };
+  const numeral = { ...noun, pos: "num", glosses: ["six"] };
+
+  await model.add(noun);
+  assert.equal(model.isAdded(noun), true);
+  assert.equal(model.isAdded(numeral), false);
+
+  await model.add(numeral);
+  assert.deepEqual(
+    words.words.map((w) => [w.pos, w.translations]),
+    [
+      ["noun", [{ text: "spruce" }]],
+      ["num", [{ text: "six" }]],
+    ],
+  );
+});
+
+test("add skips an entry without meanings", async () => {
+  const words = vocabulary();
+  const model = createSearchModel({}, words);
+
+  await model.add({ ...taloon, glosses: [] });
+
+  assert.deepEqual(words.words, []);
+});
+
+test("addLabel names the part of speech", () => {
+  const model = createSearchModel({}, vocabulary());
+  assert.equal(model.addLabel(taloon), "Add as noun");
+  assert.equal(model.addLabel({ ...taloon, pos: "" }), "Add");
 });
 
 test("add sets error when saving fails", async () => {
   const model = createSearchModel({}, { addWord: failing, contains: () => false });
 
-  await model.add(taloon, "building");
+  await model.add(taloon);
 
   assert.equal(model.error.peek(), "offline");
   assert.equal(model.adding.peek(), false);

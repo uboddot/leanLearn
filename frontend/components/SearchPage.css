@@ -59,25 +59,28 @@
   color: var(--color-text-muted);
 }
 
+/* the meanings, numbered like a dictionary; adding the entry saves all of them */
 .search-result__glosses {
-  margin-top: var(--space-s);
+  margin: var(--space-s) 0 0;
+  padding-left: 1.5rem;
 }
 
 .search-result__gloss {
-  display: flex;
-  align-items: center;
-  gap: var(--space-m);
-  padding: var(--space-s) 0;
-  border-bottom: 1px solid var(--color-secondary);
+  padding: var(--space-xs) 0;
 }
 
-.search-result__gloss:last-child {
-  border-bottom: none;
+.search-result__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  margin-top: var(--space-s);
 }
 
 .search-result__add {
-  margin-left: auto;
-  padding: var(--space-s) var(--space-m);
+  min-height: var(--tap);
+  padding: 0 var(--space-m);
   border: none;
   border-radius: var(--radius);
   background-color: var(--color-secondary);
@@ -86,17 +89,16 @@
   cursor: pointer;
 }
 
+.search-result__add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .search-result__forms {
-  margin-top: var(--space-s);
   padding: 0;
   border: none;
   background: none;
   color: var(--color-accent);
   font: inherit;
   cursor: pointer;
-}
-
-.search-result__add:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
