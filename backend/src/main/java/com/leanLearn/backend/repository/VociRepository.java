@@ -19,6 +19,10 @@ public interface VociRepository extends JpaRepository<Voci, String> {
 
     Optional<Voci> findByIdAndUserId(String id, String userId);
 
+    /** The senses of a word, with their translations: the caller reads them outside a transaction. */
+    @EntityGraph(attributePaths = "translations")
+    List<Voci> findByUserIdAndOriginal(String userId, String original);
+
     /** The sense position after the user's last word with this original; 0 if there is none. */
     @Query("select coalesce(max(v.sensePosition) + 1, 0) from Voci v "
             + "where v.userId = :userId and v.original = :original")

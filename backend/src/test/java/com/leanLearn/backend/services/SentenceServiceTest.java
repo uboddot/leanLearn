@@ -1,6 +1,7 @@
 package com.leanLearn.backend.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -12,16 +13,20 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.random.RandomGenerator;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.leanLearn.backend.model.ExampleDTO;
 import com.leanLearn.backend.model.SentenceDTO;
 import com.leanLearn.backend.model.Translation;
 import com.leanLearn.backend.model.UserDTO;
@@ -180,5 +185,92 @@ class SentenceServiceTest {
 
         answer(new SentenceService.Sentence("x".repeat(501), "Long.", List.of()));
         assertThat(statusOf(() -> service.generate("u1", "fi", LEVELS))).isEqualTo(HttpStatus.BAD_GATEWAY);
+    }
+
+    /** a saved word of u1 with the given id, translations and part of speech */
+    private static Voci saved(String id, String original, String pos, String... translations) {
+        Voci voci = new Voci("u1", original, pos, Stream.of(translations).map(Translation::new).toList(), List.of(),
+                Instant.EPOCH);
+        ReflectionTestUtils.setField(voci, "id", id);
+        return voci;
+    }
+
+    /** paistaa as sense "1" (to shine) and "2" (to fry, to bake) */
+    private void paistaa() {
+        Voci shine = saved("1", "paistaa", "verb", "to shine");
+        Voci fry = saved("2", "paistaa", "verb", "to fry", "to bake");
+        when(vociRepository.findByIdAndUserId("1", "u1")).thenReturn(Optional.of(shine));
+        when(vociRepository.findByUserIdAndOriginal("u1", "paistaa")).thenReturn(List.of(fry, shine));
+    }
+
+    private void example(SentenceService.Example example) {
+        when(llmClient.generateJson(any(), any(), eq(SentenceService.Example.class))).thenReturn(example);
+    }
+
+    @Test
+    void suggestExampleAsksForTheSenseInContrastToTheOtherSenses() {
+        paistaa();
+        example(new SentenceService.Example(" Aurinko\npaistaa. ", " The sun is shining. "));
+
+        ExampleDTO result = service.suggestExample("u1", "fi", "1");
+
+        assertEquals(new ExampleDTO("Aurinko paistaa.", "The sun is shining."), result);
+        ArgumentCaptor<String> input = ArgumentCaptor.captor();
+        verify(llmClient).generateJson(contains("Finnish"), input.capture(), eq(SentenceService.Example.class));
+        assertEquals("paistaa (verb): to shine\nnot: to fry, to bake", input.getValue());
+        verify(limiter).tryAcquire("u1");
+    }
+
+    @Test
+    void suggestExampleOfAWordWithOneSenseHasNoContrast() {
+        Voci kuusi = saved("3", "kuusi", null, "six\nfor ever");
+        when(vociRepository.findByIdAndUserId("3", "u1")).thenReturn(Optional.of(kuusi));
+        when(vociRepository.findByUserIdAndOriginal("u1", "kuusi")).thenReturn(List.of(kuusi));
+        example(new SentenceService.Example("Kuusi kissaa.", "Six cats."));
+
+        service.suggestExample("u1", "fi", "3");
+
+        ArgumentCaptor<String> input = ArgumentCaptor.captor();
+        verify(llmClient).generateJson(any(), input.capture(), eq(SentenceService.Example.class));
+        assertEquals("kuusi: six for ever", input.getValue());
+    }
+
+    @Test
+    void suggestExampleFailsWithoutAiFeaturesAWordOrRequestsLeft() {
+        paistaa();
+        assertEquals(HttpStatus.NOT_FOUND, statusOf(() -> service.suggestExample("u1", "fi", "9")));
+
+        when(limiter.tryAcquire("u1")).thenReturn(false);
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, statusOf(() -> service.suggestExample("u1", "fi", "1")));
+
+        when(llmClient.isAvailable()).thenReturn(false);
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, statusOf(() -> service.suggestExample("u1", "fi", "1")));
+
+        when(authService.me("u1")).thenReturn(new UserDTO("u1", "anna", false));
+        assertEquals(HttpStatus.FORBIDDEN, statusOf(() -> service.suggestExample("u1", "fi", "1")));
+        verify(llmClient, never()).generateJson(any(), any(), eq(SentenceService.Example.class));
+    }
+
+    @Test
+    void suggestExampleOfAnotherUsersWordIsNotFoundAndCostsNothing() {
+        paistaa();
+        when(authService.me("u2")).thenReturn(new UserDTO("u2", "ben", true));
+
+        assertEquals(HttpStatus.NOT_FOUND, statusOf(() -> service.suggestExample("u2", "fi", "1")));
+        verify(limiter, never()).tryAcquire("u2");
+    }
+
+    @Test
+    void suggestExampleRejectsAnEmptyOrTooLongAnswerAndAFailingLlm() {
+        paistaa();
+        example(new SentenceService.Example("  ", "x"));
+        assertEquals(HttpStatus.BAD_GATEWAY, statusOf(() -> service.suggestExample("u1", "fi", "1")));
+
+        example(new SentenceService.Example("a".repeat(501), "x"));
+        assertEquals(HttpStatus.BAD_GATEWAY, statusOf(() -> service.suggestExample("u1", "fi", "1")));
+
+        when(llmClient.generateJson(any(), any(), eq(SentenceService.Example.class)))
+                .thenThrow(new LlmException("timeout"));
+        assertEquals(HttpStatus.BAD_GATEWAY, statusOf(() -> service.suggestExample("u1", "fi", "1")));
     }
 }

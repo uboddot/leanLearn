@@ -25,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
+import com.leanLearn.backend.model.ExampleDTO;
 import com.leanLearn.backend.model.SentenceDTO;
 import com.leanLearn.backend.services.JwtService;
 import com.leanLearn.backend.services.SentenceService;
@@ -92,6 +93,44 @@ class SentenceControllerTest {
         mockMvc.perform(post("/api/sentences")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"lang\":\"fi\",\"levels\":[1]}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void suggestExampleReturnsTheSentence() throws Exception {
+        when(sentenceService.suggestExample("u1", "fi", "7"))
+                .thenReturn(new ExampleDTO("Aurinko paistaa.", "The sun is shining."));
+
+        mockMvc.perform(post("/api/sentences/example").cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lang\":\"fi\",\"vociId\":\"7\"}"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"sentence\":\"Aurinko paistaa.\",\"translation\":\"The sun is shining.\"}"));
+    }
+
+    @Test
+    void suggestExampleRejectsInvalidRequests() throws Exception {
+        for (String body : List.of("{\"lang\":\"fi\"}", "{\"lang\":\"fi\",\"vociId\":\" \"}", "{\"vociId\":\"7\"}",
+                "{\"lang\":\"Finnish\",\"vociId\":\"7\"}", "{\"lang\":\"fi\",\"vociId\":\"" + "x".repeat(256) + "\"}")) {
+            mockMvc.perform(post("/api/sentences/example").cookie(loginCookie())
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(sentenceService, never()).suggestExample(any(), any(), any());
+    }
+
+    @Test
+    void suggestExamplePassesServiceErrorsOnAndNeedsLogin() throws Exception {
+        when(sentenceService.suggestExample("u1", "fi", "9"))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        mockMvc.perform(post("/api/sentences/example").cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lang\":\"fi\",\"vociId\":\"9\"}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/sentences/example")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lang\":\"fi\",\"vociId\":\"9\"}"))
                 .andExpect(status().isUnauthorized());
     }
 }

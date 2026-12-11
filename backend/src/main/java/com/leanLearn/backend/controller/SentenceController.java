@@ -7,6 +7,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
+import com.leanLearn.backend.model.ExampleDTO;
+import com.leanLearn.backend.model.ExampleRequest;
 import com.leanLearn.backend.model.SentenceDTO;
 import com.leanLearn.backend.model.SentenceRequest;
 import com.leanLearn.backend.services.SentenceService;
@@ -51,5 +53,27 @@ public class SentenceController {
     public SentenceDTO generate(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
             @Valid @RequestBody SentenceRequest request) {
         return sentenceService.generate(userId, request.lang(), request.levels());
+    }
+
+    @PostMapping("/example")
+    @Operation(summary = "Suggest an example sentence for a word",
+            description = "The LLM writes a short example sentence that uses one of the user's words in the "
+                    + "meaning of its translations, in contrast to the word's other senses (words with the same "
+                    + "original), so practice can tell them apart. The sentence is not saved. Only for users with AI "
+                    + "features; each call counts against the user's daily LLM limit.")
+    @ApiResponse(responseCode = "200", description = "A suggested sentence with its translation",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = ExampleDTO.class)))
+    @ApiResponse(responseCode = "400", description = "Language or word id is missing or invalid", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
+    @ApiResponse(responseCode = "403", description = "AI features are not enabled for the user", content = @Content)
+    @ApiResponse(responseCode = "404", description = "The user has no word with this id", content = @Content)
+    @ApiResponse(responseCode = "429", description = "The user's LLM requests for today are used up",
+            content = @Content)
+    @ApiResponse(responseCode = "502", description = "The LLM failed or gave no usable sentence", content = @Content)
+    @ApiResponse(responseCode = "503", description = "No LLM is configured", content = @Content)
+    public ExampleDTO suggestExample(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
+            @Valid @RequestBody ExampleRequest request) {
+        return sentenceService.suggestExample(userId, request.lang(), request.vociId());
     }
 }
