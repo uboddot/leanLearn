@@ -500,4 +500,31 @@ class VociServiceTest {
         assertEquals(1, vociService.update("u1", "1", withExamples(List.of())).sensePosition()); // still danke
         assertEquals(3, vociService.update("u1", "1", withTranslations("noun", "house")).sensePosition());
     }
+
+    @Test
+    void addExampleAppendsASentenceOnceAndKeepsTheRest() {
+        Voci voci = abc();
+
+        VociDTO added = vociService.addExample("u1", "1", "Abc on e.");
+        VociDTO again = vociService.addExample("u1", "1", "Abc on e.");
+
+        assertEquals(List.of("Abc on d.", "Abc on e."), added.examples());
+        assertEquals(List.of("Abc on d.", "Abc on e."), again.examples());
+        assertEquals(List.of("d", "e", "f"), texts(added));
+        assertEquals(3, added.level());
+        assertEquals("/abc/", voci.getIpa());
+    }
+
+    @Test
+    void addExampleRejectsAWordWithTheMostExamplesAndAnotherUsersWord() {
+        Voci voci = abc();
+        voci.setText("abc", "noun", List.copyOf(voci.getTranslations()),
+                Stream.iterate(0, i -> i + 1).limit(VociRequest.MAX_EXAMPLES).map(i -> "s" + i).toList());
+
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                () -> vociService.addExample("u1", "1", "one more")).getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
+                () -> vociService.addExample("u2", "1", "mine")).getStatusCode());
+        verify(vociRepository, never()).save(any(Voci.class));
+    }
 }

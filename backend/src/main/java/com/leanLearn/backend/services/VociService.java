@@ -151,6 +151,27 @@ public class VociService {
         return VociDTO.from(vociRepository.save(voci));
     }
 
+    /**
+     * Adds an example sentence after the word's others; a sentence the word has already is not added twice.
+     *
+     * @param sentence already stripped, see {@link com.leanLearn.backend.model.NewExampleRequest}
+     * @throws ResponseStatusException 400 if the word has the most examples a word may have
+     */
+    public VociDTO addExample(String userId, String id, String sentence) {
+        Voci voci = find(userId, id);
+        List<String> examples = new ArrayList<>(voci.getExamples());
+        if (examples.contains(sentence)) {
+            return VociDTO.from(voci);
+        }
+        if (examples.size() >= VociRequest.MAX_EXAMPLES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "A word has at most " + VociRequest.MAX_EXAMPLES + " examples");
+        }
+        examples.add(sentence);
+        voci.setText(voci.getOriginal(), voci.getPos(), List.copyOf(voci.getTranslations()), examples);
+        return VociDTO.from(vociRepository.save(voci));
+    }
+
     private static Translation copy(Translation translation) {
         return new Translation(translation.getText(), translation.getNote(), translation.getLabels());
     }

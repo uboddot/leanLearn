@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.leanLearn.backend.config.OpenApiConfig;
 import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.MergeRequest;
+import com.leanLearn.backend.model.NewExampleRequest;
 import com.leanLearn.backend.model.PracticeRequest;
 import com.leanLearn.backend.model.SplitDTO;
 import com.leanLearn.backend.model.SplitRequest;
@@ -148,6 +149,23 @@ public class VociController {
             @Parameter(description = "Id of the word that stays") @PathVariable String id,
             @Valid @RequestBody MergeRequest request) {
         return vociService.merge(userId, id, request.otherId());
+    }
+
+    @PostMapping("/{id}/examples")
+    @Operation(summary = "Add an example sentence to a word",
+            description = "Appends the sentence to the word's example sentences; one the word has already is not "
+                    + "added twice. Nothing else of the word changes.")
+    @ApiResponse(responseCode = "200", description = "The word with its example sentences",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = VociDTO.class)))
+    @ApiResponse(responseCode = "400", description = "The sentence is blank or longer than 500 characters, or the "
+            + "word has 20 examples already", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
+    @ApiResponse(responseCode = "404", description = "The user has no word with this id", content = @Content)
+    public VociDTO addExample(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
+            @Parameter(description = "Id of the word") @PathVariable String id,
+            @Valid @RequestBody NewExampleRequest request) {
+        return vociService.addExample(userId, id, request.sentence());
     }
 
     @PostMapping("/{id}/practice")

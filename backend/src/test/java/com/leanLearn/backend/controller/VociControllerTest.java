@@ -529,4 +529,30 @@ class VociControllerTest {
                         .content("{\"otherId\":\"9\"}"))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void addExamplePassesTheStrippedSentence() throws Exception {
+        when(vociService.addExample("u1", "1", "Danke schön!")).thenReturn(DANKE);
+
+        mockMvc.perform(post("/api/voci/1/examples")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sentence\":\"  Danke schön! \"}"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"id\":\"1\"}"));
+    }
+
+    @Test
+    void addExampleRejectsABlankOrTooLongSentence() throws Exception {
+        for (String body : List.of("{}", "{\"sentence\":\"  \"}",
+                "{\"sentence\":\"" + "s".repeat(VociRequest.MAX_EXAMPLE_LENGTH + 1) + "\"}")) {
+            mockMvc.perform(post("/api/voci/1/examples")
+                            .cookie(loginCookie())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(vociService, never()).addExample(any(), any(), any());
+    }
 }
