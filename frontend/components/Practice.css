@@ -236,6 +236,18 @@
   font-size: var(--text-small);
 }
 
+/* as in "Aurinko paistaa.": the sense's own sentence says which meaning is asked */
+.practice__sense-example {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.practice__sense-example strong {
+  color: var(--color-text);
+}
+
 .practice__other-senses {
   color: var(--color-text-muted);
   font-size: var(--text-small);
@@ -243,6 +255,7 @@
 }
 
 .practice__word-info:empty,
+.practice__sense-example:empty,
 .practice__other-senses:empty,
 .practice__grammar:empty {
   display: none;

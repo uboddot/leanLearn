@@ -177,8 +177,9 @@ const shareGrammar = (senses) =>
  *   lookup?: (lang: string, word: string) => Promise<object[]>,
  * }} [dictionary] for the forms of a word and for filling a word from the dictionary
  * @param {() => Date} [now] the current time, for the "added" groups
+ * @param {import("./WordEditModel.js").ExampleAi} [ai] for example sentences the AI suggests
  */
-export function createVociListModel(service, dictionary, now = () => new Date()) {
+export function createVociListModel(service, dictionary, now = () => new Date(), ai) {
   const vocis = new State([]);
   const error = new State(null);
   const sort = new State(SORTS[0].sort);
@@ -194,6 +195,7 @@ export function createVociListModel(service, dictionary, now = () => new Date())
       timeline.refresh();
     },
     dictionary,
+    ai,
   );
 
   const count = () => vocis.subscribe().length;
@@ -267,6 +269,26 @@ export function createVociListModel(service, dictionary, now = () => new Date())
     const first = allSenses(voci.original)[0];
     return first && first.id !== voci.id ? first : null;
   };
+
+  /**
+   * whether a sense needs an example sentence: practice tells the senses of a word apart by them, so each
+   * sense of a split word should have one
+   */
+  const needsExample = (voci) => isNumbered(voci) && (voci.examples ?? []).length === 0;
+  /** whether the AI can suggest example sentences for this user */
+  const canSuggestExamples = () => Boolean(ai?.available());
+
+  /** opens the editor of a sense with an empty sentence input to type the example into */
+  function addExampleTo(voci) {
+    edit.open(voci);
+    edit.addExample();
+  }
+
+  /** opens the editor of a sense and lets the AI suggest an example, to check before saving */
+  function suggestExampleFor(voci) {
+    edit.open(voci);
+    return edit.suggestExample();
+  }
 
   /** Splits a word into two senses, see SplitModel.js. Throws if the service fails. */
   async function split(id, positions) {
@@ -355,6 +377,10 @@ export function createVociListModel(service, dictionary, now = () => new Date())
     senseGrammar,
     canSplit,
     mergeTarget,
+    needsExample,
+    canSuggestExamples,
+    addExampleTo,
+    suggestExampleFor,
     openSplit: (voci) => splitter.open(voci),
     merge,
     splitter, // the split dialog, see SplitModel.js

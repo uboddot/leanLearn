@@ -219,6 +219,27 @@
   font-style: italic;
 }
 
+/* a sense without an example sentence, after a split: practice needs one to tell the senses apart */
+.word-card__example-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-s);
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-xs) var(--space-s);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.word-card__example-actions {
+  display: flex;
+  gap: var(--space-xs);
+  margin-left: calc(-1 * var(--space-s));
+}
+
 .word-card__actions {
   grid-column: 3;
   display: flex;

@@ -51,6 +51,24 @@ const action = (label, ariaLabel, onClick, modifier = "") =>
     label,
   );
 
+/** asks for an example sentence, which practice shows to tell the senses of a word apart */
+function ExampleHint({ model, voci, name }) {
+  return h(
+    "p",
+    { class: "word-card__example-hint" },
+    "Add an example sentence, so practice can tell the senses apart.",
+    h(
+      "span",
+      { class: "word-card__example-actions" },
+      action("Add example", `Add an example sentence to ${name}`, () => model.addExampleTo(voci)),
+      model.canSuggestExamples() &&
+        action("✨ Suggest", `Let the AI suggest an example sentence for ${name}`, () =>
+          model.suggestExampleFor(voci),
+        ),
+    ),
+  );
+}
+
 /**
  * one sense of a word: its number if the word has more, its own grammar if the senses differ in it, its
  * translations, level, first example and quiet actions
@@ -71,6 +89,7 @@ function Sense({ model, voci }) {
         h(GrammarLine, { class: "word-card__grammar", parts: model.senseGrammar(voci) }),
       h(Translations, { model, voci }),
       example && h("p", { class: "word-card__example", lang: "fi" }, example),
+      model.needsExample(voci) && h(ExampleHint, { model, voci, name }),
     ),
     h(
       "div",

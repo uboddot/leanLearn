@@ -171,9 +171,25 @@ function Card({ model }) {
       h("p", { class: "practice__word-info" }, () => [
         model.current()?.ipa && h("span", { class: "practice__ipa" }, model.current().ipa),
         model.currentPos() && h("em", { class: "practice__pos" }, model.currentPos()),
-        // which meaning is asked, when the word has more than one
-        model.currentSenseLabel() && h("span", { class: "practice__sense" }, model.currentSenseLabel()),
+        // which meaning is asked, when the word has more than one and the sense no example to say it
+        !model.currentSenseExample() &&
+          model.currentSenseLabel() &&
+          h("span", { class: "practice__sense" }, model.currentSenseLabel()),
       ]),
+      h("p", { class: "practice__sense-example" }, () => {
+        const parts = model.currentSenseExample();
+        return (
+          parts && [
+            "as in “",
+            h(
+              "span",
+              { lang: "fi" },
+              parts.map(({ text, bold }) => (bold ? h("strong", {}, text) : text)),
+            ),
+            "”",
+          ]
+        );
+      }),
       () =>
         model.noSentence() &&
         h("p", { class: "practice__hint" }, "No example sentence yet, add one with Edit word."),

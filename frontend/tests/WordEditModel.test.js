@@ -558,3 +558,90 @@ test("canFill needs a dictionary and a word", () => {
   model.original.update("kuusi");
   assert.equal(model.canFill(), true);
 });
+
+const paistaa = { id: "5", original: "paistaa", pos: "verb", translations: [{ text: "to shine" }], examples: [] };
+
+/** an editor for a user with AI features whose suggestions come from `suggest` */
+function suggester(suggest, available = () => true) {
+  return createWordEditor({ updateVoci: async (id, voci) => voci }, () => {}, () => {}, undefined, {
+    available,
+    suggestExample: suggest,
+  });
+}
+
+test("suggestExample puts the AI's sentence into a new input to check before saving", async () => {
+  const calls = [];
+  const model = suggester(async (lang, id) => {
+    calls.push([lang, id]);
+    return { sentence: "Aurinko paistaa.", translation: "The sun is shining." };
+  });
+  model.open(paistaa);
+  assert.equal(model.canSuggest(), true);
+
+  await model.suggestExample();
+
+  assert.deepEqual(calls, [["fi", "5"]]);
+  assert.deepEqual(
+    model.examples.peek().map((e) => e.peek()),
+    ["Aurinko paistaa."],
+  );
+  assert.deepEqual(model.suggestion.peek(), { sentence: "Aurinko paistaa.", translation: "The sun is shining." });
+  assert.equal(model.suggesting.peek(), false);
+
+  model.open(paistaa); // the suggestion was not saved
+  assert.deepEqual(model.examples.peek(), []);
+  assert.equal(model.suggestion.peek(), null);
+});
+
+test("suggestExample fills an empty sentence input instead of adding one", async () => {
+  const model = suggester(async () => ({ sentence: "Aurinko paistaa.", translation: "" }));
+  model.open({ ...paistaa, examples: ["Pullat paistuvat."] });
+  model.addExample();
+
+  await model.suggestExample();
+
+  assert.deepEqual(
+    model.examples.peek().map((e) => e.peek()),
+    ["Pullat paistuvat.", "Aurinko paistaa."],
+  );
+});
+
+test("canSuggest needs AI features, a saved word and room for a sentence", () => {
+  assert.equal(editor().canSuggest(), false); // no AI given
+
+  const off = suggester(async () => ({}), () => false);
+  off.open(paistaa);
+  assert.equal(off.canSuggest(), false);
+
+  const model = suggester(async () => ({}));
+  model.openNew();
+  assert.equal(model.canSuggest(), false); // not saved yet
+  model.open({ ...paistaa, examples: Array.from({ length: MAX_EXAMPLES }, (_, i) => `s${i}`) });
+  assert.equal(model.canSuggest(), false);
+});
+
+test("a failed suggestion explains itself and adds nothing", async () => {
+  const limit = Object.assign(new Error("Request failed: 429"), { status: 429 });
+  const model = suggester(async () => {
+    throw limit;
+  });
+  model.open(paistaa);
+
+  await model.suggestExample();
+
+  assert.equal(model.error.peek(), "You have used up today's AI requests. Try again tomorrow.");
+  assert.deepEqual(model.examples.peek(), []);
+  assert.equal(model.suggesting.peek(), false);
+});
+
+test("a suggestion that arrives after the editor closed is dropped", async () => {
+  let answer;
+  const model = suggester(() => new Promise((resolve) => (answer = resolve)));
+  model.open(paistaa);
+  const pending = model.suggestExample();
+  model.close();
+  answer({ sentence: "Aurinko paistaa.", translation: "" });
+  await pending;
+
+  assert.equal(model.suggestion.peek(), null);
+});

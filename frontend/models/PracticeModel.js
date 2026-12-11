@@ -71,8 +71,9 @@ export function highlight(sentence, word) {
  * }} [dictionary] for the forms of a word and for filling a word from the dictionary
  * @param {(items: object[]) => object[]} shuffle injectable for tests
  * @param {() => number} random in [0, 1), picks the sentence of a card; injectable for tests
+ * @param {import("./WordEditModel.js").ExampleAi} [ai] for example sentences the AI suggests in the editor
  */
-export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, random = Math.random) {
+export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, random = Math.random, ai) {
   const words = new State([]); // all words of the user, for the counts per level and the other senses
   const level = new State(null); // the level being practiced, null while choosing
   const queue = new State([]); // the words of the running session
@@ -95,6 +96,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     },
     undefined,
     dictionary,
+    ai,
   );
 
   /** "choose" | "practice" | "done" */
@@ -109,6 +111,17 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
   const currentSenseLabel = () => {
     const count = currentSenses().length;
     return count > 1 ? `sense ${senseNumber(words.subscribe(), current())} of ${count}` : "";
+  };
+  /**
+   * Which meaning a card of a word with several senses asks for, as the sense's first example sentence with
+   * the word in bold: `as in "Aurinko paistaa."`. Null for a word with one sense, a sense without examples
+   * (then the card says "sense 2 of 2") or a card that shows a sentence already.
+   * @returns {{text: string, bold: boolean}[] | null}
+   */
+  const currentSenseExample = () => {
+    const example = currentExamples()[0];
+    if (currentSenses().length < 2 || !example || cardSentence()) return null;
+    return highlight(example, current().original);
   };
   /** the main translations of the word's other senses, shown after the reveal so the answer is clear */
   const currentOtherSenses = () =>
@@ -287,6 +300,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     currentTranslation,
     currentFirstTranslation,
     currentSenseLabel,
+    currentSenseExample,
     currentOtherSenses,
     currentPos,
     currentGrammar,

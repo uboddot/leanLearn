@@ -14,6 +14,14 @@ const same = (a, b) => a.length === b.length && a.every((item, i) => item === b[
 /** the trimmed values of a list of States, without blank ones */
 const filled = (states) => states.map((s) => s.peek().trim()).filter((text) => text !== "");
 
+/** what a failed example suggestion tells the user, by HTTP status */
+const SUGGEST_ERRORS = {
+  403: "AI features are not enabled for your account.",
+  429: "You have used up today's AI requests. Try again tomorrow.",
+  502: "The AI could not write an example. Try again.",
+  503: "AI features are switched off on this server.",
+};
+
 /** compares translations by text, note and labels */
 const key = (t) => JSON.stringify([t.text, t.note ?? null, t.labels ?? []]);
 
@@ -28,6 +36,10 @@ const key = (t) => JSON.stringify([t.text, t.note ?? null, t.labels ?? []]);
  *   translations: {text: string, note: string | null, labels: string[]}[], examples: string[],
  * }} VociText
  * @typedef {{text: State, note: State, labels: string[]}} TranslationInput one row of translation inputs
+ * @typedef {{
+ *   available: () => boolean,
+ *   suggestExample: (lang: string, vociId: string) => Promise<{sentence: string, translation: string}>,
+ * }} ExampleAi for an example sentence the AI suggests; available says if the user may use AI features
  * @param {{
  *   updateVoci: (id: string, voci: VociText) => Promise<object>,
  *   createVoci?: (voci: VociText) => Promise<object>,
@@ -35,8 +47,9 @@ const key = (t) => JSON.stringify([t.text, t.note ?? null, t.labels ?? []]);
  * @param {(updated: object) => void} onSaved puts the saved word into the owner's lists
  * @param {(created: object) => void} [onCreated] puts a word added with openNew() into the owner's lists
  * @param {{lookup: (lang: string, word: string) => Promise<object[]>}} [dictionary] for "Fill from dictionary"
+ * @param {ExampleAi} [ai] for an example sentence the AI suggests
  */
-export function createWordEditor(service, onSaved, onCreated = () => {}, dictionary) {
+export function createWordEditor(service, onSaved, onCreated = () => {}, dictionary, ai) {
   const editing = new State(null); // the word being edited, NEW_WORD while adding one, or null
   const original = new State("");
   const pos = new State("");
@@ -47,6 +60,8 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
   const examples = new State([]);
   const busy = new State(false);
   const filling = new State(false);
+  const suggesting = new State(false);
+  const suggestion = new State(null); // {sentence, translation} the AI suggested last, until the editor opens again
   const error = new State(null);
 
   const canSave = () =>
@@ -84,6 +99,9 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
   /** whether there is a pronunciation or grammar to show and clear */
   const hasDictionaryInfo = () => ipa.subscribe() !== null || grammarParts().length > 0;
   const canFill = () => Boolean(dictionary) && !filling.subscribe() && original.subscribe().trim() !== "";
+  /** whether the AI can suggest an example: for a saved word, for users with AI features, with room left */
+  const canSuggest = () =>
+    Boolean(ai?.available()) && !isNew() && editing.subscribe() !== null && !suggesting.subscribe() && canAddExample();
   /** @param {TranslationInput} translation @returns {string} its labels for display, "" if none */
   const labelsOf = (translation) => translation.labels.join(", ");
 
@@ -102,6 +120,7 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
     grammar.update(voci.grammar ?? null);
     translations.update((list.length > 0 ? list : [{ text: "" }]).map(inputOf));
     examples.update((voci.examples ?? []).map((sentence) => new State(sentence)));
+    suggestion.update(null);
     error.update(null);
     editing.update(voci);
   }
@@ -178,6 +197,29 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
     }
   }
 
+  /**
+   * Lets the AI write an example sentence for the saved word, in contrast to its other senses. It goes into
+   * the first empty sentence input, or a new one, so it can be changed before saving.
+   */
+  async function suggestExample() {
+    if (!canSuggest()) return;
+    const voci = editing.peek();
+    suggesting.update(true);
+    try {
+      const suggested = await ai.suggestExample(LANG, voci.id);
+      if (editing.peek() !== voci) return; // closed or another word opened meanwhile
+      const empty = examples.peek().find((e) => e.peek().trim() === "");
+      if (empty) empty.update(suggested.sentence);
+      else examples.update([...examples.peek(), new State(suggested.sentence)]);
+      suggestion.update(suggested);
+      error.update(null);
+    } catch (e) {
+      error.update(SUGGEST_ERRORS[e.status] ?? e.message);
+    } finally {
+      suggesting.update(false);
+    }
+  }
+
   /** removes the pronunciation and grammar, e.g. when the dictionary found the wrong word */
   function clearDictionaryInfo() {
     ipa.update(null);
@@ -237,6 +279,8 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
     examples,
     busy,
     filling,
+    suggesting,
+    suggestion,
     error,
     canSave,
     canAddTranslation,
@@ -248,6 +292,7 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
     grammarParts,
     hasDictionaryInfo,
     canFill,
+    canSuggest,
     labelsOf,
     open,
     openNew,
@@ -258,6 +303,7 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
     addExample,
     removeExample,
     fillFromDictionary,
+    suggestExample,
     clearDictionaryInfo,
     save,
   };

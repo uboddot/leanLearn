@@ -201,15 +201,48 @@ export function EditDialog({ editor }) {
             ),
           ),
         h(
-          "button",
-          {
-            type: "button",
-            class: "button button--quiet edit-dialog__add",
-            disabled: () => !editor.canAddExample(),
-            onClick: editor.addExample,
-          },
-          "+ Add example",
+          "div",
+          { class: "edit-dialog__example-actions" },
+          h(
+            "button",
+            {
+              type: "button",
+              class: "button button--quiet edit-dialog__add",
+              disabled: () => !editor.canAddExample(),
+              onClick: editor.addExample,
+            },
+            "+ Add example",
+          ),
+          // only for saved words of users with AI features; it stays while the AI writes
+          () =>
+            (editor.canSuggest() || editor.suggesting.subscribe()) &&
+            h(
+              "button",
+              {
+                type: "button",
+                class: "button button--quiet edit-dialog__suggest",
+                disabled: () => !editor.canSuggest(),
+                onClick: editor.suggestExample,
+              },
+              () => (editor.suggesting.subscribe() ? "Writing…" : "✨ Suggest with AI"),
+            ),
         ),
+        // the translation helps to check the suggestion before saving it
+        () => {
+          const suggested = editor.suggestion.subscribe();
+          return (
+            suggested?.translation &&
+            h(
+              "p",
+              { class: "edit-dialog__suggestion" },
+              "Suggested: “",
+              h("span", { lang: "fi" }, suggested.sentence),
+              "” means “",
+              suggested.translation,
+              "”",
+            )
+          );
+        },
       ),
       h(
         "div",

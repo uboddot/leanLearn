@@ -602,3 +602,38 @@ test("merge replaces the word, drops the other sense and keeps an error on failu
   assert.equal(offline.error.peek(), "offline");
   assert.equal(offline.vocis.peek().length, 3);
 });
+
+test("each sense of a split word needs an example; the editor opens to add or suggest one", async () => {
+  const list = senses();
+  list[2] = { ...list[2], examples: ["Abc on d."] };
+  const suggested = [];
+  const model = createVociListModel({ getVocis: async () => list }, undefined, undefined, {
+    available: () => true,
+    suggestExample: async (lang, id) => {
+      suggested.push(id);
+      return { sentence: "Abc on f.", translation: "" };
+    },
+  });
+  await model.load();
+  const [second, aamu, first] = model.vocis.peek();
+
+  assert.equal(model.needsExample(second), true);
+  assert.equal(model.needsExample(first), false); // has one
+  assert.equal(model.needsExample(aamu), false); // only one sense
+  assert.equal(model.canSuggestExamples(), true);
+
+  model.addExampleTo(second);
+  assert.equal(model.edit.editing.peek(), second);
+  assert.deepEqual(
+    model.edit.examples.peek().map((e) => e.peek()),
+    [""],
+  );
+
+  await model.suggestExampleFor(second);
+  assert.deepEqual(suggested, ["x"]);
+  assert.deepEqual(
+    model.edit.examples.peek().map((e) => e.peek()),
+    ["Abc on f."],
+  );
+  assert.equal(createVociListModel({}).canSuggestExamples(), false);
+});
