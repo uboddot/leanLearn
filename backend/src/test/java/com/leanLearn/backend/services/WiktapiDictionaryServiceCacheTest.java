@@ -90,6 +90,8 @@ class WiktapiDictionaryServiceCacheTest {
                 .andRespond(withSuccess(WiktapiDictionaryServiceTest.HASSU_FORMS, MediaType.APPLICATION_JSON));
         server.expect(once(), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/hassu/definitions?lang=fi"))
                 .andRespond(withSuccess(WiktapiDictionaryServiceTest.HASSU_DEFINITIONS, MediaType.APPLICATION_JSON));
+        server.expect(once(), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/hassu?lang=fi"))
+                .andRespond(withResourceNotFound()); // the IPA of the lemma; its forms are reused for the grammar
 
         var first = dictionaryService.lookup("fi", "hassulta", "u1");
         var second = dictionaryService.lookup("fi", "hassulta", "u2");
@@ -108,6 +110,8 @@ class WiktapiDictionaryServiceCacheTest {
                 .andRespond(withSuccess(WiktapiDictionaryServiceTest.HASSU_FORMS, MediaType.APPLICATION_JSON));
         server.expect(once(), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/hassu/definitions?lang=fi"))
                 .andRespond(withSuccess(WiktapiDictionaryServiceTest.HASSU_DEFINITIONS, MediaType.APPLICATION_JSON));
+        server.expect(once(), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/hassu?lang=fi"))
+                .andRespond(withResourceNotFound()); // the IPA of the lemma; its forms are reused for the grammar
 
         assertThat(dictionaryService.lookup("fi", "hassulta", "u1")).isNotEmpty();
         assertThat(dictionaryService.lookup("fi", "hassulta", null)).isEmpty();
@@ -120,6 +124,10 @@ class WiktapiDictionaryServiceCacheTest {
                 .andRespond(withSuccess(WiktapiDictionaryServiceTest.TALOON, MediaType.APPLICATION_JSON));
         server.expect(once(), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/talo/definitions?lang=fi"))
                 .andRespond(withSuccess(WiktapiDictionaryServiceTest.TALO_DEFINITIONS, MediaType.APPLICATION_JSON));
+        server.expect(once(), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/talo?lang=fi"))
+                .andRespond(withResourceNotFound());
+        server.expect(once(), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/talo/forms?lang=fi"))
+                .andRespond(withResourceNotFound());
 
         var first = dictionaryService.lookup("fi", "taloon", null);
         var second = dictionaryService.lookup("fi", "taloon", null);

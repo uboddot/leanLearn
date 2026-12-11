@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.leanLearn.backend.model.GrammarDTO;
 import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.Translation;
@@ -315,5 +316,46 @@ class VociServiceTest {
                 () -> vociService.practice("u2", "1", PracticeResult.KNOWN));
 
         assertEquals(HttpStatus.NOT_FOUND, e.getStatusCode());
+    }
+
+    private static final GrammarDTO TALO_GRAMMAR = new GrammarDTO(1, null, null, null, "talon", "taloa", "taloja");
+
+    private static VociRequest fromDictionary(GrammarDTO grammar, TranslationRequest... translations) {
+        return new VociRequest("talo", "noun", List.of(translations), List.of(), " /ˈtɑlo/ ", grammar);
+    }
+
+    @Test
+    void createStoresIpaGrammarAndTheNotesAndLabelsOfTheTranslations() {
+        VociDTO created = vociService.create("u1", fromDictionary(TALO_GRAMMAR,
+                new TranslationRequest(" house ", " building ", List.of("informal", " colloquial ")),
+                new TranslationRequest("home", "  ", null)));
+
+        assertEquals("/ˈtɑlo/", created.ipa());
+        assertEquals(TALO_GRAMMAR, created.grammar());
+        assertEquals(List.of(new TranslationDTO("house", "building", List.of("informal", "colloquial")),
+                new TranslationDTO("home", null, List.of())), created.translations());
+    }
+
+    @Test
+    void updateReplacesOrClearsIpaAndGrammar() {
+        Voci voci = wordAtLevel(2);
+
+        VociDTO filled = vociService.update("u1", "1", fromDictionary(TALO_GRAMMAR, new TranslationRequest("house")));
+        assertEquals(TALO_GRAMMAR, filled.grammar());
+        assertEquals("/ˈtɑlo/", voci.getIpa());
+
+        VociDTO cleared = vociService.update("u1", "1", withTranslations("noun", "house"));
+        assertNull(cleared.ipa());
+        assertNull(cleared.grammar());
+        assertNull(voci.getGrammar());
+        assertEquals(2, cleared.level());
+    }
+
+    @Test
+    void grammarThatKnowsNothingIsStoredAsNone() {
+        VociDTO created = vociService.create("u1", fromDictionary(new GrammarDTO(null, null, " ", null, null, null, null),
+                new TranslationRequest("house")));
+
+        assertNull(created.grammar());
     }
 }

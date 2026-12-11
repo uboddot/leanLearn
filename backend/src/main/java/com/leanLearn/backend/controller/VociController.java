@@ -74,7 +74,7 @@ public class VociController {
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = VociDTO.class)))
     @ApiResponse(responseCode = "400", description = "Original is blank, there is no translation or more than 20, "
-            + "a translation is blank, or a value is too long",
+            + "a translation is blank, a label has a comma, the grammar is out of range, or a value is too long",
             content = @Content)
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
     public VociDTO create(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
@@ -84,14 +84,14 @@ public class VociController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Edit a word",
-            description = "Replaces the original, part of speech, translations and examples of the word with the "
-                    + "given id. The translations are stored in the given order, so this also reorders them. Its "
-                    + "level stays.")
+            description = "Replaces the original, part of speech, IPA, grammar, translations and examples of the "
+                    + "word with the given id; a missing IPA or grammar clears it. The translations are stored in the "
+                    + "given order, so this also reorders them. Its level stays.")
     @ApiResponse(responseCode = "200", description = "The edited word",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = VociDTO.class)))
     @ApiResponse(responseCode = "400", description = "Original is blank, there is no translation or more than 20, "
-            + "a translation is blank, or a value is too long",
+            + "a translation is blank, a label has a comma, the grammar is out of range, or a value is too long",
             content = @Content)
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
     @ApiResponse(responseCode = "404", description = "The user has no word with this id", content = @Content)

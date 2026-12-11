@@ -46,7 +46,9 @@ public class DictionaryController {
                     + "e.g. fi/taloon gives the illative singular of talo (house). For users with AI features, an LLM "
                     + "guesses the dictionary form of words without an entry of their own (e.g. fi/hassulta); a guess "
                     + "counts only if the word is one of its forms, and counts against the user's daily LLM limit. "
-                    + "Results are cached.")
+                    + "Each meaning is split into a short translation, its note and usage labels. Each entry has the "
+                    + "lemma's IPA and, for Finnish, its grammar (Kotus type, verb group, stem and past participle, "
+                    + "or genitive, partitive and plural partitive); both are null if unknown. Results are cached.")
     @ApiResponse(responseCode = "200", description = "Matching entries; empty if the word is unknown",
             content = @Content(mediaType = "application/json",
                     array = @ArraySchema(schema = @Schema(implementation = DictionaryEntryDTO.class))))

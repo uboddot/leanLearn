@@ -7,6 +7,7 @@ import java.util.List;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -29,6 +30,10 @@ public class Voci {
     private String original;
     @Column(length = 20)
     private String pos;
+    @Column(length = 100)
+    private String ipa;
+    @Embedded
+    private Grammar grammar;
     private int level;
     private Instant levelChangedAt;
     private Instant createdAt;
@@ -92,6 +97,27 @@ public class Voci {
 
     public List<String> getExamples() {
         return examples;
+    }
+
+    /** The pronunciation in IPA, or null. */
+    public String getIpa() {
+        return ipa;
+    }
+
+    /** The grammar, or null if none is known. */
+    public Grammar getGrammar() {
+        return grammar;
+    }
+
+    /**
+     * Sets how the word is pronounced and inflected, as the dictionary shows it.
+     *
+     * @param ipa the pronunciation, or null
+     * @param grammar the grammar, or null
+     */
+    public void setDictionaryInfo(String ipa, Grammar grammar) {
+        this.ipa = ipa;
+        this.grammar = grammar;
     }
 
     public void setText(String original, String pos, List<Translation> translations, List<String> examples) {

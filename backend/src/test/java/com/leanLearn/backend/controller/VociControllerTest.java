@@ -29,6 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
+import com.leanLearn.backend.model.GrammarDTO;
 import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.TranslationDTO;
@@ -47,7 +48,7 @@ class VociControllerTest {
 
     private static final Instant AT = Instant.parse("2026-12-09T12:00:00Z");
     private static final List<TranslationDTO> KIITOS = List.of(new TranslationDTO("kiitos"));
-    private static final VociDTO DANKE = new VociDTO("1", "danke", null, KIITOS, 1, AT, List.of(), AT);
+    private static final VociDTO DANKE = new VociDTO("1", "danke", null, null, null, KIITOS, 1, AT, List.of(), AT);
     private static final String KIITOS_JSON = "\"translations\":[{\"text\":\"kiitos\"}]";
     private static final String DANKE_JSON = "{\"id\":\"1\",\"original\":\"danke\",\"pos\":null," + KIITOS_JSON + ","
             + "\"level\":1,\"levelChangedAt\":\"2026-12-09T12:00:00Z\",\"examples\":[],"
@@ -133,7 +134,7 @@ class VociControllerTest {
     @Test
     void updateReturnsEditedWord() throws Exception {
         when(vociService.update("u1", "1", new VociRequest("danke", "kiitos")))
-                .thenReturn(new VociDTO("1", "danke", null, KIITOS, 3, AT, List.of(), AT));
+                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 3, AT, List.of(), AT));
 
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
@@ -148,7 +149,7 @@ class VociControllerTest {
         List<String> examples = List.of("Danke schön!", "Nein, danke.");
         when(vociService.update("u1", "1",
                 new VociRequest("danke", null, List.of(new TranslationRequest("kiitos")), examples)))
-                .thenReturn(new VociDTO("1", "danke", null, KIITOS, 1, AT, examples, AT));
+                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 1, AT, examples, AT));
 
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
@@ -266,7 +267,7 @@ class VociControllerTest {
     void createPassesTheTranslationsInOrderAndThePos() throws Exception {
         VociRequest request = new VociRequest("talo", "noun",
                 List.of(new TranslationRequest("house"), new TranslationRequest("building")), List.of());
-        VociDTO talo = new VociDTO("2", "talo", "noun",
+        VociDTO talo = new VociDTO("2", "talo", "noun", null, null,
                 List.of(new TranslationDTO("house"), new TranslationDTO("building")), 1, AT, List.of(), AT);
         when(vociService.create("u1", request)).thenReturn(talo);
 
@@ -329,7 +330,7 @@ class VociControllerTest {
     @Test
     void practiceReturnsTheUpdatedWord() throws Exception {
         when(vociService.practice("u1", "1", PracticeResult.KNOWN))
-                .thenReturn(new VociDTO("1", "danke", null, KIITOS, 2, AT, List.of(), AT));
+                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 2, AT, List.of(), AT));
 
         mockMvc.perform(post("/api/voci/1/practice")
                         .cookie(loginCookie())
@@ -381,5 +382,72 @@ class VociControllerTest {
                 .andExpect(status().isUnauthorized());
 
         verify(vociService, never()).practice(any(), any(), any());
+    }
+
+    @Test
+    void createPassesIpaGrammarNotesAndLabels() throws Exception {
+        GrammarDTO grammar = new GrammarDTO(67, 3, "tule", "tullut", null, null, null);
+        VociRequest request = new VociRequest("tulla", "verb",
+                List.of(new TranslationRequest("to come", null, List.of("intransitive")),
+                        new TranslationRequest("to become", "with elative", List.of("colloquial"))),
+                List.of(), "/ˈtulːɑˣ/", grammar);
+        VociDTO tulla = new VociDTO("3", "tulla", "verb", "/ˈtulːɑˣ/", grammar,
+                List.of(new TranslationDTO("to come", null, List.of("intransitive")),
+                        new TranslationDTO("to become", "with elative", List.of("colloquial"))),
+                1, AT, List.of(), AT);
+        when(vociService.create("u1", request)).thenReturn(tulla);
+
+        mockMvc.perform(post("/api/voci")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"original":"tulla","pos":"verb","ipa":"/ˈtulːɑˣ/",
+                                "grammar":{"kotusType":67,"verbGroup":3,"stem":"tule","pastParticiple":"tullut"},
+                                "translations":[{"text":"to come","labels":["intransitive"]},
+                                {"text":"to become","note":"with elative","labels":["colloquial"]}]}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(content().json("""
+                        {"ipa":"/ˈtulːɑˣ/","grammar":{"kotusType":67,"verbGroup":3,"stem":"tule"},
+                        "translations":[{"text":"to come","note":null,"labels":["intransitive"]},
+                        {"text":"to become","note":"with elative","labels":["colloquial"]}]}
+                        """));
+    }
+
+    @Test
+    void updateRejectsInvalidGrammar() throws Exception {
+        for (String grammar : List.of("{\"kotusType\":100}", "{\"kotusType\":0}", "{\"verbGroup\":7}",
+                "{\"genitive\":\"" + "n".repeat(GrammarDTO.MAX_FORM_LENGTH + 1) + "\"}")) {
+            mockMvc.perform(put("/api/voci/1")
+                            .cookie(loginCookie())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"original\":\"danke\"," + KIITOS_JSON + ",\"grammar\":" + grammar + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(vociService, never()).update(any(), any(), any());
+    }
+
+    @Test
+    void updateRejectsInvalidIpaNotesAndLabels() throws Exception {
+        String tooManyLabels = String.join(",", Collections.nCopies(TranslationRequest.MAX_LABELS + 1, "\"rare\""));
+        for (String body : List.of(
+                "{\"original\":\"danke\",\"ipa\":\"" + "i".repeat(VociRequest.MAX_IPA_LENGTH + 1) + "\"," + KIITOS_JSON
+                        + "}",
+                "{\"original\":\"danke\",\"translations\":[{\"text\":\"kiitos\",\"note\":\"" + "n".repeat(256)
+                        + "\"}]}",
+                "{\"original\":\"danke\",\"translations\":[{\"text\":\"kiitos\",\"labels\":[\"a, b\"]}]}",
+                "{\"original\":\"danke\",\"translations\":[{\"text\":\"kiitos\",\"labels\":[\" \"]}]}",
+                "{\"original\":\"danke\",\"translations\":[{\"text\":\"kiitos\",\"labels\":[" + tooManyLabels + "]}]}",
+                "{\"original\":\"danke\",\"translations\":[{\"text\":\"kiitos\",\"labels\":[\""
+                        + "l".repeat(TranslationRequest.MAX_LABEL_LENGTH + 1) + "\"]}]}")) {
+            mockMvc.perform(put("/api/voci/1")
+                            .cookie(loginCookie())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(vociService, never()).update(any(), any(), any());
     }
 }

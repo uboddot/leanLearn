@@ -25,17 +25,23 @@ public record VociRequest(
                 arraySchema = @Schema(description = "Example sentences in their order, optional"),
                 maxItems = VociRequest.MAX_EXAMPLES)
         @Size(max = VociRequest.MAX_EXAMPLES)
-        List<@NotBlank @Size(max = VociRequest.MAX_EXAMPLE_LENGTH) String> examples) {
+        List<@NotBlank @Size(max = VociRequest.MAX_EXAMPLE_LENGTH) String> examples,
+        @Schema(description = "Pronunciation in IPA, optional; usually taken from the dictionary",
+                example = "/ˈtɑlo/")
+        @Size(max = VociRequest.MAX_IPA_LENGTH) String ipa,
+        @Schema(description = "Grammar, optional; usually taken from the dictionary") @Valid GrammarDTO grammar) {
 
     public static final int MAX_POS_LENGTH = 20;
     public static final int MAX_TRANSLATIONS = 20;
     public static final int MAX_EXAMPLES = 20;
     public static final int MAX_EXAMPLE_LENGTH = 500;
+    public static final int MAX_IPA_LENGTH = 100;
 
     /**
      * Strips every value before it is validated, so {@code @NotBlank} sees what gets stored: a value of only
-     * Unicode spaces (e.g. U+3000) becomes blank and is rejected. A blank part of speech means none. Missing
-     * examples mean none; a null sentence stays null for {@code @NotBlank} to reject.
+     * Unicode spaces (e.g. U+3000) becomes blank and is rejected. A blank part of speech or IPA means none, and so
+     * does a grammar that knows nothing. Missing examples mean none; a null sentence stays null for
+     * {@code @NotBlank} to reject.
      */
     public VociRequest {
         original = strip(original);
@@ -44,10 +50,17 @@ public record VociRequest(
             pos = null;
         }
         examples = examples == null ? List.of() : examples.stream().map(VociRequest::strip).toList();
+        ipa = ipa == null || ipa.isBlank() ? null : ipa.strip();
+        grammar = grammar == null ? null : grammar.orNull();
     }
 
     private static String strip(String value) {
         return value == null ? null : value.strip();
+    }
+
+    /** A word without pronunciation and grammar. */
+    public VociRequest(String original, String pos, List<TranslationRequest> translations, List<String> examples) {
+        this(original, pos, translations, examples, null, null);
     }
 
     /** A word with one translation, no part of speech and no example sentences. */

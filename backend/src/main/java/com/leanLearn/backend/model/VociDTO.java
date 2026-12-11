@@ -11,6 +11,8 @@ public record VociDTO(
         String id,
         String original,
         @Schema(description = "Part of speech, e.g. noun or verb, or null", example = "noun") String pos,
+        @Schema(description = "Pronunciation in IPA, or null", example = "/ˈtɑlo/", nullable = true) String ipa,
+        @Schema(description = "Grammar as the dictionary shows it, or null", nullable = true) GrammarDTO grammar,
         @ArraySchema(arraySchema = @Schema(description = "Translations in the user's order, the first is the main "
                 + "one. Never empty."))
         List<TranslationDTO> translations,
@@ -20,7 +22,8 @@ public record VociDTO(
         @Schema(description = "When the word was added") Instant createdAt) {
 
     public static VociDTO from(Voci voci) {
-        return new VociDTO(voci.getId(), voci.getOriginal(), voci.getPos(),
+        return new VociDTO(voci.getId(), voci.getOriginal(), voci.getPos(), voci.getIpa(),
+                voci.getGrammar() == null ? null : voci.getGrammar().toDTO(),
                 voci.getTranslations().stream().map(TranslationDTO::from).toList(), voci.getLevel(),
                 voci.getLevelChangedAt(), List.copyOf(voci.getExamples()), voci.getCreatedAt());
     }

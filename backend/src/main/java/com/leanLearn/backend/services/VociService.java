@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.leanLearn.backend.model.Grammar;
 import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.Voci;
@@ -45,20 +46,23 @@ public class VociService {
     /** The request's values are already stripped, see {@link VociRequest}. Records level 1 as its first level. */
     public VociDTO create(String userId, VociRequest request) {
         Instant now = Instant.now();
-        Voci voci = vociRepository.save(new Voci(userId, request.original(), request.pos(),
-                request.toTranslations(), request.examples(), now));
+        Voci voci = new Voci(userId, request.original(), request.pos(),
+                request.toTranslations(), request.examples(), now);
+        voci.setDictionaryInfo(request.ipa(), Grammar.from(request.grammar()));
+        voci = vociRepository.save(voci);
         levelChangeRepository.save(new VociLevelChange(voci.getId(), voci.getLevel(), now));
         return VociDTO.from(voci);
     }
 
     /**
-     * Changes the text, part of speech, translations and example sentences of a word. The translations are stored
-     * in the request's order, so reordering them is an update too. Its level is kept: fixing a typo is not
-     * forgetting the word.
+     * Changes the text, part of speech, pronunciation, grammar, translations and example sentences of a word. The
+     * translations are stored in the request's order, so reordering them is an update too. Its level is kept: fixing
+     * a typo is not forgetting the word.
      */
     public VociDTO update(String userId, String id, VociRequest request) {
         Voci voci = find(userId, id);
         voci.setText(request.original(), request.pos(), request.toTranslations(), request.examples());
+        voci.setDictionaryInfo(request.ipa(), Grammar.from(request.grammar()));
         return VociDTO.from(vociRepository.save(voci));
     }
 
