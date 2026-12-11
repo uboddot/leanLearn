@@ -39,31 +39,96 @@ test("canSplit needs at least one ticked and one left", () => {
   assert.equal(model.canSplit(), true);
 });
 
-test("save sends the ticked positions in order and closes", async () => {
+const source = { id: "1", original: "abc", translations: [{ text: "d" }], examples: ["Abc on d."] };
+const created = { id: "2", original: "abc", translations: [{ text: "e" }, { text: "f" }], examples: [] };
+
+/** a split model whose split answers with the two senses, and whose drafts save into `saved` */
+function splitter(calls = [], saved = [], addExample = async (id, sentence) => ({ id, sentence })) {
+  return createSplitModel(
+    async (id, positions) => {
+      calls.push([id, positions]);
+      return { source, created };
+    },
+    { addExample, onSaved: (voci) => saved.push(voci) },
+  );
+}
+
+test("next splits with the ticked positions in order and goes on to the example sentences", async () => {
   const calls = [];
-  const model = createSplitModel(async (id, positions) => calls.push([id, positions]));
+  const model = splitter(calls);
   model.open(abc);
   model.toggle(2);
   model.toggle(1);
 
-  await model.save();
+  await model.next();
 
   assert.deepEqual(calls, [["1", [1, 2]]]);
-  assert.equal(model.editing.peek(), null);
+  assert.equal(model.isChoosing(), false);
+  const [kept, moved] = model.drafts.peek();
+  assert.equal(kept.voci, source);
+  assert.equal(kept.meaning, "d");
+  assert.equal(kept.existing, "Abc on d.");
+  assert.equal(moved.meaning, "e");
+  assert.equal(moved.existing, null);
   assert.equal(model.busy.peek(), false);
 });
 
-test("save does nothing while it cannot split", async () => {
-  let called = false;
-  const model = createSplitModel(async () => {
-    called = true;
+test("saveExamples adds the typed sentences to their senses and closes", async () => {
+  const added = [];
+  const saved = [];
+  const model = splitter([], saved, async (id, sentence) => {
+    added.push([id, sentence]);
+    return { id };
   });
   model.open(abc);
+  model.toggle(2);
+  await model.next();
+  assert.equal(model.canSaveExamples(), false); // nothing typed
 
-  await model.save();
+  model.drafts.peek()[1].sentence.update(" Abc on f. ");
+  assert.equal(model.canSaveExamples(), true);
+  await model.saveExamples();
 
-  assert.equal(called, false);
+  assert.deepEqual(added, [["2", "Abc on f."]]); // the empty one is skipped
+  assert.deepEqual(saved, [{ id: "2" }]);
+  assert.equal(model.editing.peek(), null);
+  assert.equal(model.isChoosing(), true);
+});
+
+test("a failed sentence keeps the dialog open with its error", async () => {
+  const model = splitter([], [], async () => {
+    throw new Error("offline");
+  });
+  model.open(abc);
+  model.toggle(0);
+  await model.next();
+  model.drafts.peek()[0].sentence.update("Abc on e.");
+
+  await model.saveExamples();
+
   assert.equal(model.editing.peek(), abc);
+  assert.equal(model.drafts.peek()[0].error.peek(), "offline");
+  assert.equal(model.busy.peek(), false);
+});
+
+test("without example drafts next splits and closes", async () => {
+  const model = createSplitModel(async () => ({ source, created }));
+  model.open(abc);
+  model.toggle(1);
+  await model.next();
+  assert.equal(model.editing.peek(), null);
+});
+
+test("next does nothing while it cannot split", async () => {
+  const calls = [];
+  const model = splitter(calls);
+  model.open(abc);
+
+  await model.next();
+
+  assert.deepEqual(calls, []);
+  assert.equal(model.editing.peek(), abc);
+  assert.equal(model.isChoosing(), true);
 });
 
 test("a failed split keeps the dialog open with the error; open clears it and the ticks", async () => {
@@ -73,10 +138,11 @@ test("a failed split keeps the dialog open with the error; open clears it and th
   model.open(abc);
   model.toggle(1);
 
-  await model.save();
+  await model.next();
 
   assert.equal(model.error.peek(), "offline");
   assert.equal(model.editing.peek(), abc);
+  assert.equal(model.isChoosing(), true);
   assert.equal(model.busy.peek(), false);
 
   model.open(abc);

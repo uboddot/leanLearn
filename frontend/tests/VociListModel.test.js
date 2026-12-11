@@ -561,7 +561,7 @@ test("split replaces the word, adds the new sense and refreshes the timeline", a
   model.openSplit(abc);
   model.splitter.toggle(2);
 
-  await model.splitter.save();
+  await model.splitter.next();
 
   assert.deepEqual(calls, [["1", [2]]]);
   assert.deepEqual(
@@ -571,7 +571,11 @@ test("split replaces the word, adds the new sense and refreshes the timeline", a
       ["2", ["f"]],
     ],
   );
-  assert.equal(model.splitter.editing.peek(), null);
+  assert.equal(model.splitter.isChoosing(), false); // on to the example sentences of both senses
+  assert.deepEqual(
+    model.splitter.drafts.peek().map((d) => d.voci.id),
+    ["1", "2"],
+  );
   assert.equal(timelineLoads, 2);
 });
 
@@ -603,17 +607,23 @@ test("merge replaces the word, drops the other sense and keeps an error on failu
   assert.equal(offline.vocis.peek().length, 3);
 });
 
-test("each sense of a split word needs an example; the editor opens to add or suggest one", async () => {
+
+test("each sense of a split word needs an example, added right in its card", async () => {
   const list = senses();
   list[2] = { ...list[2], examples: ["Abc on d."] };
-  const suggested = [];
-  const model = createVociListModel({ getVocis: async () => list }, undefined, undefined, {
-    available: () => true,
-    suggestExample: async (lang, id) => {
-      suggested.push(id);
-      return { sentence: "Abc on f.", translation: "" };
+  const added = [];
+  const model = createVociListModel(
+    {
+      getVocis: async () => list,
+      addExample: async (id, sentence) => {
+        added.push([id, sentence]);
+        return { ...list.find((v) => v.id === id), examples: [sentence] };
+      },
     },
-  });
+    undefined,
+    undefined,
+    { available: () => true, suggestExample: async () => ({ sentence: "Abc on f.", translation: "Abc is f." }) },
+  );
   await model.load();
   const [second, aamu, first] = model.vocis.peek();
 
@@ -623,17 +633,20 @@ test("each sense of a split word needs an example; the editor opens to add or su
   assert.equal(model.canSuggestExamples(), true);
 
   model.addExampleTo(second);
-  assert.equal(model.edit.editing.peek(), second);
-  assert.deepEqual(
-    model.edit.examples.peek().map((e) => e.peek()),
-    [""],
-  );
+  assert.equal(model.edit.editing.peek(), null); // not the whole editor
+  const draft = model.draftFor(second);
+  assert.equal(draft.meaning, "f");
+  assert.equal(model.draftFor(first), null);
 
-  await model.suggestExampleFor(second);
-  assert.deepEqual(suggested, ["x"]);
-  assert.deepEqual(
-    model.edit.examples.peek().map((e) => e.peek()),
-    ["Abc on f."],
-  );
+  draft.sentence.update("Abc on f!");
+  await model.saveDraft();
+  assert.deepEqual(added, [["x", "Abc on f!"]]);
+  assert.equal(model.draftFor(second), null);
+  assert.equal(model.needsExample(model.vocis.peek()[0]), false);
+
+  await model.suggestExampleFor(first);
+  assert.equal(model.draftFor(first).sentence.peek(), "Abc on f.");
+  model.closeDraft();
+  assert.equal(model.draftFor(first), null);
   assert.equal(createVociListModel({}).canSuggestExamples(), false);
 });

@@ -82,6 +82,39 @@
   color: var(--color-danger);
 }
 
+.split-dialog__error:empty {
+  display: none;
+}
+
+/* step 2: the two senses, each with its example sentence */
+.split-dialog__senses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.split-dialog__sense::marker {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.split-dialog__meaning {
+  margin: 0 0 var(--space-xs);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* the sense's own first example, if it has one already */
+.split-dialog__existing {
+  margin: 0 0 var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
 /* phone: a sheet that slides up from the bottom, like the edit dialog */
 @media (max-width: 40rem) {
   .split-dialog {

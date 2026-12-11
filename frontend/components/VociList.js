@@ -1,6 +1,7 @@
 import { h } from "../laf/index.js";
 import { VociListContext } from "../contexts.js";
 import { EditDialog } from "./EditDialog.js";
+import { ExampleDraftField } from "./ExampleDraftField.js";
 import { FormsDialog } from "./FormsDialog.js";
 import { LevelTimeline } from "./LevelTimeline.js";
 import { SplitDialog } from "./SplitDialog.js";
@@ -51,24 +52,55 @@ const action = (label, ariaLabel, onClick, modifier = "") =>
     label,
   );
 
-/** asks for an example sentence, which practice shows to tell the senses of a word apart */
-function ExampleHint({ model, voci, name }) {
+/** the sentence input right in the card, with Save and Cancel */
+function ExampleForm({ model, draft, name }) {
   return h(
-    "p",
-    { class: "word-card__example-hint" },
-    "Add an example sentence, so practice can tell the senses apart.",
+    "form",
+    {
+      class: "word-card__example-form",
+      onSubmit: (e) => {
+        e.preventDefault();
+        model.saveDraft();
+      },
+    },
+    h(ExampleDraftField, { draft, label: `Example sentence for ${name}` }),
     h(
-      "span",
+      "div",
       { class: "word-card__example-actions" },
-      action("Add example", `Add an example sentence to ${name}`, () => model.addExampleTo(voci)),
-      model.canSuggestExamples() &&
-        action("✨ Suggest", `Let the AI suggest an example sentence for ${name}`, () =>
-          model.suggestExampleFor(voci),
-        ),
+      h(
+        "button",
+        { type: "submit", class: "word-card__action", disabled: () => !draft.canSave() },
+        () => (draft.busy.subscribe() ? "Saving…" : "Save"),
+      ),
+      action("Cancel", "Cancel the example sentence", model.closeDraft),
     ),
   );
 }
 
+/**
+ * asks for an example sentence, which practice shows to tell the senses of a word apart; "Add example"
+ * opens an input right here
+ */
+function ExampleHint({ model, voci, name }) {
+  return h("div", { class: "word-card__example-hint" }, () => {
+    const draft = model.draftFor(voci);
+    if (draft) return h(ExampleForm, { model, draft, name });
+    return [
+      h("span", {}, "Add an example sentence, so practice can tell the senses apart."),
+      h(
+        "span",
+        { class: "word-card__example-actions" },
+        action("Add example", `Add an example sentence to ${name}`, () => model.addExampleTo(voci)),
+        model.canSuggestExamples() &&
+          action("✨ Suggest", `Let the AI suggest an example sentence for ${name}`, () =>
+            model.suggestExampleFor(voci),
+          ),
+      ),
+    ];
+  });
+}
+
+/**
 /**
  * one sense of a word: its number if the word has more, its own grammar if the senses differ in it, its
  * translations, level, first example and quiet actions

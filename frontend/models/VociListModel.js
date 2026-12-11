@@ -12,6 +12,7 @@ import {
   translationTexts,
 } from "./dictionary.js";
 import { LEVELS } from "./PracticeModel.js";
+import { createExampleDraft } from "./ExampleDraftModel.js";
 import { createSplitModel } from "./SplitModel.js";
 import { createWordEditor } from "./WordEditModel.js";
 
@@ -170,6 +171,7 @@ const shareGrammar = (senses) =>
  *   deleteVoci: (id: string) => Promise<void>,
  *   splitVoci?: (id: string, positions: number[]) => Promise<{source: object, created: object}>,
  *   mergeVoci?: (id: string, otherId: string) => Promise<object>,
+ *   addExample?: (id: string, sentence: string) => Promise<object>,
  *   getLevelChanges?: () => Promise<object[]>,
  * }} service
  * @param {{
@@ -278,25 +280,48 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
   /** whether the AI can suggest example sentences for this user */
   const canSuggestExamples = () => Boolean(ai?.available());
 
-  /** opens the editor of a sense with an empty sentence input to type the example into */
+  const replace = (updated) =>
+    vocis.update(vocis.peek().map((voci) => (voci.id === updated.id ? updated : voci)));
+  /** saving a sentence and the AI, for the example drafts in the list and the split dialog */
+  const exampleDeps = { addExample: (id, sentence) => service.addExample(id, sentence), onSaved: replace, ai };
+  const draft = new State(null); // the example sentence being written in the list, or null
+
+  /** the example sentence being written for this sense, right in its card; null if none is */
+  const draftFor = (voci) => {
+    const current = draft.subscribe();
+    return current?.voci.id === voci.id ? current : null;
+  };
+
+  /** opens a sentence input right in the card of a sense, instead of the whole editor */
   function addExampleTo(voci) {
-    edit.open(voci);
-    edit.addExample();
+    draft.update(createExampleDraft(voci, exampleDeps));
   }
 
-  /** opens the editor of a sense and lets the AI suggest an example, to check before saving */
+  /** opens the sentence input of a sense and lets the AI suggest a sentence into it, to check first */
   function suggestExampleFor(voci) {
-    edit.open(voci);
-    return edit.suggestExample();
+    addExampleTo(voci);
+    return draft.peek().suggest();
+  }
+
+  function closeDraft() {
+    draft.update(null);
+  }
+
+  /** adds the sentence to its sense and closes the input; on failure it stays with the error */
+  async function saveDraft() {
+    const current = draft.peek();
+    if (current && (await current.save()) && draft.peek() === current) closeDraft();
   }
 
   /** Splits a word into two senses, see SplitModel.js. Throws if the service fails. */
   async function split(id, positions) {
-    const { source, created } = await service.splitVoci(id, positions);
-    vocis.update([...vocis.peek().map((voci) => (voci.id === source.id ? source : voci)), created]);
+    const result = await service.splitVoci(id, positions);
+    replace(result.source);
+    vocis.update([...vocis.peek(), result.created]);
     timeline.refresh();
+    return result;
   }
-  const splitter = createSplitModel(split);
+  const splitter = createSplitModel(split, exampleDeps);
 
   /** merges the sense `otherId` into the sense `id`, which keeps its level */
   async function merge(id, otherId) {
@@ -330,6 +355,7 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
     forms.clear();
     edit.close();
     splitter.close();
+    closeDraft();
     timeline.clear();
     vocis.update([]);
     error.update(null);
@@ -381,6 +407,9 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
     canSuggestExamples,
     addExampleTo,
     suggestExampleFor,
+    draftFor,
+    closeDraft,
+    saveDraft,
     openSplit: (voci) => splitter.open(voci),
     merge,
     splitter, // the split dialog, see SplitModel.js

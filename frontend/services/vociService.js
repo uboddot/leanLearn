@@ -125,3 +125,18 @@ export async function mergeVoci(id, otherId) {
   });
   return response.json();
 }
+
+/**
+ * Appends an example sentence to a word; one it has already is not added twice.
+ * @param {string} id
+ * @param {string} sentence
+ * @returns {Promise<Voci>} the word with its examples
+ */
+export async function addExample(id, sentence) {
+  const response = await request(`/api/voci/${encodeURIComponent(id)}/examples`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sentence }),
+  });
+  return response.json();
+}

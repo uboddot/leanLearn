@@ -1,5 +1,6 @@
 import { State } from "../laf/index.js";
 import { grammarLine, POS_CODES, posLabel } from "./dictionary.js";
+import { SUGGEST_ERRORS } from "./ExampleDraftModel.js";
 import { LANG } from "./FormsModel.js";
 
 /** as many as the backend accepts */
@@ -13,14 +14,6 @@ const same = (a, b) => a.length === b.length && a.every((item, i) => item === b[
 
 /** the trimmed values of a list of States, without blank ones */
 const filled = (states) => states.map((s) => s.peek().trim()).filter((text) => text !== "");
-
-/** what a failed example suggestion tells the user, by HTTP status */
-const SUGGEST_ERRORS = {
-  403: "AI features are not enabled for your account.",
-  429: "You have used up today's AI requests. Try again tomorrow.",
-  502: "The AI could not write an example. Try again.",
-  503: "AI features are switched off on this server.",
-};
 
 /** compares translations by text, note and labels */
 const key = (t) => JSON.stringify([t.text, t.note ?? null, t.labels ?? []]);

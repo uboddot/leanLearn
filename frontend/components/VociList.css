@@ -240,6 +240,20 @@
   margin-left: calc(-1 * var(--space-s));
 }
 
+/* the sentence input that "Add example" opens in the card */
+.word-card__example-form {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0;
+}
+
+.word-card__action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .word-card__actions {
   grid-column: 3;
   display: flex;
