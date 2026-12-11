@@ -54,7 +54,30 @@ function ChooseLevel({ model }) {
 /** what a card shows after "Show translation"; a list of children, so called directly, not with h() */
 function revealed(model) {
   return [
-    h("p", { class: "practice__translation" }, () => model.current()?.translation),
+    h("p", { class: "practice__translation" }, model.currentTranslation),
+    // a reactive child must sit directly in an element, so the toggle and the list get one each
+    h("div", { class: "practice__more" }, () =>
+      model.hasMoreTranslations()
+        ? [
+            h(
+              "button",
+              {
+                type: "button",
+                class: "button button--quiet practice__more-toggle",
+                "aria-expanded": () => String(model.allTranslations.subscribe()),
+                "aria-controls": "practice-other-translations",
+                onClick: model.toggleAllTranslations,
+              },
+              model.moreTranslationsLabel,
+            ),
+            h("ol", { id: "practice-other-translations", class: "practice__others", start: 2 }, () =>
+              model.allTranslations.subscribe()
+                ? model.currentOtherTranslations().map((text) => h("li", {}, text))
+                : [],
+            ),
+          ]
+        : [],
+    ),
     // a reactive child must sit directly in an element, not inside this array
     h("ul", { class: "practice__examples", lang: "fi" }, () =>
       model.currentExamples().map((sentence) => h("li", {}, sentence)),

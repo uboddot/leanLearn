@@ -27,7 +27,8 @@ public class Voci {
     private String id;
     private String userId;
     private String original;
-    private String translation;
+    @Column(length = 20)
+    private String pos;
     private int level;
     private Instant levelChangedAt;
     private Instant createdAt;
@@ -38,14 +39,19 @@ public class Voci {
     @Column(name = "sentence")
     private List<String> examples = new ArrayList<>();
 
+    /** In the order the user chose; the first one is the main translation. */
+    @ElementCollection
+    @CollectionTable(name = "voci_translation", joinColumns = @JoinColumn(name = "voci_id"))
+    @OrderColumn(name = "position")
+    private List<Translation> translations = new ArrayList<>();
+
     protected Voci() {
     }
 
-    public Voci(String userId, String original, String translation, List<String> examples, Instant now) {
+    public Voci(String userId, String original, String pos, List<Translation> translations, List<String> examples,
+            Instant now) {
         this.userId = userId;
-        this.original = original;
-        this.translation = translation;
-        this.examples.addAll(examples);
+        setText(original, pos, translations, examples);
         this.level = MIN_LEVEL;
         this.levelChangedAt = now;
         this.createdAt = now;
@@ -63,8 +69,13 @@ public class Voci {
         return original;
     }
 
-    public String getTranslation() {
-        return translation;
+    /** The part of speech, e.g. noun, or null. */
+    public String getPos() {
+        return pos;
+    }
+
+    public List<Translation> getTranslations() {
+        return translations;
     }
 
     public int getLevel() {
@@ -83,9 +94,11 @@ public class Voci {
         return examples;
     }
 
-    public void setText(String original, String translation, List<String> examples) {
+    public void setText(String original, String pos, List<Translation> translations, List<String> examples) {
         this.original = original;
-        this.translation = translation;
+        this.pos = pos;
+        this.translations.clear();
+        this.translations.addAll(translations);
         this.examples.clear();
         this.examples.addAll(examples);
     }

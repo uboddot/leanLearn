@@ -8,7 +8,7 @@ import {
   search,
 } from "../models/VociListModel.js";
 
-const words = [{ id: "1", original: "danke", translation: "kiitos" }];
+const words = [{ id: "1", original: "danke", translations: [{ text: "kiitos" }] }];
 
 const failing = async () => {
   throw new Error("offline");
@@ -70,25 +70,67 @@ test("remove sets error on failure and keeps the entry", async () => {
 test("addWord appends the created word", async () => {
   const model = createVociListModel({ createVoci: async (voci) => ({ id: "2", ...voci }) });
 
-  const created = await model.addWord({ original: "talo", translation: "house" });
+  const created = await model.addWord({ original: "talo", translations: [{ text: "house" }] });
 
-  assert.deepEqual(created, { id: "2", original: "talo", translation: "house" });
+  assert.deepEqual(created, { id: "2", original: "talo", translations: [{ text: "house" }] });
   assert.deepEqual(model.vocis.peek(), [created]);
 });
 
 test("addWord throws when the service fails", async () => {
   const model = createVociListModel({ createVoci: failing });
 
-  await assert.rejects(model.addWord({ original: "talo", translation: "house" }), /offline/);
+  await assert.rejects(model.addWord({ original: "talo", translations: [{ text: "house" }] }), /offline/);
   assert.deepEqual(model.vocis.peek(), []);
 });
 
-test("contains matches word and translation", async () => {
-  const model = createVociListModel({ getVocis: async () => words });
+test("contains matches word and part of speech, a missing one is none", async () => {
+  const model = createVociListModel({
+    getVocis: async () => [...words, { id: "2", original: "kuusi", pos: "noun", translations: [{ text: "spruce" }] }],
+  });
   await model.load();
 
-  assert.equal(model.contains("danke", "kiitos"), true);
-  assert.equal(model.contains("danke", "bitte"), false);
+  assert.equal(model.contains("danke", null), true);
+  assert.equal(model.contains("danke", "noun"), false);
+  assert.equal(model.contains("kuusi", "noun"), true);
+  assert.equal(model.contains("kuusi", "num"), false);
+});
+
+const talo = {
+  id: "3",
+  original: "talo",
+  pos: "noun",
+  translations: [{ text: "house" }, { text: "building" }, { text: "home" }],
+};
+
+test("a word shows its first translation, the others behind a toggle", async () => {
+  const model = createVociListModel({ getVocis: async () => [...words, talo] });
+  await model.load();
+  const [danke] = words;
+
+  assert.equal(model.mainTranslation(talo), "house");
+  assert.deepEqual(model.otherTranslations(talo), ["building", "home"]);
+  assert.equal(model.hasMoreTranslations(talo), true);
+  assert.equal(model.hasMoreTranslations(danke), false);
+  assert.equal(model.isExpanded("3"), false);
+  assert.equal(model.moreLabel(talo), "+2 more");
+
+  model.toggleTranslations("3");
+  assert.equal(model.isExpanded("3"), true);
+  assert.equal(model.isExpanded("1"), false);
+  assert.equal(model.moreLabel(talo), "Show less");
+
+  model.toggleTranslations("3");
+  assert.equal(model.isExpanded("3"), false);
+
+  model.toggleTranslations("3");
+  model.clear();
+  assert.equal(model.isExpanded("3"), false);
+});
+
+test("shownForms carries the main translation", async () => {
+  const model = createVociListModel({}, { forms: async () => [] });
+  await model.showForms(talo);
+  assert.equal(model.shownForms().translation, "house");
 });
 
 test("showForms loads every part of speech of a saved word once", async () => {
@@ -105,7 +147,7 @@ test("showForms loads every part of speech of a saved word once", async () => {
       },
     },
   );
-  const voci = { id: "1", original: "kuusi", translation: "spruce" };
+  const voci = { id: "1", original: "kuusi", translations: [{ text: "spruce" }] };
 
   await model.showForms(voci);
   const { forms } = model.shownForms();
@@ -124,7 +166,7 @@ test("showForms loads every part of speech of a saved word once", async () => {
 
 test("clear closes the forms", async () => {
   const model = createVociListModel({}, { forms: async () => [] });
-  await model.showForms({ id: "1", original: "talo", translation: "house" });
+  await model.showForms({ id: "1", original: "talo", translations: [{ text: "house" }] });
 
   model.clear();
 
@@ -133,8 +175,8 @@ test("clear closes the forms", async () => {
 
 test("edit replaces the saved word in the list", async () => {
   const list = [
-    { id: "1", original: "danke", translation: "kiitos", level: 2 },
-    { id: "2", original: "Haus", translation: "talo", level: 1 },
+    { id: "1", original: "danke", translations: [{ text: "kiitos" }], level: 2 },
+    { id: "2", original: "Haus", translations: [{ text: "talo" }], level: 1 },
   ];
   const model = createVociListModel({
     getVocis: async () => list,
@@ -147,15 +189,15 @@ test("edit replaces the saved word in the list", async () => {
   await model.edit.save();
 
   assert.deepEqual(model.vocis.peek(), [
-    { id: "1", original: "Danke", translation: "kiitos", level: 2, examples: [] },
+    { id: "1", original: "Danke", pos: null, translations: [{ text: "kiitos" }], level: 2, examples: [] },
     list[1],
   ]);
-  assert.equal(model.contains("Danke", "kiitos"), true);
+  assert.equal(model.contains("Danke", null), true);
 });
 
 test("clear closes the editor", () => {
   const model = createVociListModel({});
-  model.edit.open({ id: "1", original: "talo", translation: "house" });
+  model.edit.open({ id: "1", original: "talo", translations: [{ text: "house" }] });
 
   model.clear();
 
@@ -165,7 +207,7 @@ test("clear closes the editor", () => {
 const word = (original, extra = {}) => ({
   id: original,
   original,
-  translation: `${original} (en)`,
+  translations: [{ text: `${original} (en)` }],
   level: 1,
   createdAt: "2026-01-01T00:00:00Z",
   ...extra,
@@ -270,18 +312,24 @@ test("groupByLevel goes from level 1 up, A–Z inside, without empty levels", ()
   assert.equal(groups[0].label, "Level 1 · Unknown");
 });
 
-test("search matches word or translation, ignoring case", () => {
-  const vocis = [word("Talo", { translation: "house" }), word("vesi", { translation: "water" })];
+test("search matches word or any of its translations, ignoring case", () => {
+  const vocis = [
+    word("Talo", { translations: [{ text: "house" }, { text: "Building" }] }),
+    word("vesi", { translations: [{ text: "water" }] }),
+  ];
   assert.deepEqual(search(vocis, " TAL "), [vocis[0]]);
   assert.deepEqual(search(vocis, "Wat"), [vocis[1]]);
+  assert.deepEqual(search(vocis, "buil"), [vocis[0]]);
   assert.deepEqual(search(vocis, "  "), vocis);
+  // the word and a translation are separate, a query across both does not match
+  assert.deepEqual(search(vocis, "talohouse"), []);
 });
 
 test("groups combine search and the selected sort, emptyMessage explains an empty list", async () => {
   const list = [
-    word("talo", { translation: "house", level: 2 }),
-    word("tuli", { translation: "fire", level: 1 }),
-    word("vesi", { translation: "water", level: 2 }),
+    word("talo", { translations: [{ text: "house" }], level: 2 }),
+    word("tuli", { translations: [{ text: "fire" }], level: 1 }),
+    word("vesi", { translations: [{ text: "water" }], level: 2 }),
   ];
   const model = createVociListModel({ getVocis: async () => list });
   assert.equal(model.emptyMessage(), "No words yet. Add one or look one up.");
@@ -324,11 +372,11 @@ test("the timeline reloads after a word is added or deleted, once it was loaded"
     createVoci: async (voci) => ({ id: "9", ...voci }),
     deleteVoci: async () => {},
   });
-  await model.addWord({ original: "talo", translation: "house" });
+  await model.addWord({ original: "talo", translations: [{ text: "house" }] });
   assert.equal(loads, 0); // not shown yet, so not loaded
 
   await model.timeline.load();
-  await model.addWord({ original: "vesi", translation: "water" });
+  await model.addWord({ original: "vesi", translations: [{ text: "water" }] });
   await model.remove("9");
   await new Promise((resolve) => setTimeout(resolve));
 
@@ -347,11 +395,11 @@ test("openAdd adds the word from the modal to the list", async () => {
   model.openAdd();
   assert.equal(model.edit.isNew(), true);
   model.edit.original.update(" talo ");
-  model.edit.translation.update("house");
+  model.edit.translations.peek()[0].update("house");
 
   await model.edit.save();
 
-  assert.deepEqual(sent, { original: "talo", translation: "house", examples: [] });
+  assert.deepEqual(sent, { original: "talo", pos: null, translations: [{ text: "house" }], examples: [] });
   assert.deepEqual(
     model.vocis.peek().map((v) => v.id),
     ["9"],

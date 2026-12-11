@@ -31,6 +31,8 @@ import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
 import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeResult;
+import com.leanLearn.backend.model.TranslationDTO;
+import com.leanLearn.backend.model.TranslationRequest;
 import com.leanLearn.backend.model.VociDTO;
 import com.leanLearn.backend.model.VociRequest;
 import com.leanLearn.backend.services.JwtService;
@@ -44,8 +46,10 @@ import jakarta.servlet.http.Cookie;
 class VociControllerTest {
 
     private static final Instant AT = Instant.parse("2026-12-09T12:00:00Z");
-    private static final VociDTO DANKE = new VociDTO("1", "danke", "kiitos", 1, AT, List.of(), AT);
-    private static final String DANKE_JSON = "{\"id\":\"1\",\"original\":\"danke\",\"translation\":\"kiitos\","
+    private static final List<TranslationDTO> KIITOS = List.of(new TranslationDTO("kiitos"));
+    private static final VociDTO DANKE = new VociDTO("1", "danke", null, KIITOS, 1, AT, List.of(), AT);
+    private static final String KIITOS_JSON = "\"translations\":[{\"text\":\"kiitos\"}]";
+    private static final String DANKE_JSON = "{\"id\":\"1\",\"original\":\"danke\",\"pos\":null," + KIITOS_JSON + ","
             + "\"level\":1,\"levelChangedAt\":\"2026-12-09T12:00:00Z\",\"examples\":[],"
             + "\"createdAt\":\"2026-12-09T12:00:00Z\"}";
 
@@ -100,7 +104,7 @@ class VociControllerTest {
         mockMvc.perform(post("/api/voci")
                         .cookie(loginCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\"}"))
+                        .content("{\"original\":\"danke\"," + KIITOS_JSON + "}"))
                 .andExpect(status().isCreated())
                 .andExpect(content().json(DANKE_JSON));
     }
@@ -110,7 +114,7 @@ class VociControllerTest {
         mockMvc.perform(post("/api/voci")
                         .cookie(loginCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"original\":\"  \",\"translation\":\"kiitos\"}"))
+                        .content("{\"original\":\"  \"," + KIITOS_JSON + "}"))
                 .andExpect(status().isBadRequest());
 
         verify(vociService, never()).create(any(), any());
@@ -120,7 +124,7 @@ class VociControllerTest {
     void createWithoutLoginIsUnauthorized() throws Exception {
         mockMvc.perform(post("/api/voci")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\"}"))
+                        .content("{\"original\":\"danke\"," + KIITOS_JSON + "}"))
                 .andExpect(status().isUnauthorized());
 
         verify(vociService, never()).create(any(), any());
@@ -129,12 +133,12 @@ class VociControllerTest {
     @Test
     void updateReturnsEditedWord() throws Exception {
         when(vociService.update("u1", "1", new VociRequest("danke", "kiitos")))
-                .thenReturn(new VociDTO("1", "danke", "kiitos", 3, AT, List.of(), AT));
+                .thenReturn(new VociDTO("1", "danke", null, KIITOS, 3, AT, List.of(), AT));
 
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\"}"))
+                        .content("{\"original\":\"danke\"," + KIITOS_JSON + "}"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"id\":\"1\",\"original\":\"danke\",\"level\":3}"));
     }
@@ -142,13 +146,14 @@ class VociControllerTest {
     @Test
     void updatePassesTheExamplesInOrder() throws Exception {
         List<String> examples = List.of("Danke schön!", "Nein, danke.");
-        when(vociService.update("u1", "1", new VociRequest("danke", "kiitos", examples)))
-                .thenReturn(new VociDTO("1", "danke", "kiitos", 1, AT, examples, AT));
+        when(vociService.update("u1", "1",
+                new VociRequest("danke", null, List.of(new TranslationRequest("kiitos")), examples)))
+                .thenReturn(new VociDTO("1", "danke", null, KIITOS, 1, AT, examples, AT));
 
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\","
+                        .content("{\"original\":\"danke\"," + KIITOS_JSON + ","
                                 + "\"examples\":[\"Danke schön!\",\"Nein, danke.\"]}"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"examples\":[\"Danke schön!\",\"Nein, danke.\"]}"));
@@ -159,7 +164,7 @@ class VociControllerTest {
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\",\"examples\":[\" \"]}"))
+                        .content("{\"original\":\"danke\"," + KIITOS_JSON + ",\"examples\":[\" \"]}"))
                 .andExpect(status().isBadRequest());
 
         verify(vociService, never()).update(any(), any(), any());
@@ -169,8 +174,8 @@ class VociControllerTest {
     void updateRejectsValuesOfOnlyUnicodeSpaces() throws Exception {
         // U+3000 is stripped by String.strip() but not by trim(), which @NotBlank uses
         for (String body : List.of(
-                "{\"original\":\"danke\",\"translation\":\"kiitos\",\"examples\":[\"　\"]}",
-                "{\"original\":\"　\",\"translation\":\"kiitos\"}")) {
+                "{\"original\":\"danke\"," + KIITOS_JSON + ",\"examples\":[\"　\"]}",
+                "{\"original\":\"　\"," + KIITOS_JSON + "}")) {
             mockMvc.perform(put("/api/voci/1")
                             .cookie(loginCookie())
                             .contentType(MediaType.APPLICATION_JSON)
@@ -186,7 +191,7 @@ class VociControllerTest {
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\",\"examples\":[null]}"))
+                        .content("{\"original\":\"danke\"," + KIITOS_JSON + ",\"examples\":[null]}"))
                 .andExpect(status().isBadRequest());
 
         verify(vociService, never()).update(any(), any(), any());
@@ -198,7 +203,7 @@ class VociControllerTest {
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\","
+                        .content("{\"original\":\"danke\"," + KIITOS_JSON + ","
                                 + "\"examples\":[" + examples + "]}"))
                 .andExpect(status().isBadRequest());
 
@@ -206,14 +211,73 @@ class VociControllerTest {
     }
 
     @Test
-    void updateRejectsBlankTranslation() throws Exception {
+    void updateRejectsBlankMissingOrNullTranslation() throws Exception {
+        for (String translations : List.of("[{\"text\":\"\"}]", "[{\"text\":\"　\"}]", "[{\"text\":\"kiitos\"},{}]",
+                "[null]")) {
+            mockMvc.perform(put("/api/voci/1")
+                            .cookie(loginCookie())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"original\":\"danke\",\"translations\":" + translations + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(vociService, never()).update(any(), any(), any());
+    }
+
+    @Test
+    void updateRejectsNoTranslations() throws Exception {
+        for (String body : List.of("{\"original\":\"danke\",\"translations\":[]}", "{\"original\":\"danke\"}")) {
+            mockMvc.perform(put("/api/voci/1")
+                            .cookie(loginCookie())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(vociService, never()).update(any(), any(), any());
+    }
+
+    @Test
+    void updateRejectsTooManyTranslations() throws Exception {
+        String translations = String.join(",",
+                Collections.nCopies(VociRequest.MAX_TRANSLATIONS + 1, "{\"text\":\"kiitos\"}"));
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"original\":\"danke\",\"translation\":\"\"}"))
+                        .content("{\"original\":\"danke\",\"translations\":[" + translations + "]}"))
                 .andExpect(status().isBadRequest());
 
         verify(vociService, never()).update(any(), any(), any());
+    }
+
+    @Test
+    void updateRejectsTooLongPos() throws Exception {
+        String pos = "n".repeat(VociRequest.MAX_POS_LENGTH + 1);
+        mockMvc.perform(put("/api/voci/1")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"original\":\"danke\",\"pos\":\"" + pos + "\"," + KIITOS_JSON + "}"))
+                .andExpect(status().isBadRequest());
+
+        verify(vociService, never()).update(any(), any(), any());
+    }
+
+    @Test
+    void createPassesTheTranslationsInOrderAndThePos() throws Exception {
+        VociRequest request = new VociRequest("talo", "noun",
+                List.of(new TranslationRequest("house"), new TranslationRequest("building")), List.of());
+        VociDTO talo = new VociDTO("2", "talo", "noun",
+                List.of(new TranslationDTO("house"), new TranslationDTO("building")), 1, AT, List.of(), AT);
+        when(vociService.create("u1", request)).thenReturn(talo);
+
+        mockMvc.perform(post("/api/voci")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"original\":\" talo\",\"pos\":\" noun \","
+                                + "\"translations\":[{\"text\":\"house \"},{\"text\":\"building\"}]}"))
+                .andExpect(status().isCreated()) // the stub only matches the stripped request in this order
+                .andExpect(content().json("{\"pos\":\"noun\","
+                        + "\"translations\":[{\"text\":\"house\"},{\"text\":\"building\"}]}"));
     }
 
     @Test
@@ -224,7 +288,7 @@ class VociControllerTest {
         mockMvc.perform(put("/api/voci/missing")
                         .cookie(loginCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\"}"))
+                        .content("{\"original\":\"danke\"," + KIITOS_JSON + "}"))
                 .andExpect(status().isNotFound());
     }
 
@@ -232,7 +296,7 @@ class VociControllerTest {
     void updateWithoutLoginIsUnauthorized() throws Exception {
         mockMvc.perform(put("/api/voci/1")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"original\":\"danke\",\"translation\":\"kiitos\"}"))
+                        .content("{\"original\":\"danke\"," + KIITOS_JSON + "}"))
                 .andExpect(status().isUnauthorized());
 
         verify(vociService, never()).update(any(), any(), any());
@@ -265,7 +329,7 @@ class VociControllerTest {
     @Test
     void practiceReturnsTheUpdatedWord() throws Exception {
         when(vociService.practice("u1", "1", PracticeResult.KNOWN))
-                .thenReturn(new VociDTO("1", "danke", "kiitos", 2, AT, List.of(), AT));
+                .thenReturn(new VociDTO("1", "danke", null, KIITOS, 2, AT, List.of(), AT));
 
         mockMvc.perform(post("/api/voci/1/practice")
                         .cookie(loginCookie())

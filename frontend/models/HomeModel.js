@@ -2,10 +2,11 @@ import { State } from "../laf/index.js";
 
 /**
  * Presentation model of the home page: a greeting with the word counts, the words per level with a
- * way into practicing them, a form to add a word, and the entry to practicing with sentences.
+ * way into practicing them, a form to add a word with one translation, and the entry to practicing
+ * with sentences.
  * The word search on the page uses the search model directly.
  * @param {{
- *   vociList: {vocis: State, addWord: (voci: {original: string, translation: string}) => Promise<object>},
+ *   vociList: {vocis: State, addWord: (voci: {original: string, translations: {text: string}[]}) => Promise<object>},
  *   practice: {request: (level: number) => void},
  *   sentences: {available: () => boolean, start: () => Promise<void>},
  *   navigate: (page: string) => void,
@@ -39,7 +40,7 @@ export function createHomeModel({ vociList, practice, sentences, navigate }) {
     try {
       const created = await vociList.addWord({
         original: original.peek().trim(),
-        translation: translation.peek().trim(),
+        translations: [{ text: translation.peek().trim() }],
       });
       original.update("");
       translation.update("");

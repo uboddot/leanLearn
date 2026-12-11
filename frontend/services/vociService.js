@@ -2,13 +2,15 @@
  * @typedef {{
  *   id: string,
  *   original: string,
- *   translation: string,
+ *   pos: string | null,
+ *   translations: {text: string}[],
  *   level: number,
  *   levelChangedAt: string,
  *   examples: string[],
  *   createdAt: string,
  * }} Voci level 1 (unknown) ... 4 (well practiced), levelChangedAt and createdAt are ISO timestamps,
- *   examples are sentences using the word, possibly none
+ *   examples are sentences using the word, possibly none. pos is the part of speech, e.g. "noun", or null;
+ *   translations are in the user's order, the first is the main one, never empty
  */
 
 async function request(url, options) {
@@ -33,7 +35,7 @@ export async function getLevelChanges() {
 }
 
 /**
- * @param {{original: string, translation: string, examples?: string[]}} voci
+ * @param {{original: string, pos?: string | null, translations: {text: string}[], examples?: string[]}} voci
  * @returns {Promise<Voci>}
  */
 export async function createVoci(voci) {
@@ -46,9 +48,10 @@ export async function createVoci(voci) {
 }
 
 /**
- * Changes the text and example sentences of a word; its level stays.
+ * Replaces the text, part of speech, translations and example sentences of a word; its level stays.
+ * Sending the translations in a new order reorders them.
  * @param {string} id
- * @param {{original: string, translation: string, examples: string[]}} voci
+ * @param {{original: string, pos: string | null, translations: {text: string}[], examples: string[]}} voci
  * @returns {Promise<Voci>}
  */
 export async function updateVoci(id, voci) {
