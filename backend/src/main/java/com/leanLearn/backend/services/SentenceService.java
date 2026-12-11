@@ -30,6 +30,12 @@ public class SentenceService {
 
     /** At most this many words go into one prompt, a random pick each time, so sentences vary and stay cheap. */
     static final int MAX_WORDS = 40;
+
+    /**
+     * At most this many translations of a word, the first ones, go into the prompt. The daily limit counts
+     * requests, not tokens, so the prompt must stay small even for words with many long translations.
+     */
+    static final int MAX_TRANSLATIONS_PER_WORD = 3;
     private static final int MAX_LENGTH = 500;
     private static final Logger LOG = LoggerFactory.getLogger(SentenceService.class);
     private static final String INSTRUCTIONS = """
@@ -87,6 +93,7 @@ public class SentenceService {
         String language = Locale.forLanguageTag(lang).getDisplayLanguage(Locale.ENGLISH); // fi -> Finnish
         String input = words.stream()
                 .map(w -> oneLine(w.getOriginal()) + ": " + w.getTranslations().stream()
+                        .limit(MAX_TRANSLATIONS_PER_WORD)
                         .map(t -> oneLine(t.getText())).collect(Collectors.joining(", ")))
                 .collect(Collectors.joining("\n"));
         try {

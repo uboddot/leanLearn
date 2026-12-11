@@ -107,6 +107,18 @@ class SentenceServiceTest {
     }
 
     @Test
+    void sendsOnlyTheFirstTranslationsOfAWord() {
+        words(new Voci("u1", "kuusi", "noun", IntStream.range(0, 20).mapToObj(i -> new Translation("t" + i)).toList(),
+                List.of(), Instant.EPOCH));
+        answer(new SentenceService.Sentence("Kuusi.", "Spruce.", null));
+
+        service.generate("u1", "fi", LEVELS);
+
+        assertThat(SentenceService.MAX_TRANSLATIONS_PER_WORD).isEqualTo(3);
+        verify(llmClient).generateJson(any(), eq("kuusi: t0, t1, t2"), any());
+    }
+
+    @Test
     void sendsARandomPickOfAtMostMaxWords() {
         words(IntStream.range(0, 100).mapToObj(i -> voci("w" + i, "m" + i)).toArray(Voci[]::new));
         answer(new SentenceService.Sentence("w1 w2.", "m1 m2.", List.of()));
