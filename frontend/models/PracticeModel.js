@@ -1,5 +1,12 @@
 import { State } from "../laf/index.js";
-import { mainTranslation, moreLabel, otherTranslations } from "./dictionary.js";
+import {
+  firstTranslation,
+  grammarLine,
+  mainTranslation,
+  moreLabel,
+  otherTranslations,
+  posLabel,
+} from "./dictionary.js";
 import { createSavedWordForms } from "./FormsModel.js";
 import { createWordEditor } from "./WordEditModel.js";
 
@@ -56,7 +63,10 @@ export function highlight(sentence, word) {
  *   practiceVoci: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
  *   updateVoci: (id: string, voci: import("./WordEditModel.js").VociText) => Promise<object>,
  * }} service
- * @param {{forms: (lang: string, word: string) => Promise<object[]>}} [dictionary] for the forms of a word
+ * @param {{
+ *   forms: (lang: string, word: string) => Promise<object[]>,
+ *   lookup?: (lang: string, word: string) => Promise<object[]>,
+ * }} [dictionary] for the forms of a word and for filling a word from the dictionary
  * @param {(items: object[]) => object[]} shuffle injectable for tests
  * @param {() => number} random in [0, 1), picks the sentence of a card; injectable for tests
  */
@@ -75,10 +85,15 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
   const forms = createSavedWordForms(dictionary);
   const replace = (list, updated) => list.map((w) => (w.id === updated.id ? updated : w));
   // the session goes on with the edited word; its level is unchanged
-  const edit = createWordEditor(service, (updated) => {
-    words.update(replace(words.peek(), updated));
-    queue.update(replace(queue.peek(), updated));
-  });
+  const edit = createWordEditor(
+    service,
+    (updated) => {
+      words.update(replace(words.peek(), updated));
+      queue.update(replace(queue.peek(), updated));
+    },
+    undefined,
+    dictionary,
+  );
 
   /** "choose" | "practice" | "done" */
   const phase = () => {
@@ -104,7 +119,13 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
 
   /** the first translation of the current word, shown large once revealed */
   const currentTranslation = () => mainTranslation(current());
-  /** the current word's other translations, in their order */
+  /** the main translation of the current word with its note and labels, null if there is none */
+  const currentFirstTranslation = () => firstTranslation(current());
+  /** the part of speech of the current word, spelled out; shown before the reveal */
+  const currentPos = () => (current()?.pos ? posLabel(current().pos) : "");
+  /** the grammar of the current word, shown after the reveal; the pos is shown already */
+  const currentGrammar = () => grammarLine(current(), { withPos: false });
+  /** the current word's other translations with their notes and labels, in their order */
   const currentOtherTranslations = () => otherTranslations(current());
   const hasMoreTranslations = () => currentOtherTranslations().length > 0;
   /** "+2 more" or "Show less" */
@@ -249,6 +270,9 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     noSentence,
     allTranslations,
     currentTranslation,
+    currentFirstTranslation,
+    currentPos,
+    currentGrammar,
     currentOtherTranslations,
     hasMoreTranslations,
     moreTranslationsLabel,

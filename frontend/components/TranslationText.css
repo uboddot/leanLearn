@@ -1,0 +1,33 @@
+.translation__labels,
+.translation__note {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.translation__labels {
+  margin-right: 0.35em;
+}
+
+.translation__note {
+  margin-left: 0.35em;
+}
+
+.translation__note::before {
+  content: "(";
+}
+
+.translation__note::after {
+  content: ")";
+}
+
+/* the grammar of a word in small italics, its parts joined with a dot */
+.grammar-line {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-style: italic;
+}
+
+.grammar-line__part + .grammar-line__part::before {
+  content: " · ";
+  font-style: normal;
+}

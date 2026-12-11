@@ -1,7 +1,14 @@
 import { State } from "../laf/index.js";
 import { createSavedWordForms } from "./FormsModel.js";
 import { createLevelTimelineModel } from "./LevelTimelineModel.js";
-import { mainTranslation, moreLabel, otherTranslations, translationTexts } from "./dictionary.js";
+import {
+  firstTranslation,
+  grammarLine,
+  mainTranslation,
+  moreLabel,
+  otherTranslations,
+  translationTexts,
+} from "./dictionary.js";
 import { LEVELS } from "./PracticeModel.js";
 import { createWordEditor } from "./WordEditModel.js";
 
@@ -138,7 +145,10 @@ const GROUPINGS = { letter: groupByLetter, added: groupByAdded, level: groupByLe
  *   deleteVoci: (id: string) => Promise<void>,
  *   getLevelChanges?: () => Promise<object[]>,
  * }} service
- * @param {{forms: (lang: string, word: string) => Promise<object[]>}} [dictionary] for the forms of a word
+ * @param {{
+ *   forms: (lang: string, word: string) => Promise<object[]>,
+ *   lookup?: (lang: string, word: string) => Promise<object[]>,
+ * }} [dictionary] for the forms of a word and for filling a word from the dictionary
  * @param {() => Date} [now] the current time, for the "added" groups
  */
 export function createVociListModel(service, dictionary, now = () => new Date()) {
@@ -156,6 +166,7 @@ export function createVociListModel(service, dictionary, now = () => new Date())
       vocis.update([...vocis.peek(), created]);
       timeline.refresh();
     },
+    dictionary,
   );
 
   const count = () => vocis.subscribe().length;
@@ -244,6 +255,9 @@ export function createVociListModel(service, dictionary, now = () => new Date())
     },
     contains,
     mainTranslation,
+    firstTranslation, // the main translation with its note and labels, see dictionary.js
+    /** the headline's grammar, e.g. ["noun", "talon, taloa, taloja", "Kotus 1"] */
+    grammarLine: (voci) => grammarLine(voci),
     otherTranslations,
     hasMoreTranslations: (voci) => otherTranslations(voci).length > 0,
     moreLabel: (voci) => moreLabel(voci, isExpanded(voci.id)),

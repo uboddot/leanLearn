@@ -1,13 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSearchModel, translationOf, vociOf } from "../models/SearchModel.js";
+import { createSearchModel, vociOf } from "../models/SearchModel.js";
 
 const taloon = {
   word: "taloon",
   lemma: "talo",
   pos: "noun",
   forms: ["illative singular"],
-  glosses: ["house (building meant to serve as a human abode)", "building"],
+  ipa: "/ˈtɑlo/",
+  grammar: { kotusType: 1, verbGroup: null, genitive: "talon", partitive: "taloa", pluralPartitive: "taloja" },
+  glosses: [
+    { text: "house", note: "building meant to serve as a human abode", labels: [] },
+    { text: "building", note: null, labels: ["informal"] },
+  ],
 };
 
 /** in-memory stand-in for the word list model */
@@ -26,21 +31,6 @@ function vocabulary() {
 const failing = async () => {
   throw new Error("offline");
 };
-
-test("translationOf drops usage notes and a trailing explanation", () => {
-  assert.equal(translationOf("house (building meant to serve as a human abode)"), "house");
-  assert.equal(
-    translationOf("to go [with illative of third infinitive ‘to do’] (move away from a point of reference)"),
-    "to go",
-  );
-  assert.equal(
-    translationOf("to go, enter, start [(of direction or state) with illative] (general verb)"),
-    "to go, enter, start",
-  );
-  assert.equal(translationOf("Norway spruce, Picea abies"), "Norway spruce, Picea abies");
-  assert.equal(translationOf("(only brackets)"), "(only brackets)");
-  assert.equal(translationOf("x".repeat(300)).length, 255);
-});
 
 test("search looks up the trimmed Finnish word and opens the result page", async () => {
   let asked;
@@ -147,22 +137,41 @@ test("inflection keeps one forms model per lemma and part of speech until the ne
   assert.notEqual(model.inflection(taloon), first);
 });
 
-test("vociOf takes the lemma, the part of speech and all meanings, shortened and without repeats", () => {
+const sense = (text, note = null, labels = []) => ({ text, note, labels });
+
+test("vociOf takes the lemma, pos, IPA, grammar and all meanings with notes and labels, without repeats", () => {
   assert.deepEqual(
     vociOf({
       lemma: "kuusi",
       pos: "noun",
-      glosses: ["spruce (tree of genus Picea)", "spruce [wood]", "Christmas tree", "  "],
+      ipa: "/ˈkuːsi/",
+      grammar: { kotusType: 24 },
+      glosses: [
+        sense("spruce", "tree of genus Picea"),
+        sense("spruce", "wood"),
+        sense("Christmas tree", null, ["informal"]),
+        sense("  "),
+      ],
     }),
     {
       original: "kuusi",
       pos: "noun",
-      translations: [{ text: "spruce" }, { text: "Christmas tree" }],
+      ipa: "/ˈkuːsi/",
+      grammar: { kotusType: 24 },
+      translations: [
+        { text: "spruce", note: "tree of genus Picea", labels: [] },
+        { text: "Christmas tree", note: null, labels: ["informal"] },
+      ],
     },
   );
-  assert.equal(vociOf({ lemma: "x", pos: "", glosses: ["y"] }).pos, null);
+  const bare = vociOf({ lemma: "x", pos: "", glosses: [{ text: "y" }] });
+  assert.equal(bare.pos, null);
+  assert.equal(bare.ipa, null);
+  assert.equal(bare.grammar, null);
+  assert.deepEqual(bare.translations, [{ text: "y", note: null, labels: [] }]);
   assert.equal(
-    vociOf({ lemma: "x", pos: "n", glosses: Array.from({ length: 25 }, (_, i) => `m${i}`) }).translations.length,
+    vociOf({ lemma: "x", pos: "n", glosses: Array.from({ length: 25 }, (_, i) => sense(`m${i}`)) }).translations
+      .length,
     20,
   );
 });
@@ -175,17 +184,38 @@ test("add saves the whole entry with all its meanings once", async () => {
   await model.add(taloon);
 
   assert.deepEqual(words.words, [
-    { original: "talo", pos: "noun", translations: [{ text: "house" }, { text: "building" }] },
+    {
+      original: "talo",
+      pos: "noun",
+      ipa: "/ˈtɑlo/",
+      grammar: taloon.grammar,
+      translations: [
+        { text: "house", note: "building meant to serve as a human abode", labels: [] },
+        { text: "building", note: null, labels: ["informal"] },
+      ],
+    },
   ]);
   assert.equal(model.isAdded(taloon), true);
   assert.equal(model.adding.peek(), false);
 });
 
+test("a result shows its grammar after the part of speech, and its senses as they will be saved", () => {
+  const model = createSearchModel({}, vocabulary());
+  assert.equal(model.posOf(taloon), "noun");
+  assert.equal(model.posOf({ ...taloon, pos: "adj" }), "adjective");
+  assert.deepEqual(model.grammarOf(taloon), ["talon, taloa, taloja", "Kotus 1"]);
+  assert.deepEqual(model.grammarOf({ ...taloon, grammar: null }), []);
+  assert.deepEqual(model.sensesOf(taloon), [
+    { text: "house", note: "building meant to serve as a human abode", labels: "" },
+    { text: "building", note: null, labels: "informal" },
+  ]);
+});
+
 test("the noun and the numeral of a word are added separately", async () => {
   const words = vocabulary();
   const model = createSearchModel({}, words);
-  const noun = { word: "kuusi", lemma: "kuusi", pos: "noun", forms: [], glosses: ["spruce"] };
-  const numeral = { ...noun, pos: "num", glosses: ["six"] };
+  const noun = { word: "kuusi", lemma: "kuusi", pos: "noun", forms: [], glosses: [sense("spruce")] };
+  const numeral = { ...noun, pos: "num", glosses: [sense("six")] };
 
   await model.add(noun);
   assert.equal(model.isAdded(noun), true);
@@ -195,8 +225,8 @@ test("the noun and the numeral of a word are added separately", async () => {
   assert.deepEqual(
     words.words.map((w) => [w.pos, w.translations]),
     [
-      ["noun", [{ text: "spruce" }]],
-      ["num", [{ text: "six" }]],
+      ["noun", [{ text: "spruce", note: null, labels: [] }]],
+      ["num", [{ text: "six", note: null, labels: [] }]],
     ],
   );
 });
@@ -214,6 +244,7 @@ test("addLabel names the part of speech", () => {
   const model = createSearchModel({}, vocabulary());
   assert.equal(model.addLabel(taloon), "Add as noun");
   assert.equal(model.addLabel({ ...taloon, pos: "" }), "Add");
+  assert.equal(model.addLabel({ ...taloon, pos: "num" }), "Add as numeral");
 });
 
 test("add sets error when saving fails", async () => {

@@ -1,5 +1,6 @@
 import { State } from "../laf/index.js";
-import { translationTexts } from "./dictionary.js";
+import { grammarLine, POS_CODES, posLabel } from "./dictionary.js";
+import { LANG } from "./FormsModel.js";
 
 /** as many as the backend accepts */
 export const MAX_EXAMPLES = 20;
@@ -13,37 +14,50 @@ const same = (a, b) => a.length === b.length && a.every((item, i) => item === b[
 /** the trimmed values of a list of States, without blank ones */
 const filled = (states) => states.map((s) => s.peek().trim()).filter((text) => text !== "");
 
+/** compares translations by text, note and labels */
+const key = (t) => JSON.stringify([t.text, t.note ?? null, t.labels ?? []]);
+
 /**
  * Edits the text, part of speech, translations and example sentences of one saved word at a time, or
- * adds a new word. The first translation is the main one; the order can be changed. Shared by the word
- * list and the practice page.
- * @typedef {{original: string, pos: string | null, translations: {text: string}[], examples: string[]}} VociText
+ * adds a new word. The first translation is the main one; the order can be changed. Each translation has
+ * a note; its usage labels come from the dictionary and are only shown. The pronunciation and grammar
+ * can be filled from the dictionary, shown and cleared, but not typed. Shared by the word list and the
+ * practice page.
+ * @typedef {{
+ *   original: string, pos: string | null, ipa?: string | null, grammar?: object | null,
+ *   translations: {text: string, note: string | null, labels: string[]}[], examples: string[],
+ * }} VociText
+ * @typedef {{text: State, note: State, labels: string[]}} TranslationInput one row of translation inputs
  * @param {{
  *   updateVoci: (id: string, voci: VociText) => Promise<object>,
  *   createVoci?: (voci: VociText) => Promise<object>,
  * }} service
  * @param {(updated: object) => void} onSaved puts the saved word into the owner's lists
  * @param {(created: object) => void} [onCreated] puts a word added with openNew() into the owner's lists
+ * @param {{lookup: (lang: string, word: string) => Promise<object[]>}} [dictionary] for "Fill from dictionary"
  */
-export function createWordEditor(service, onSaved, onCreated = () => {}) {
+export function createWordEditor(service, onSaved, onCreated = () => {}, dictionary) {
   const editing = new State(null); // the word being edited, NEW_WORD while adding one, or null
   const original = new State("");
   const pos = new State("");
-  // one State per translation and per sentence, so typing in one does not re-render the list of inputs
+  const ipa = new State(null);
+  const grammar = new State(null);
+  // one State per input, so typing in one does not re-render the list of inputs
   const translations = new State([]);
   const examples = new State([]);
   const busy = new State(false);
+  const filling = new State(false);
   const error = new State(null);
 
   const canSave = () =>
     !busy.subscribe() &&
     original.subscribe().trim() !== "" &&
-    translations.subscribe().some((t) => t.subscribe().trim() !== "");
+    translations.subscribe().some((t) => t.text.subscribe().trim() !== "");
   const canAddTranslation = () => translations.subscribe().length < MAX_TRANSLATIONS;
   /** the last input stays, so there is always one to type into */
   const canRemoveTranslation = () => translations.subscribe().length > 1;
   /**
-   * @param {State} translation one of `translations`
+   * @param {TranslationInput} translation one of `translations`
    * @param {-1 | 1} by up or down
    */
   const canMoveTranslation = (translation, by) => {
@@ -55,12 +69,38 @@ export function createWordEditor(service, onSaved, onCreated = () => {}) {
   /** whether the editor adds a new word instead of changing a saved one */
   const isNew = () => editing.subscribe() === NEW_WORD;
 
-  /** @param {{id: string, original: string, pos?: string | null, translations?: {text: string}[], examples?: string[]}} voci */
+  /**
+   * The parts of speech to choose from, "" for none; the word's own one is kept even if it is no
+   * common one.
+   * @returns {{value: string, label: string}[]}
+   */
+  const posOptions = () => {
+    const current = pos.subscribe();
+    const codes = current && !POS_CODES.includes(current) ? [...POS_CODES, current] : POS_CODES;
+    return [{ value: "", label: "—" }, ...codes.map((code) => ({ value: code, label: posLabel(code) }))];
+  };
+  /** the filled in grammar without the part of speech, e.g. ["talon, taloa, taloja", "Kotus 1"] */
+  const grammarParts = () => grammarLine({ grammar: grammar.subscribe() }, { withPos: false });
+  /** whether there is a pronunciation or grammar to show and clear */
+  const hasDictionaryInfo = () => ipa.subscribe() !== null || grammarParts().length > 0;
+  const canFill = () => Boolean(dictionary) && !filling.subscribe() && original.subscribe().trim() !== "";
+  /** @param {TranslationInput} translation @returns {string} its labels for display, "" if none */
+  const labelsOf = (translation) => translation.labels.join(", ");
+
+  /** @param {{text: string, note?: string | null, labels?: string[]}} t */
+  const inputOf = (t) => ({ text: new State(t.text), note: new State(t.note ?? ""), labels: t.labels ?? [] });
+
+  /**
+   * @param {{id: string, original: string, pos?: string | null, ipa?: string | null, grammar?: object | null,
+   *   translations?: {text: string, note?: string | null, labels?: string[]}[], examples?: string[]}} voci
+   */
   function open(voci) {
-    const texts = translationTexts(voci);
+    const list = voci.translations ?? [];
     original.update(voci.original);
     pos.update(voci.pos ?? "");
-    translations.update((texts.length > 0 ? texts : [""]).map((text) => new State(text)));
+    ipa.update(voci.ipa ?? null);
+    grammar.update(voci.grammar ?? null);
+    translations.update((list.length > 0 ? list : [{ text: "" }]).map(inputOf));
     examples.update((voci.examples ?? []).map((sentence) => new State(sentence)));
     error.update(null);
     editing.update(voci);
@@ -77,17 +117,17 @@ export function createWordEditor(service, onSaved, onCreated = () => {}) {
   }
 
   function addTranslation() {
-    if (canAddTranslation()) translations.update([...translations.peek(), new State("")]);
+    if (canAddTranslation()) translations.update([...translations.peek(), inputOf({ text: "" })]);
   }
 
-  /** @param {State} translation one of `translations` */
+  /** @param {TranslationInput} translation one of `translations` */
   function removeTranslation(translation) {
     if (canRemoveTranslation()) translations.update(translations.peek().filter((t) => t !== translation));
   }
 
   /**
    * Moves a translation one place up (-1) or down (+1); moved to the top it becomes the main one.
-   * @param {State} translation one of `translations`
+   * @param {TranslationInput} translation one of `translations`
    * @param {-1 | 1} by
    */
   function moveTranslation(translation, by) {
@@ -108,25 +148,68 @@ export function createWordEditor(service, onSaved, onCreated = () => {}) {
   }
 
   /**
+   * Looks the word up and takes the part of speech, pronunciation and grammar of the entry with the
+   * chosen part of speech, or of the first entry. The translations stay as they are.
+   */
+  async function fillFromDictionary() {
+    if (!canFill()) return;
+    const word = original.peek().trim();
+    filling.update(true);
+    try {
+      const entries = await dictionary.lookup(LANG, word);
+      const wanted = pos.peek().trim();
+      const entry =
+        entries.find((e) => e.lemma === word && e.pos === wanted) ??
+        entries.find((e) => e.pos === wanted) ??
+        entries.find((e) => e.lemma === word) ??
+        entries[0];
+      if (!entry) {
+        error.update(`“${word}” is not in the dictionary.`);
+        return;
+      }
+      pos.update(entry.pos ?? "");
+      ipa.update(entry.ipa ?? null);
+      grammar.update(entry.grammar ?? null);
+      error.update(null);
+    } catch (e) {
+      error.update(e.message);
+    } finally {
+      filling.update(false);
+    }
+  }
+
+  /** removes the pronunciation and grammar, e.g. when the dictionary found the wrong word */
+  function clearDictionaryInfo() {
+    ipa.update(null);
+    grammar.update(null);
+  }
+
+  /**
    * Saves (or adds the new word) and closes. Blank translations and sentences are dropped, a blank part
-   * of speech is none. An unchanged saved word closes without a request.
+   * of speech or note is none. An unchanged saved word closes without a request.
    */
   async function save() {
     const voci = editing.peek();
     if (!voci || !canSave()) return;
     const adding = voci === NEW_WORD;
-    const texts = filled(translations.peek());
     const text = {
       original: original.peek().trim(),
       pos: pos.peek().trim() || null,
-      translations: texts.map((t) => ({ text: t })),
+      ipa: ipa.peek(),
+      grammar: grammar.peek(),
+      translations: translations
+        .peek()
+        .map((t) => ({ text: t.text.peek().trim(), note: t.note.peek().trim() || null, labels: t.labels }))
+        .filter((t) => t.text !== ""),
       examples: filled(examples.peek()),
     };
     if (
       !adding &&
       text.original === voci.original &&
       text.pos === (voci.pos ?? null) &&
-      same(texts, translationTexts(voci)) &&
+      text.ipa === (voci.ipa ?? null) &&
+      JSON.stringify(text.grammar) === JSON.stringify(voci.grammar ?? null) &&
+      same(text.translations.map(key), (voci.translations ?? []).map(key)) &&
       same(text.examples, voci.examples ?? [])
     ) {
       close();
@@ -148,9 +231,12 @@ export function createWordEditor(service, onSaved, onCreated = () => {}) {
     editing,
     original,
     pos,
+    ipa,
+    grammar,
     translations,
     examples,
     busy,
+    filling,
     error,
     canSave,
     canAddTranslation,
@@ -158,6 +244,11 @@ export function createWordEditor(service, onSaved, onCreated = () => {}) {
     canMoveTranslation,
     canAddExample,
     isNew,
+    posOptions,
+    grammarParts,
+    hasDictionaryInfo,
+    canFill,
+    labelsOf,
     open,
     openNew,
     close,
@@ -166,6 +257,8 @@ export function createWordEditor(service, onSaved, onCreated = () => {}) {
     moveTranslation,
     addExample,
     removeExample,
+    fillFromDictionary,
+    clearDictionaryInfo,
     save,
   };
 }

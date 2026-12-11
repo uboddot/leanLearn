@@ -198,13 +198,15 @@ test("editCurrent edits the current word; the session goes on with the new text"
 
   model.editCurrent();
   assert.equal(model.edit.editing.peek().id, "1");
-  model.edit.translations.peek()[0].update("kiitos paljon");
+  model.edit.translations.peek()[0].text.update("kiitos paljon");
   await model.edit.save();
 
   assert.equal(model.edit.editing.peek(), null);
   assert.equal(model.currentTranslation(), "kiitos paljon");
   assert.equal(model.current().level, 1);
-  assert.deepEqual(model.words.peek().find((w) => w.id === "1").translations, [{ text: "kiitos paljon" }]);
+  assert.deepEqual(model.words.peek().find((w) => w.id === "1").translations, [
+    { text: "kiitos paljon", note: null, labels: [] },
+  ]);
   assert.equal(model.revealed.peek(), true);
   assert.equal(model.countAt(1), 2);
 });
@@ -408,7 +410,7 @@ test("a revealed card shows the main translation, the others on request until th
   model.reveal();
 
   assert.equal(model.currentTranslation(), "spruce");
-  assert.deepEqual(model.currentOtherTranslations(), ["fir", "Christmas tree"]);
+  assert.deepEqual(model.currentOtherTranslations().map((t) => t.text), ["fir", "Christmas tree"]);
   assert.equal(model.hasMoreTranslations(), true);
   assert.equal(model.allTranslations.peek(), false);
   assert.equal(model.moreTranslationsLabel(), "+2 more");
@@ -458,6 +460,54 @@ test("editing reorders the translations of the running card", async () => {
   await model.edit.save();
 
   assert.equal(model.currentTranslation(), "fir");
-  assert.deepEqual(model.currentOtherTranslations(), ["spruce", "Christmas tree"]);
+  assert.deepEqual(model.currentOtherTranslations().map((t) => t.text), ["spruce", "Christmas tree"]);
   assert.equal(model.words.peek()[0].translations[0].text, "fir");
+});
+
+const tulla = {
+  id: "t",
+  original: "tulla",
+  pos: "verb",
+  ipa: "/ˈtulːɑˣ/",
+  grammar: { kotusType: 67, verbGroup: 3, stem: "tule", pastParticiple: "tullut" },
+  translations: [
+    { text: "to come", note: "move nearer", labels: ["intransitive"] },
+    { text: "to become", note: null, labels: [] },
+  ],
+  examples: [],
+  level: 1,
+};
+
+test("a card shows the part of speech, and after the reveal the grammar and the main translation with its note and labels", async () => {
+  const model = createPracticeModel(
+    { getVocis: async () => [tulla], practiceVoci: async () => tulla },
+    undefined,
+    keepOrder,
+  );
+  await model.load();
+  model.start(1);
+
+  assert.equal(model.currentPos(), "verb");
+  assert.deepEqual(model.currentGrammar(), ["type 3", "stem tule-", "pp. tullut", "Kotus 67"]);
+  assert.deepEqual(model.currentFirstTranslation(), {
+    text: "to come",
+    note: "move nearer",
+    labels: "intransitive",
+  });
+  assert.deepEqual(model.currentOtherTranslations(), [{ text: "to become", note: null, labels: "" }]);
+});
+
+test("a card of a word without part of speech, grammar or translations shows none", async () => {
+  const bare = { id: "b", original: "moi", pos: null, translations: [], examples: [], level: 1 };
+  const model = createPracticeModel(
+    { getVocis: async () => [bare], practiceVoci: async () => bare },
+    undefined,
+    keepOrder,
+  );
+  await model.load();
+  model.start(1);
+
+  assert.equal(model.currentPos(), "");
+  assert.deepEqual(model.currentGrammar(), []);
+  assert.equal(model.currentFirstTranslation(), null);
 });

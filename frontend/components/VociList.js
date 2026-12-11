@@ -3,6 +3,7 @@ import { VociListContext } from "../contexts.js";
 import { EditDialog } from "./EditDialog.js";
 import { FormsDialog } from "./FormsDialog.js";
 import { LevelTimeline } from "./LevelTimeline.js";
+import { GrammarLine, TranslationText } from "./TranslationText.js";
 import { linkCSS, modal } from "./util.js";
 
 linkCSS("VociList.css");
@@ -17,7 +18,7 @@ function Translations({ model, voci }) {
     h(
       "p",
       { class: "word-card__translation" },
-      model.mainTranslation(voci),
+      model.firstTranslation(voci) && h(TranslationText, { translation: model.firstTranslation(voci) }),
       model.hasMoreTranslations(voci) &&
         h(
           "button",
@@ -36,12 +37,15 @@ function Translations({ model, voci }) {
       h(
         "ol",
         { id, class: "word-card__others", start: 2 },
-        others.map((text) => h("li", {}, text)),
+        others.map((translation) => h("li", {}, h(TranslationText, { translation }))),
       ),
   );
 }
 
-/** one word like a dictionary entry: headword, part of speech, level, translations, first example and quiet actions */
+/**
+ * one word like a dictionary entry: the headword with its pronunciation, level and grammar line, then
+ * the translations, the first example and quiet actions
+ */
 function WordCard({ model, voci }) {
   const example = voci.examples?.[0];
   return h(
@@ -51,13 +55,15 @@ function WordCard({ model, voci }) {
       "div",
       { class: "word-card__head" },
       h("span", { class: "word-card__word", lang: "fi" }, voci.original),
-      voci.pos && h("em", { class: "word-card__pos" }, voci.pos),
+      voci.ipa && h("span", { class: "word-card__ipa" }, voci.ipa),
       h(
         "span",
         { class: "level-badge", "data-level": voci.level, title: `Level ${voci.level} of 4` },
         voci.level,
       ),
     ),
+    model.grammarLine(voci).length > 0 &&
+      h(GrammarLine, { class: "word-card__grammar", parts: model.grammarLine(voci) }),
     h(Translations, { model, voci }),
     example && h("p", { class: "word-card__example", lang: "fi" }, example),
     h(
