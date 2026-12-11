@@ -1,8 +1,10 @@
 import { h } from "../laf/index.js";
 import { VociListContext } from "../contexts.js";
 import { EditDialog } from "./EditDialog.js";
+import { ExampleDraftField } from "./ExampleDraftField.js";
 import { FormsDialog } from "./FormsDialog.js";
 import { LevelTimeline } from "./LevelTimeline.js";
+import { SplitDialog } from "./SplitDialog.js";
 import { GrammarLine, TranslationText } from "./TranslationText.js";
 import { linkCSS, modal } from "./util.js";
 
@@ -42,63 +44,128 @@ function Translations({ model, voci }) {
   );
 }
 
+/** a quiet text button of a sense */
+const action = (label, ariaLabel, onClick, modifier = "") =>
+  h(
+    "button",
+    { type: "button", class: `word-card__action ${modifier}`.trim(), "aria-label": ariaLabel, onClick },
+    label,
+  );
+
+/** the sentence input right in the card, with Save and Cancel */
+function ExampleForm({ model, draft, name }) {
+  return h(
+    "form",
+    {
+      class: "word-card__example-form",
+      onSubmit: (e) => {
+        e.preventDefault();
+        model.saveDraft();
+      },
+    },
+    h(ExampleDraftField, { draft, label: `Example sentence for ${name}`, focus: true }),
+    h(
+      "div",
+      { class: "word-card__example-actions" },
+      h(
+        "button",
+        { type: "submit", class: "word-card__action", disabled: () => !draft.canSave() },
+        () => (draft.busy.subscribe() ? "Saving…" : "Save"),
+      ),
+      action("Cancel", "Cancel the example sentence", model.closeDraft),
+    ),
+  );
+}
+
 /**
- * one word like a dictionary entry: the headword with its pronunciation, level and grammar line, then
- * the translations, the first example and quiet actions
+ * asks for an example sentence, which practice shows to tell the senses of a word apart; "Add example"
+ * opens an input right here
  */
-function WordCard({ model, voci }) {
+function ExampleHint({ model, voci, name }) {
+  return h("div", { class: "word-card__example-hint" }, () => {
+    const draft = model.draftFor(voci);
+    if (draft) return h(ExampleForm, { model, draft, name });
+    return [
+      h("span", {}, "Add an example sentence, so practice can tell the senses apart."),
+      h(
+        "span",
+        { class: "word-card__example-actions" },
+        action("Add example", `Add an example sentence to ${name}`, () => model.addExampleTo(voci)),
+        model.canSuggestExamples() &&
+          action("✨ Suggest", `Let the AI suggest an example sentence for ${name}`, () =>
+            model.suggestExampleFor(voci),
+          ),
+      ),
+    ];
+  });
+}
+
+/**
+/**
+ * one sense of a word: its number if the word has more, its own grammar if the senses differ in it, its
+ * translations, level, first example and quiet actions
+ */
+function Sense({ model, voci }) {
   const example = voci.examples?.[0];
+  const number = model.isNumbered(voci) ? model.senseNumber(voci) : 0;
+  const name = number ? `sense ${number} of ${voci.original}` : voci.original;
+  const target = model.mergeTarget(voci);
+  return h(
+    "li",
+    { class: "word-card__sense" },
+    number > 0 && h("span", { class: "word-card__number" }, `${number}.`),
+    h(
+      "div",
+      { class: "word-card__body" },
+      model.senseGrammar(voci).length > 0 &&
+        h(GrammarLine, { class: "word-card__grammar", parts: model.senseGrammar(voci) }),
+      h(Translations, { model, voci }),
+      example && h("p", { class: "word-card__example", lang: "fi" }, example),
+      model.needsExample(voci) && h(ExampleHint, { model, voci, name }),
+    ),
+    h(
+      "div",
+      { class: "word-card__actions" },
+      h(
+        "span",
+        { class: "level-badge", "data-level": voci.level, title: `Level ${voci.level} of 4` },
+        voci.level,
+      ),
+      action("Forms", `Forms of ${voci.original}`, () => model.showForms(voci)),
+      action("Edit", `Edit ${name}`, () => model.edit.open(voci)),
+      model.canSplit(voci) && action("Split", `Split ${name}`, () => model.openSplit(voci)),
+      target &&
+        action(
+          `Merge with ${model.senseNumber(target)}.`,
+          `Merge ${name} into sense ${model.senseNumber(target)}`,
+          () => model.merge(target.id, voci.id),
+        ),
+      action("Delete", `Delete ${name}`, () => model.remove(voci.id), "word-card__action--delete"),
+    ),
+  );
+}
+
+/**
+ * one word like a dictionary entry: the headword with its pronunciation and the grammar its senses
+ * share, then its senses, numbered if there are more
+ */
+function WordCard({ model, headword }) {
+  const ipa = model.headwordIpa(headword);
+  const grammar = model.headwordGrammar(headword);
   return h(
     "li",
     { class: "word-card" },
     h(
       "div",
       { class: "word-card__head" },
-      h("span", { class: "word-card__word", lang: "fi" }, voci.original),
-      voci.ipa && h("span", { class: "word-card__ipa" }, voci.ipa),
-      h(
-        "span",
-        { class: "level-badge", "data-level": voci.level, title: `Level ${voci.level} of 4` },
-        voci.level,
-      ),
+      h("span", { class: "word-card__word", lang: "fi" }, headword.original),
+      ipa && h("span", { class: "word-card__ipa" }, ipa),
     ),
-    model.grammarLine(voci).length > 0 &&
-      h(GrammarLine, { class: "word-card__grammar", parts: model.grammarLine(voci) }),
-    h(Translations, { model, voci }),
-    example && h("p", { class: "word-card__example", lang: "fi" }, example),
+    grammar.length > 0 && h(GrammarLine, { class: "word-card__grammar", parts: grammar }),
     h(
-      "div",
-      { class: "word-card__actions" },
-      h(
-        "button",
-        {
-          type: "button",
-          class: "word-card__action",
-          "aria-label": `Forms of ${voci.original}`,
-          onClick: () => model.showForms(voci),
-        },
-        "Forms",
-      ),
-      h(
-        "button",
-        {
-          type: "button",
-          class: "word-card__action",
-          "aria-label": `Edit ${voci.original}`,
-          onClick: () => model.edit.open(voci),
-        },
-        "Edit",
-      ),
-      h(
-        "button",
-        {
-          type: "button",
-          class: "word-card__action word-card__action--delete",
-          "aria-label": `Delete ${voci.original}`,
-          onClick: () => model.remove(voci.id),
-        },
-        "Delete",
-      ),
+      "ol",
+      { class: "word-card__senses" },
+      headword.senses.map((voci) => h(Sense, { model, voci })),
     ),
   );
 }
@@ -113,12 +180,12 @@ function Group({ model, group }) {
       "h2",
       { id, class: "voci-list__group-title" },
       group.label,
-      h("span", { class: "voci-list__group-count" }, group.vocis.length),
+      h("span", { class: "voci-list__group-count" }, group.headwords.length),
     ),
     h(
       "ul",
       { class: "voci-list__words" },
-      group.vocis.map((voci) => h(WordCard, { model, voci })),
+      group.headwords.map((headword) => h(WordCard, { model, headword })),
     ),
   );
 }
@@ -187,5 +254,6 @@ export function VociList() {
       return shown && modal(h(FormsDialog, { ...shown, onClose: model.closeForms }));
     },
     () => model.edit.editing.subscribe() && modal(h(EditDialog, { editor: model.edit })),
+    () => model.splitter.editing.subscribe() && modal(h(SplitDialog, { splitter: model.splitter })),
   );
 }

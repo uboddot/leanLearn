@@ -23,3 +23,24 @@ export async function generateSentence(lang, levels) {
   }
   return response.json();
 }
+
+/**
+ * Lets the LLM suggest an example sentence for one sense of a saved word, in contrast to its other senses.
+ * Nothing is saved. Failed requests throw an Error with the HTTP `status`.
+ * @param {string} lang
+ * @param {string} vociId
+ * @returns {Promise<{sentence: string, translation: string}>}
+ */
+export async function suggestExample(lang, vociId) {
+  const response = await fetch("/api/sentences/example", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ lang, vociId }),
+  });
+  if (!response.ok) {
+    const error = new Error(`Request failed: ${response.status} ${response.statusText}`);
+    error.status = response.status;
+    throw error;
+  }
+  return response.json();
+}

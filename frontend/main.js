@@ -31,14 +31,14 @@ import * as vociService from "./services/vociService.js";
 
 const auth = createAuthModel(authService);
 const nav = createNavModel(location.hash);
-const vociList = createVociListModel(vociService, dictionaryService);
-const practice = createPracticeModel(vociService, dictionaryService);
+const usesAi = () => auth.user.subscribe()?.usesAiFeatures === true;
+// example sentences the AI suggests in the word editor
+const exampleAi = { available: usesAi, suggestExample: sentenceService.suggestExample };
+const vociList = createVociListModel(vociService, dictionaryService, () => new Date(), exampleAi);
+const practice = createPracticeModel(vociService, dictionaryService, undefined, undefined, exampleAi);
 const search = createSearchModel(dictionaryService, vociList);
 const verbGroups = createVerbGroupsModel(nav);
-const sentences = createSentenceModel(
-  sentenceService,
-  () => auth.user.subscribe()?.usesAiFeatures === true,
-);
+const sentences = createSentenceModel(sentenceService, usesAi);
 const home = createHomeModel({
   vociList,
   practice,

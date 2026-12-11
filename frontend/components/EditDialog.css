@@ -246,3 +246,22 @@
     min-height: 3.125rem;
   }
 }
+
+/* "+ Add example" and "Suggest with AI" side by side */
+.edit-dialog__example-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+
+.edit-dialog__suggest {
+  padding: 0 var(--space-xs);
+  font-size: var(--text-small);
+}
+
+.edit-dialog__suggestion {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}

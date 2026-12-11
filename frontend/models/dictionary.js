@@ -100,3 +100,26 @@ export const otherTranslations = (voci) => (voci?.translations ?? []).slice(1).m
  */
 export const moreLabel = (voci, expanded) =>
   expanded ? "Show less" : `+${otherTranslations(voci).length} more`;
+
+/** orders the senses of one word: by sense position, then the older first */
+const bySense = (a, b) =>
+  (a.sensePosition ?? 0) - (b.sensePosition ?? 0) || String(a.createdAt).localeCompare(String(b.createdAt));
+
+/**
+ * The senses of a word: all the user's words with this original, in their order. Senses are practised on
+ * their own but shown under one headword.
+ * @template {{original: string, sensePosition?: number, createdAt?: string}} V
+ * @param {V[]} vocis all the user's words
+ * @param {string} original
+ * @returns {V[]}
+ */
+export const sensesOf = (vocis, original) => vocis.filter((v) => v.original === original).sort(bySense);
+
+/**
+ * The number of a sense among all senses of its word, from 1, so it stays the same however the words
+ * are grouped or filtered; 0 if the word is not in `vocis`.
+ * @param {{id: string, original: string}[]} vocis all the user's words
+ * @param {{id: string, original: string}} voci
+ */
+export const senseNumber = (vocis, voci) =>
+  sensesOf(vocis, voci.original).findIndex((v) => v.id === voci.id) + 1;

@@ -7,9 +7,13 @@ import {
   mainTranslation,
   moreLabel,
   otherTranslations,
+  senseNumber,
+  sensesOf,
   translationTexts,
 } from "./dictionary.js";
 import { LEVELS } from "./PracticeModel.js";
+import { createExampleDraft } from "./ExampleDraftModel.js";
+import { createSplitModel } from "./SplitModel.js";
 import { createWordEditor } from "./WordEditModel.js";
 
 /** how the word list is grouped; "letter" is the default, like a dictionary */
@@ -25,6 +29,8 @@ export const SORTS = [
  *   createdAt: string,
  * }} Voci
  * @typedef {{key: string, label: string, vocis: Voci[]}} Group
+ * @typedef {{original: string, senses: Voci[]}} Headword the senses of one word in a group, in their order
+ * @typedef {{key: string, label: string, headwords: Headword[]}} HeadwordGroup
  */
 
 /** compares like a Finnish dictionary: Å, Ä and Ö after Z, case and accents only break ties */
@@ -133,16 +139,39 @@ export function search(vocis, query) {
 
 const GROUPINGS = { letter: groupByLetter, added: groupByAdded, level: groupByLevel };
 
+/**
+ * Combines the words of a group with the same original into one headword, where its first word is; the
+ * senses of a headword are in their order.
+ * @param {Group} group
+ * @returns {HeadwordGroup}
+ */
+export function withHeadwords({ key, label, vocis }) {
+  const originals = [...new Set(vocis.map((voci) => voci.original))];
+  return { key, label, headwords: originals.map((original) => ({ original, senses: sensesOf(vocis, original) })) };
+}
+
+/** whether all senses have the same part of speech and grammar, so the headword shows them once */
+const shareGrammar = (senses) =>
+  senses.every(
+    (s) =>
+      (s.pos ?? null) === (senses[0].pos ?? null) &&
+      JSON.stringify(s.grammar ?? null) === JSON.stringify(senses[0].grammar ?? null),
+  );
+
 /** @typedef {import("./WordEditModel.js").VociText} VociText */
 
 /**
  * Presentation model of the word list: the words grouped by letter, date added or level, a search,
- * adding, editing and deleting words, and the other translations of a word shown on request.
+ * adding, editing and deleting words, and the other translations of a word shown on request. Words with
+ * the same original are numbered senses of one headword; a sense can be split in two and merged back.
  * @param {{
  *   getVocis: () => Promise<object[]>,
  *   createVoci: (voci: VociText) => Promise<object>,
  *   updateVoci: (id: string, voci: VociText) => Promise<object>,
  *   deleteVoci: (id: string) => Promise<void>,
+ *   splitVoci?: (id: string, positions: number[]) => Promise<{source: object, created: object}>,
+ *   mergeVoci?: (id: string, otherId: string) => Promise<object>,
+ *   addExample?: (id: string, sentence: string) => Promise<object>,
  *   getLevelChanges?: () => Promise<object[]>,
  * }} service
  * @param {{
@@ -150,8 +179,9 @@ const GROUPINGS = { letter: groupByLetter, added: groupByAdded, level: groupByLe
  *   lookup?: (lang: string, word: string) => Promise<object[]>,
  * }} [dictionary] for the forms of a word and for filling a word from the dictionary
  * @param {() => Date} [now] the current time, for the "added" groups
+ * @param {import("./WordEditModel.js").ExampleAi} [ai] for example sentences the AI suggests
  */
-export function createVociListModel(service, dictionary, now = () => new Date()) {
+export function createVociListModel(service, dictionary, now = () => new Date(), ai) {
   const vocis = new State([]);
   const error = new State(null);
   const sort = new State(SORTS[0].sort);
@@ -167,12 +197,18 @@ export function createVociListModel(service, dictionary, now = () => new Date())
       timeline.refresh();
     },
     dictionary,
+    ai,
   );
 
   const count = () => vocis.subscribe().length;
   const matches = () => search(vocis.subscribe(), query.subscribe());
-  /** @returns {Group[]} the matching words in groups of the selected sort, without empty groups */
-  const groups = () => GROUPINGS[sort.subscribe()](matches(), now());
+  /**
+   * @returns {HeadwordGroup[]} the matching words in groups of the selected sort, without empty groups;
+   *   the senses of a word in a group under one headword
+   */
+  const groups = () => GROUPINGS[sort.subscribe()](matches(), now()).map(withHeadwords);
+  /** all senses of a word, also those in other groups or not matching the search */
+  const allSenses = (original) => sensesOf(vocis.subscribe(), original);
   /** "No words yet" or "No words match", or null while there are words to show */
   const emptyMessage = () => {
     if (count() === 0) return "No words yet. Add one or look one up.";
@@ -215,6 +251,95 @@ export function createVociListModel(service, dictionary, now = () => new Date())
     expanded.update(ids);
   }
 
+  /** whether a sense is numbered: its word has more than one */
+  const isNumbered = (voci) => allSenses(voci.original).length > 1;
+  /** the number of a sense among all senses of its word, the same under every grouping */
+  const senseNumberOf = (voci) => senseNumber(vocis.subscribe(), voci);
+  /** the pronunciation of a headword, from its first sense that has one; null if none has */
+  const headwordIpa = (headword) => allSenses(headword.original).find((s) => s.ipa)?.ipa ?? null;
+  /** the grammar line under a headword when all its senses share it, otherwise [] */
+  const headwordGrammar = (headword) => {
+    const senses = allSenses(headword.original);
+    return senses.length > 0 && shareGrammar(senses) ? grammarLine(senses[0]) : [];
+  };
+  /** the own part of speech and grammar of a sense whose word's senses differ in them, otherwise [] */
+  const senseGrammar = (voci) => (shareGrammar(allSenses(voci.original)) ? [] : grammarLine(voci));
+  /** whether a sense has translations to move to a new sense */
+  const canSplit = (voci) => (voci.translations ?? []).length > 1;
+  /** the first sense of the word, into which this one can be merged; null for the first sense itself */
+  const mergeTarget = (voci) => {
+    const first = allSenses(voci.original)[0];
+    return first && first.id !== voci.id ? first : null;
+  };
+
+  /**
+   * whether a sense needs an example sentence: practice tells the senses of a word apart by them, so each
+   * sense of a split word should have one
+   */
+  const needsExample = (voci) => isNumbered(voci) && (voci.examples ?? []).length === 0;
+  /** whether the AI can suggest example sentences for this user */
+  const canSuggestExamples = () => Boolean(ai?.available());
+
+  const replace = (updated) =>
+    vocis.update(vocis.peek().map((voci) => (voci.id === updated.id ? updated : voci)));
+  /** saving a sentence and the AI, for the example drafts in the list and the split dialog */
+  const exampleDeps = { addExample: (id, sentence) => service.addExample(id, sentence), onSaved: replace, ai };
+  const draft = new State(null); // the example sentence being written in the list, or null
+
+  /** the example sentence being written for this sense, right in its card; null if none is */
+  const draftFor = (voci) => {
+    const current = draft.subscribe();
+    return current?.voci.id === voci.id ? current : null;
+  };
+
+  /** opens a sentence input right in the card of a sense, instead of the whole editor */
+  function addExampleTo(voci) {
+    draft.update(createExampleDraft(voci, exampleDeps));
+  }
+
+  /** opens the sentence input of a sense and lets the AI suggest a sentence into it, to check first */
+  function suggestExampleFor(voci) {
+    addExampleTo(voci);
+    return draft.peek().suggest();
+  }
+
+  function closeDraft() {
+    draft.update(null);
+  }
+
+  /** adds the sentence to its sense and closes the input; on failure it stays with the error */
+  async function saveDraft() {
+    const current = draft.peek();
+    if (current && (await current.save()) && draft.peek() === current) closeDraft();
+  }
+
+  /** Splits a word into two senses, see SplitModel.js. Throws if the service fails. */
+  async function split(id, positions) {
+    const result = await service.splitVoci(id, positions);
+    replace(result.source);
+    vocis.update([...vocis.peek(), result.created]);
+    timeline.refresh();
+    return result;
+  }
+  const splitter = createSplitModel(split, exampleDeps);
+
+  /** merges the sense `otherId` into the sense `id`, which keeps its level */
+  async function merge(id, otherId) {
+    try {
+      const merged = await service.mergeVoci(id, otherId);
+      vocis.update(
+        vocis
+          .peek()
+          .filter((voci) => voci.id !== otherId)
+          .map((voci) => (voci.id === merged.id ? merged : voci)),
+      );
+      error.update(null);
+      timeline.refresh(); // the other sense's history went with it
+    } catch (e) {
+      error.update(e.message);
+    }
+  }
+
   async function remove(id) {
     try {
       await service.deleteVoci(id);
@@ -229,6 +354,8 @@ export function createVociListModel(service, dictionary, now = () => new Date())
   function clear() {
     forms.clear();
     edit.close();
+    splitter.close();
+    closeDraft();
     timeline.clear();
     vocis.update([]);
     error.update(null);
@@ -269,6 +396,23 @@ export function createVociListModel(service, dictionary, now = () => new Date())
     remove,
     showForms: forms.show,
     closeForms: forms.close,
+    isNumbered,
+    senseNumber: senseNumberOf,
+    headwordIpa,
+    headwordGrammar,
+    senseGrammar,
+    canSplit,
+    mergeTarget,
+    needsExample,
+    canSuggestExamples,
+    addExampleTo,
+    suggestExampleFor,
+    draftFor,
+    closeDraft,
+    saveDraft,
+    openSplit: (voci) => splitter.open(voci),
+    merge,
+    splitter, // the split dialog, see SplitModel.js
     edit, // the word editor, see WordEditModel.js
     timeline, // words per level over time, see LevelTimelineModel.js; load it on the word list page
     clear,

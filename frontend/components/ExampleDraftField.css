@@ -1,0 +1,57 @@
+.example-draft {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+/* the input with "✨ Suggest" next to it */
+.example-draft__row {
+  display: flex;
+  gap: var(--space-s);
+}
+
+.example-draft__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.example-draft__suggest {
+  flex-shrink: 0;
+  min-height: var(--tap);
+  padding: 0 var(--space-s);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+}
+
+.example-draft__suggest:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.example-draft__translation,
+.example-draft__error {
+  margin: 0;
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.example-draft__translation {
+  color: var(--color-text-muted);
+}
+
+.example-draft__error {
+  color: var(--color-danger);
+}

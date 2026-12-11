@@ -511,3 +511,74 @@ test("a card of a word without part of speech, grammar or translations shows non
   assert.deepEqual(model.currentGrammar(), []);
   assert.equal(model.currentFirstTranslation(), null);
 });
+
+test("a sense of a word with others shows which one it is, and after the reveal the others", async () => {
+  const abc = [
+    { id: "f", original: "abc", translations: [{ text: "f" }], sensePosition: 1, level: 1, examples: [] },
+    {
+      id: "d",
+      original: "abc",
+      translations: [{ text: "d" }, { text: "e" }],
+      sensePosition: 0,
+      level: 2,
+      examples: [],
+    },
+    { id: "g", original: "abc", translations: [{ text: "g" }], sensePosition: 2, level: 3, examples: [] },
+  ];
+  const model = createPracticeModel(
+    { getVocis: async () => abc, practiceVoci: async (id) => abc.find((w) => w.id === id) },
+    undefined,
+    keepOrder,
+  );
+  await model.load();
+  model.start(1); // only sense f is at level 1, the others still count
+
+  assert.equal(model.current().id, "f");
+  assert.equal(model.currentSenseLabel(), "sense 2 of 3");
+  assert.deepEqual(model.currentOtherSenses(), ["d", "g"]);
+});
+
+test("a word with one sense has no sense label and no other senses", async () => {
+  const model = createPracticeModel(
+    { getVocis: async () => [tulla], practiceVoci: async () => tulla },
+    undefined,
+    keepOrder,
+  );
+  await model.load();
+  model.start(1);
+
+  assert.equal(model.currentSenseLabel(), "");
+  assert.deepEqual(model.currentOtherSenses(), []);
+});
+
+test("a sense with an example asks for its meaning with the sentence, the word in bold", async () => {
+  const paistaa = [
+    { id: "1", original: "paistaa", translations: [{ text: "to shine" }], sensePosition: 0, level: 1,
+      examples: ["Aurinko paistaa.", "Aurinko paistoi."] },
+    { id: "2", original: "paistaa", translations: [{ text: "to fry" }], sensePosition: 1, level: 1, examples: [] },
+  ];
+  const model = createPracticeModel(
+    { getVocis: async () => paistaa, practiceVoci: async (id) => paistaa.find((w) => w.id === id) },
+    undefined,
+    keepOrder,
+    () => 0,
+  );
+  await model.load();
+  model.start(1);
+
+  assert.deepEqual(model.currentSenseExample(), [
+    { text: "Aurinko ", bold: false },
+    { text: "paistaa", bold: true },
+    { text: ".", bold: false },
+  ]);
+
+  model.setPrompt("sentence"); // the card shows a sentence already
+  assert.equal(model.currentSenseExample(), null);
+  model.setPrompt("word");
+
+  model.reveal();
+  await model.answer("STAY");
+  assert.equal(model.current().id, "2"); // no example: the card says which sense instead
+  assert.equal(model.currentSenseExample(), null);
+  assert.equal(model.currentSenseLabel(), "sense 2 of 2");
+});

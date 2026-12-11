@@ -19,3 +19,15 @@ export const modal = (dialog) => {
   queueMicrotask(() => el.isConnected && !el.open && el.showModal());
   return el;
 };
+
+/**
+ * Renders an element, e.g. an input that just appeared, and focuses it once it is in the document, so the
+ * user can type straight away. `autofocus` only works for the first element on page load.
+ * @param {object} element a LafElement whose root can take focus
+ * @returns {HTMLElement}
+ */
+export const focused = (element) => {
+  const el = element.render();
+  queueMicrotask(() => el.isConnected && el.focus());
+  return el;
+};

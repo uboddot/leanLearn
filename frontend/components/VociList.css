@@ -115,13 +115,43 @@
   list-style: none;
 }
 
-/* one word, like an entry in a dictionary */
+/* one word, like an entry in a dictionary: the headword, then its senses */
 .word-card {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  column-gap: var(--space-m);
   padding: var(--space-s) var(--space-m) var(--space-s) 0;
   border-bottom: 1px solid var(--color-border);
+}
+
+.word-card__senses {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* a sense: its number, its translations and example, then level and actions on the right */
+.word-card__sense {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  column-gap: var(--space-s);
+  align-items: start;
+}
+
+.word-card__sense + .word-card__sense {
+  margin-top: var(--space-xs);
+  padding-top: var(--space-xs);
+  border-top: 1px dashed var(--color-border);
+}
+
+.word-card__number {
+  grid-column: 1;
+  margin-top: var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-main-translation);
+  font-weight: 600;
+}
+
+.word-card__body {
+  grid-column: 2;
+  min-width: 0;
 }
 
 .word-card__head {
@@ -143,13 +173,12 @@
 }
 
 .word-card__grammar {
-  grid-column: 1;
+  display: block;
   overflow-wrap: anywhere;
 }
 
 .word-card__translation,
 .word-card__example {
-  grid-column: 1;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -161,7 +190,6 @@
 }
 
 .word-card__translations {
-  grid-column: 1;
   min-width: 0;
 }
 
@@ -191,10 +219,46 @@
   font-style: italic;
 }
 
-.word-card__actions {
-  grid-column: 2;
-  grid-row: 1 / span 4;
+/* a sense without an example sentence, after a split: practice needs one to tell the senses apart */
+.word-card__example-hint {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-s);
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-xs) var(--space-s);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.word-card__example-actions {
+  display: flex;
+  gap: var(--space-xs);
+  margin-left: calc(-1 * var(--space-s));
+}
+
+/* the sentence input that "Add example" opens in the card */
+.word-card__example-form {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0;
+}
+
+.word-card__action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.word-card__actions {
+  grid-column: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--space-xs);
 }
@@ -228,8 +292,8 @@
   }
 
   .word-card__actions {
-    grid-column: 1 / -1;
-    grid-row: auto;
+    grid-column: 2 / -1;
+    justify-content: flex-start;
     margin-left: calc(-1 * var(--space-s));
   }
 

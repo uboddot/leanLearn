@@ -1,0 +1,142 @@
+.split-dialog {
+  width: min(100% - 2 * var(--space-m), 28rem);
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 1.125rem;
+  background-color: var(--color-primary);
+  color: var(--color-text);
+  font-family: var(--font);
+  box-shadow: 0 1.5rem 3.75rem rgb(0 0 0 / 0.5);
+}
+
+.split-dialog::backdrop {
+  background-color: var(--color-backdrop);
+}
+
+/* the padding sits on the content, so clicks on the dialog element itself come from the backdrop */
+.split-dialog__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: 1.75rem;
+}
+
+.split-dialog__title {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.split-dialog__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.split-dialog__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.split-dialog__list legend {
+  margin-bottom: var(--space-s);
+  padding: 0;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+/* a translation with its checkbox, a whole row to tap */
+.split-dialog__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: var(--tap);
+  padding: 0 var(--space-s);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.split-dialog__option:has(input:checked) {
+  background-color: var(--color-surface);
+}
+
+.split-dialog__option input {
+  flex-shrink: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--color-accent);
+}
+
+.split-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.625rem;
+}
+
+.split-dialog__error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.split-dialog__error:empty {
+  display: none;
+}
+
+/* step 2: the two senses, each with its example sentence */
+.split-dialog__senses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.split-dialog__sense::marker {
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.split-dialog__meaning {
+  margin: 0 0 var(--space-xs);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* the sense's own first example, if it has one already */
+.split-dialog__existing {
+  margin: 0 0 var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+/* phone: a sheet that slides up from the bottom, like the edit dialog */
+@media (max-width: 40rem) {
+  .split-dialog {
+    width: 100%;
+    max-width: none;
+    max-height: 90dvh;
+    margin: auto 0 0;
+    border-width: 1px 0 0;
+    border-radius: 1.375rem 1.375rem 0 0;
+    box-shadow: none;
+  }
+
+  .split-dialog__content {
+    padding: 1.5rem 1.25rem 1.75rem;
+  }
+
+  .split-dialog__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .split-dialog__actions .button {
+    min-height: 3.125rem;
+  }
+}

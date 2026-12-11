@@ -31,6 +31,7 @@ import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
 import com.leanLearn.backend.model.GrammarDTO;
 import com.leanLearn.backend.model.LevelChangeDTO;
+import com.leanLearn.backend.model.SplitDTO;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.TranslationDTO;
 import com.leanLearn.backend.model.TranslationRequest;
@@ -48,7 +49,8 @@ class VociControllerTest {
 
     private static final Instant AT = Instant.parse("2026-12-09T12:00:00Z");
     private static final List<TranslationDTO> KIITOS = List.of(new TranslationDTO("kiitos"));
-    private static final VociDTO DANKE = new VociDTO("1", "danke", null, null, null, KIITOS, 1, AT, List.of(), AT);
+    private static final VociDTO DANKE =
+            new VociDTO("1", "danke", null, null, null, KIITOS, 0, 1, AT, List.of(), AT);
     private static final String KIITOS_JSON = "\"translations\":[{\"text\":\"kiitos\"}]";
     private static final String DANKE_JSON = "{\"id\":\"1\",\"original\":\"danke\",\"pos\":null," + KIITOS_JSON + ","
             + "\"level\":1,\"levelChangedAt\":\"2026-12-09T12:00:00Z\",\"examples\":[],"
@@ -134,7 +136,7 @@ class VociControllerTest {
     @Test
     void updateReturnsEditedWord() throws Exception {
         when(vociService.update("u1", "1", new VociRequest("danke", "kiitos")))
-                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 3, AT, List.of(), AT));
+                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 0, 3, AT, List.of(), AT));
 
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
@@ -149,7 +151,7 @@ class VociControllerTest {
         List<String> examples = List.of("Danke schön!", "Nein, danke.");
         when(vociService.update("u1", "1",
                 new VociRequest("danke", null, List.of(new TranslationRequest("kiitos")), examples)))
-                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 1, AT, examples, AT));
+                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 0, 1, AT, examples, AT));
 
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
@@ -268,7 +270,7 @@ class VociControllerTest {
         VociRequest request = new VociRequest("talo", "noun",
                 List.of(new TranslationRequest("house"), new TranslationRequest("building")), List.of());
         VociDTO talo = new VociDTO("2", "talo", "noun", null, null,
-                List.of(new TranslationDTO("house"), new TranslationDTO("building")), 1, AT, List.of(), AT);
+                List.of(new TranslationDTO("house"), new TranslationDTO("building")), 0, 1, AT, List.of(), AT);
         when(vociService.create("u1", request)).thenReturn(talo);
 
         mockMvc.perform(post("/api/voci")
@@ -330,7 +332,7 @@ class VociControllerTest {
     @Test
     void practiceReturnsTheUpdatedWord() throws Exception {
         when(vociService.practice("u1", "1", PracticeResult.KNOWN))
-                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 2, AT, List.of(), AT));
+                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 0, 2, AT, List.of(), AT));
 
         mockMvc.perform(post("/api/voci/1/practice")
                         .cookie(loginCookie())
@@ -394,7 +396,7 @@ class VociControllerTest {
         VociDTO tulla = new VociDTO("3", "tulla", "verb", "/ˈtulːɑˣ/", grammar,
                 List.of(new TranslationDTO("to come", null, List.of("intransitive")),
                         new TranslationDTO("to become", "with elative", List.of("colloquial"))),
-                1, AT, List.of(), AT);
+                0, 1, AT, List.of(), AT);
         when(vociService.create("u1", request)).thenReturn(tulla);
 
         mockMvc.perform(post("/api/voci")
@@ -449,5 +451,108 @@ class VociControllerTest {
         }
 
         verify(vociService, never()).update(any(), any(), any());
+    }
+
+    @Test
+    void splitReturnsTheWordAndItsNewSense() throws Exception {
+        VociDTO created = new VociDTO("2", "danke", null, null, null, List.of(new TranslationDTO("bitte")), 1, 1, AT,
+                List.of(), AT);
+        when(vociService.split("u1", "1", List.of(1))).thenReturn(new SplitDTO(DANKE, created));
+
+        mockMvc.perform(post("/api/voci/1/split")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"positions\":[1]}"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"source":{"id":"1","sensePosition":0},
+                        "created":{"id":"2","sensePosition":1,"translations":[{"text":"bitte"}]}}
+                        """));
+    }
+
+    @Test
+    void splitRejectsMissingOrInvalidPositions() throws Exception {
+        String tooMany = String.join(",", Collections.nCopies(VociRequest.MAX_TRANSLATIONS + 1, "1"));
+        for (String body : List.of("{}", "{\"positions\":[]}", "{\"positions\":[-1]}", "{\"positions\":[null]}",
+                "{\"positions\":[" + tooMany + "]}")) {
+            mockMvc.perform(post("/api/voci/1/split")
+                            .cookie(loginCookie())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(vociService, never()).split(any(), any(), any());
+    }
+
+    @Test
+    void splitNeedsALogin() throws Exception {
+        mockMvc.perform(post("/api/voci/1/split")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"positions\":[1]}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void mergeReturnsTheMergedWord() throws Exception {
+        when(vociService.merge("u1", "1", "2")).thenReturn(DANKE);
+
+        mockMvc.perform(post("/api/voci/1/merge")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"otherId\":\"2\"}"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"id\":\"1\",\"level\":1}"));
+    }
+
+    @Test
+    void mergeRejectsAMissingOtherId() throws Exception {
+        for (String body : List.of("{}", "{\"otherId\":\" \"}")) {
+            mockMvc.perform(post("/api/voci/1/merge")
+                            .cookie(loginCookie())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(vociService, never()).merge(any(), any(), any());
+    }
+
+    @Test
+    void mergeOfAnUnknownWordIsNotFound() throws Exception {
+        when(vociService.merge("u1", "1", "9"))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Word not found: 9"));
+
+        mockMvc.perform(post("/api/voci/1/merge")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"otherId\":\"9\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void addExamplePassesTheStrippedSentence() throws Exception {
+        when(vociService.addExample("u1", "1", "Danke schön!")).thenReturn(DANKE);
+
+        mockMvc.perform(post("/api/voci/1/examples")
+                        .cookie(loginCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sentence\":\"  Danke schön! \"}"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"id\":\"1\"}"));
+    }
+
+    @Test
+    void addExampleRejectsABlankOrTooLongSentence() throws Exception {
+        for (String body : List.of("{}", "{\"sentence\":\"  \"}",
+                "{\"sentence\":\"" + "s".repeat(VociRequest.MAX_EXAMPLE_LENGTH + 1) + "\"}")) {
+            mockMvc.perform(post("/api/voci/1/examples")
+                            .cookie(loginCookie())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(vociService, never()).addExample(any(), any(), any());
     }
 }
