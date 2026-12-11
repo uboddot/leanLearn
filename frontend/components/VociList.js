@@ -63,7 +63,7 @@ function ExampleForm({ model, draft, name }) {
         model.saveDraft();
       },
     },
-    h(ExampleDraftField, { draft, label: `Example sentence for ${name}` }),
+    h(ExampleDraftField, { draft, label: `Example sentence for ${name}`, focus: true }),
     h(
       "div",
       { class: "word-card__example-actions" },

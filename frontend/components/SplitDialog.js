@@ -62,7 +62,11 @@ function ExamplesStep({ splitter }) {
           { class: "split-dialog__sense" },
           h("p", { class: "split-dialog__meaning" }, `“${draft.meaning}”`),
           draft.existing && h("p", { class: "split-dialog__existing", lang: "fi" }, draft.existing),
-          h(ExampleDraftField, { draft, label: `Example sentence for sense ${i + 1}, ${draft.meaning}` }),
+          h(ExampleDraftField, {
+            draft,
+            label: `Example sentence for sense ${i + 1}, ${draft.meaning}`,
+            focus: i === 0,
+          }),
         ),
       ),
     ),
