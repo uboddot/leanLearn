@@ -215,6 +215,24 @@
   font-weight: 600;
 }
 
+/* pronunciation and part of speech under the word, before the reveal */
+.practice__word-info {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-s);
+  color: var(--color-text-muted);
+}
+
+.practice__grammar {
+  overflow-wrap: anywhere;
+}
+
+.practice__word-info:empty,
+.practice__grammar:empty {
+  display: none;
+}
+
 /* "+2 more" and the other translations, numbered on from the main one */
 .practice__more {
   display: flex;

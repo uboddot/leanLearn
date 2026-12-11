@@ -126,15 +126,25 @@
 
 .word-card__head {
   display: flex;
-  align-items: center;
-  gap: var(--space-s);
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-s);
   min-width: 0;
 }
 
 .word-card__word {
   overflow-wrap: anywhere;
-  font-size: 1.15rem;
+  font-size: var(--text-headword);
   font-weight: 700;
+}
+
+.word-card__ipa {
+  color: var(--color-text-muted);
+}
+
+.word-card__grammar {
+  grid-column: 1;
+  overflow-wrap: anywhere;
 }
 
 .word-card__translation,
@@ -145,12 +155,9 @@
 }
 
 .word-card__translation {
+  margin-top: var(--space-xs);
   color: var(--color-text);
-}
-
-.word-card__pos {
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
+  font-size: var(--text-main-translation);
 }
 
 .word-card__translations {
@@ -186,7 +193,7 @@
 
 .word-card__actions {
   grid-column: 2;
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 4;
   display: flex;
   align-items: center;
   gap: var(--space-xs);

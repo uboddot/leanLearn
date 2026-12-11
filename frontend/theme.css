@@ -51,4 +51,7 @@
   --radius-l: 0.875rem; /* cards and tiles */
   --radius-xl: 1.5rem; /* large panels */
   --font: system-ui, sans-serif;
+  --text-small: 0.85rem; /* grammar, labels, notes */
+  --text-headword: 1.35rem; /* a word in the word list, like a dictionary headword */
+  --text-main-translation: 1.1rem; /* the first translation of a word in the word list */
 }

@@ -3,14 +3,27 @@
  *   id: string,
  *   original: string,
  *   pos: string | null,
- *   translations: {text: string}[],
+ *   ipa: string | null,
+ *   grammar: Grammar | null,
+ *   translations: Translation[],
  *   level: number,
  *   levelChangedAt: string,
  *   examples: string[],
  *   createdAt: string,
  * }} Voci level 1 (unknown) ... 4 (well practiced), levelChangedAt and createdAt are ISO timestamps,
  *   examples are sentences using the word, possibly none. pos is the part of speech, e.g. "noun", or null;
- *   translations are in the user's order, the first is the main one, never empty
+ *   translations are in the user's order, the first is the main one, never empty. ipa and grammar come
+ *   from the dictionary
+ * @typedef {{text: string, note: string | null, labels: string[]}} Translation labels are dictionary usage
+ *   labels such as "informal"; note is a short qualifier such as "building"
+ * @typedef {{
+ *   kotusType: number | null, verbGroup: number | null, stem: string | null, pastParticiple: string | null,
+ *   genitive: string | null, partitive: string | null, pluralPartitive: string | null,
+ * }} Grammar Finnish grammar of a word: verbs have verbGroup, stem and pastParticiple, nominals the cases
+ * @typedef {{
+ *   original: string, pos: string | null, ipa?: string | null, grammar?: Grammar | null,
+ *   translations: {text: string, note?: string | null, labels?: string[]}[], examples?: string[],
+ * }} VociText what is sent to save a word
  */
 
 async function request(url, options) {
@@ -35,7 +48,7 @@ export async function getLevelChanges() {
 }
 
 /**
- * @param {{original: string, pos?: string | null, translations: {text: string}[], examples?: string[]}} voci
+ * @param {VociText} voci
  * @returns {Promise<Voci>}
  */
 export async function createVoci(voci) {
@@ -51,7 +64,7 @@ export async function createVoci(voci) {
  * Replaces the text, part of speech, translations and example sentences of a word; its level stays.
  * Sending the translations in a new order reorders them.
  * @param {string} id
- * @param {{original: string, pos: string | null, translations: {text: string}[], examples: string[]}} voci
+ * @param {VociText} voci
  * @returns {Promise<Voci>}
  */
 export async function updateVoci(id, voci) {

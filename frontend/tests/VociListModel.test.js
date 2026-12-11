@@ -108,7 +108,7 @@ test("a word shows its first translation, the others behind a toggle", async () 
   const [danke] = words;
 
   assert.equal(model.mainTranslation(talo), "house");
-  assert.deepEqual(model.otherTranslations(talo), ["building", "home"]);
+  assert.deepEqual(model.otherTranslations(talo).map((t) => t.text), ["building", "home"]);
   assert.equal(model.hasMoreTranslations(talo), true);
   assert.equal(model.hasMoreTranslations(danke), false);
   assert.equal(model.isExpanded("3"), false);
@@ -189,7 +189,16 @@ test("edit replaces the saved word in the list", async () => {
   await model.edit.save();
 
   assert.deepEqual(model.vocis.peek(), [
-    { id: "1", original: "Danke", pos: null, translations: [{ text: "kiitos" }], level: 2, examples: [] },
+    {
+      id: "1",
+      original: "Danke",
+      pos: null,
+      ipa: null,
+      grammar: null,
+      translations: [{ text: "kiitos", note: null, labels: [] }],
+      level: 2,
+      examples: [],
+    },
     list[1],
   ]);
   assert.equal(model.contains("Danke", null), true);
@@ -395,14 +404,48 @@ test("openAdd adds the word from the modal to the list", async () => {
   model.openAdd();
   assert.equal(model.edit.isNew(), true);
   model.edit.original.update(" talo ");
-  model.edit.translations.peek()[0].update("house");
+  model.edit.translations.peek()[0].text.update("house");
 
   await model.edit.save();
 
-  assert.deepEqual(sent, { original: "talo", pos: null, translations: [{ text: "house" }], examples: [] });
+  assert.deepEqual(sent, {
+    original: "talo",
+    pos: null,
+    ipa: null,
+    grammar: null,
+    translations: [{ text: "house", note: null, labels: [] }],
+    examples: [],
+  });
   assert.deepEqual(
     model.vocis.peek().map((v) => v.id),
     ["9"],
   );
   assert.equal(model.edit.editing.peek(), null);
+});
+
+test("a word's headline has its grammar line and its main translation with note and labels", () => {
+  const model = createVociListModel({});
+  const kuusi = {
+    id: "k",
+    original: "kuusi",
+    pos: "num",
+    ipa: "/ˈkuːsi/",
+    grammar: { kotusType: 27, genitive: "kuuden", partitive: "kuutta", pluralPartitive: "kuusia" },
+    translations: [{ text: "six", note: null, labels: ["colloquial"] }],
+  };
+
+  assert.deepEqual(model.grammarLine(kuusi), ["numeral", "kuuden, kuutta, kuusia", "Kotus 27"]);
+  assert.deepEqual(model.firstTranslation(kuusi), { text: "six", note: null, labels: "colloquial" });
+});
+
+test("the editor of the word list fills from the dictionary it was given", async () => {
+  const entry = { word: "talo", lemma: "talo", pos: "noun", ipa: "/ˈtɑlo/", grammar: { kotusType: 1 }, glosses: [] };
+  const model = createVociListModel({}, { forms: async () => [], lookup: async () => [entry] });
+  model.openAdd();
+  model.edit.original.update("talo");
+
+  await model.edit.fillFromDictionary();
+
+  assert.equal(model.edit.ipa.peek(), "/ˈtɑlo/");
+  assert.equal(model.edit.pos.peek(), "noun");
 });

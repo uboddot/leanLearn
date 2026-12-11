@@ -4,6 +4,7 @@ import { LEVELS } from "../models/PracticeModel.js";
 import { EditDialog } from "./EditDialog.js";
 import { FormsDialog } from "./FormsDialog.js";
 import { SentencePractice, SentenceStart } from "./SentencePractice.js";
+import { GrammarLine, TranslationText } from "./TranslationText.js";
 import { linkCSS, modal } from "./util.js";
 
 linkCSS("Practice.css");
@@ -54,7 +55,15 @@ function ChooseLevel({ model }) {
 /** what a card shows after "Show translation"; a list of children, so called directly, not with h() */
 function revealed(model) {
   return [
-    h("p", { class: "practice__translation" }, model.currentTranslation),
+    // reactive, so an edit of the running card shows at once
+    h("p", { class: "practice__grammar" }, () => {
+      const parts = model.currentGrammar();
+      return parts.length > 0 && h(GrammarLine, { parts });
+    }),
+    h("p", { class: "practice__translation" }, () => {
+      const translation = model.currentFirstTranslation();
+      return translation && h(TranslationText, { translation });
+    }),
     // a reactive child must sit directly in an element, so the toggle and the list get one each
     h("div", { class: "practice__more" }, () =>
       model.hasMoreTranslations()
@@ -72,7 +81,9 @@ function revealed(model) {
             ),
             h("ol", { id: "practice-other-translations", class: "practice__others", start: 2 }, () =>
               model.allTranslations.subscribe()
-                ? model.currentOtherTranslations().map((text) => h("li", {}, text))
+                ? model
+                    .currentOtherTranslations()
+                    .map((translation) => h("li", {}, h(TranslationText, { translation })))
                 : [],
             ),
           ]
@@ -152,6 +163,11 @@ function Card({ model }) {
             )
           : h("p", { class: "practice__word", lang: "fi" }, () => model.current()?.original);
       },
+      // the pronunciation and part of speech help before the reveal; the grammar would give too much away
+      h("p", { class: "practice__word-info" }, () => [
+        model.current()?.ipa && h("span", { class: "practice__ipa" }, model.current().ipa),
+        model.currentPos() && h("em", { class: "practice__pos" }, model.currentPos()),
+      ]),
       () =>
         model.noSentence() &&
         h("p", { class: "practice__hint" }, "No example sentence yet, add one with Edit word."),

@@ -2,6 +2,7 @@ import { h } from "../laf/index.js";
 import { SearchContext } from "../contexts.js";
 import { Forms } from "./Forms.js";
 import { SearchBar } from "./SearchBar.js";
+import { GrammarLine, TranslationText } from "./TranslationText.js";
 import { linkCSS } from "./util.js";
 
 linkCSS("SearchPage.css");
@@ -17,19 +18,24 @@ function SearchResult({ entry }) {
       "header",
       { class: "search-result__head" },
       h("strong", { class: "search-result__lemma" }, entry.lemma),
-      h("span", { class: "search-result__pos" }, entry.pos),
+      entry.ipa && h("span", { class: "search-result__ipa" }, entry.ipa),
+      h("span", { class: "search-result__pos" }, model.posOf(entry)),
       h(
         "a",
         { class: "search-result__source", href: model.sourceUrl(entry), target: "_blank", rel: "noopener" },
         "Wiktionary",
       ),
     ),
+    model.grammarOf(entry).length > 0 &&
+      h("p", { class: "search-result__grammar" }, h(GrammarLine, { parts: model.grammarOf(entry) })),
     model.formOf(entry) &&
       h("p", { class: "search-result__form" }, h("em", {}, entry.word), " is the ", model.formOf(entry)),
     h(
       "ol",
       { class: "search-result__glosses" },
-      entry.glosses.map((gloss) => h("li", { class: "search-result__gloss" }, gloss)),
+      model.sensesOf(entry).map((sense) =>
+        h("li", { class: "search-result__gloss" }, h(TranslationText, { translation: sense })),
+      ),
     ),
     h(
       "div",

@@ -4,8 +4,11 @@
  *   lemma: string,
  *   pos: string,
  *   forms: string[],
- *   glosses: string[],
- * }} DictionaryEntry
+ *   ipa: string | null,
+ *   glosses: {text: string, note: string | null, labels: string[]}[],
+ *   grammar: import("./vociService.js").Grammar | null,
+ * }} DictionaryEntry forms says which forms of the lemma the word is; each gloss is one meaning, split into a
+ *   short translation, a note and usage labels; ipa and grammar belong to the lemma and are null if unknown
  */
 
 /**

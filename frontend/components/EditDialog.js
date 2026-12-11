@@ -1,4 +1,5 @@
 import { h } from "../laf/index.js";
+import { GrammarLine } from "./TranslationText.js";
 import { linkCSS } from "./util.js";
 
 linkCSS("EditDialog.css");
@@ -40,16 +41,53 @@ export function EditDialog({ editor }) {
         }),
       ),
       h(
-        "label",
-        {},
-        "Part of speech (optional)",
-        h("input", {
-          value: editor.pos,
-          placeholder: "e.g. noun",
-          maxLength: 20,
-          onInput: (e) => editor.pos.update(e.target.value),
-        }),
+        "div",
+        { class: "edit-dialog__pos-row" },
+        h(
+          "label",
+          {},
+          "Part of speech",
+          // the options are set before the select's value could be, so each option says if it is chosen
+          h("select", { onChange: (e) => editor.pos.update(e.target.value) }, () =>
+            editor
+              .posOptions()
+              .map(({ value, label }) => h("option", { value, selected: value === editor.pos.peek() }, label)),
+          ),
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            class: "button button--outline edit-dialog__fill",
+            disabled: () => !editor.canFill(),
+            onClick: editor.fillFromDictionary,
+          },
+          () => (editor.filling.subscribe() ? "Looking up…" : "Fill from dictionary"),
+        ),
       ),
+      // pronunciation and grammar come only from the dictionary, so they are shown, not typed
+      () =>
+        editor.hasDictionaryInfo() &&
+        h(
+          "div",
+          { class: "edit-dialog__dictionary" },
+          h(
+            "p",
+            { class: "edit-dialog__grammar" },
+            editor.ipa.peek() && h("span", { class: "edit-dialog__ipa" }, editor.ipa.peek()),
+            editor.grammarParts().length > 0 && h(GrammarLine, { parts: editor.grammarParts() }),
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              class: "button button--quiet edit-dialog__clear",
+              "aria-label": "Clear pronunciation and grammar",
+              onClick: editor.clearDictionaryInfo,
+            },
+            "Clear",
+          ),
+        ),
       h(
         "fieldset",
         { class: "edit-dialog__list" },
@@ -62,13 +100,31 @@ export function EditDialog({ editor }) {
               { class: "edit-dialog__row" },
               h(
                 "div",
-                { class: "edit-dialog__field" },
+                { class: "edit-dialog__translation" },
+                h(
+                  "div",
+                  { class: "edit-dialog__field" },
+                  h("input", {
+                    "aria-label": i === 0 ? "Main translation" : `Translation ${i + 1}`,
+                    value: translation.text,
+                    onInput: (e) => translation.text.update(e.target.value),
+                  }),
+                  i === 0 && h("span", { class: "edit-dialog__main", "aria-hidden": "true" }, "main"),
+                ),
                 h("input", {
-                  "aria-label": i === 0 ? "Main translation" : `Translation ${i + 1}`,
-                  value: translation,
-                  onInput: (e) => translation.update(e.target.value),
+                  class: "edit-dialog__note",
+                  "aria-label": `Note to translation ${i + 1}`,
+                  placeholder: "Note (optional)",
+                  maxLength: 255,
+                  value: translation.note,
+                  onInput: (e) => translation.note.update(e.target.value),
                 }),
-                i === 0 && h("span", { class: "edit-dialog__main", "aria-hidden": "true" }, "main"),
+                editor.labelsOf(translation) &&
+                  h(
+                    "em",
+                    { class: "edit-dialog__labels", title: "Usage labels from the dictionary" },
+                    editor.labelsOf(translation),
+                  ),
               ),
               h(
                 "button",

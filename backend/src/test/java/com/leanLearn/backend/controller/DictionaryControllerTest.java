@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -24,6 +25,8 @@ import org.springframework.web.server.ResponseStatusException;
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
 import com.leanLearn.backend.model.DictionaryEntryDTO;
+import com.leanLearn.backend.model.GrammarDTO;
+import com.leanLearn.backend.model.SenseDTO;
 import com.leanLearn.backend.model.UserDTO;
 import com.leanLearn.backend.model.VerbInfoDTO;
 import com.leanLearn.backend.model.WordFormDTO;
@@ -73,14 +76,19 @@ class DictionaryControllerTest {
     @Test
     void lookupReturnsEntries() throws Exception {
         when(dictionaryService.lookup("fi", "taloon", "u1")).thenReturn(List.of(new DictionaryEntryDTO(
-                "taloon", "talo", "noun", List.of("illative singular"), List.of("house"))));
+                "taloon", "talo", "noun", List.of("illative singular"), "/ˈtɑlo/",
+                List.of(new SenseDTO("house", "building", List.of("informal"))),
+                new GrammarDTO(1, null, null, null, "talon", "taloa", "taloja"))));
 
         mockMvc.perform(get("/api/dictionary/fi/taloon").cookie(loginCookie()))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        [{"word":"taloon","lemma":"talo","pos":"noun","forms":["illative singular"],
-                        "glosses":["house"]}]
-                        """));
+                        [{"word":"taloon","lemma":"talo","pos":"noun","forms":["illative singular"],"ipa":"/ˈtɑlo/",
+                        "glosses":[{"text":"house","note":"building","labels":["informal"]}],
+                        "grammar":{"kotusType":1,"verbGroup":null,"genitive":"talon","partitive":"taloa",
+                        "pluralPartitive":"taloja"}}]
+                        """))
+                .andExpect(jsonPath("$[0].grammar.empty").doesNotExist()); // helper methods are no JSON fields
     }
 
     @Test

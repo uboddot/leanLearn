@@ -6,9 +6,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
@@ -22,6 +26,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.leanLearn.backend.config.CacheConfig;
 import com.leanLearn.backend.model.DictionaryEntryDTO;
+import com.leanLearn.backend.model.GrammarDTO;
+import com.leanLearn.backend.model.SenseDTO;
 import com.leanLearn.backend.model.VerbInfoDTO;
 import com.leanLearn.backend.model.WordFormDTO;
 import com.leanLearn.backend.model.WordFormsDTO;
@@ -30,14 +36,17 @@ import com.leanLearn.backend.model.WordFormsDTO;
  * {@link DictionaryService} backed by <a href="https://wiktapi.dev">wiktapi.dev</a> (Wiktionary data).
  *
  * <p>A lookup fetches the word's entry. Senses tagged {@code form-of} point to their lemma, whose definitions are
- * fetched next, because only the lemma carries the meanings and the part of speech. Forms come from the declension
- * and conjugation tables of a lemma's entry; for Finnish verbs they also give the group, stem and past participle
- * ({@link FinnishVerbs}). Many inflected forms have no entry of their own; for those an LLM may
- * guess the lemma ({@link LemmaGuesser}), which counts only if its forms contain the word. Results are cached; empty
- * results and upstream errors are not.
+ * fetched next, because only the lemma carries the meanings and the part of speech. Each entry also gets the lemma's
+ * pronunciation and, for Finnish, its grammar from the declension or conjugation table; if those cannot be loaded the
+ * entry has none, the lookup still works. Forms come from the declension and conjugation tables of a lemma's entry;
+ * for Finnish verbs they also give the group, stem and past participle ({@link FinnishVerbs}). Many inflected forms
+ * have no entry of their own; for those an LLM may guess the lemma ({@link LemmaGuesser}), which counts only if its
+ * forms contain the word. Results are cached; empty results and upstream errors are not.
  */
 @Service
 public class WiktapiDictionaryService implements DictionaryService {
+
+    private static final Logger LOG = LoggerFactory.getLogger(WiktapiDictionaryService.class);
 
     private static final String FORM_OF = "form-of";
     private static final String MISSING_FORM = "-";
@@ -48,6 +57,13 @@ public class WiktapiDictionaryService implements DictionaryService {
             Set.of("table-tags", "inflection-template", CLASS, "error-unrecognized-form");
     private static final String FINNISH = "fi";
     private static final String VERB = "verb";
+    private static final Set<String> GENITIVE = Set.of("genitive", "singular");
+    private static final Set<String> PARTITIVE = Set.of("partitive", "singular");
+    private static final Set<String> PLURAL_PARTITIVE = Set.of("partitive", "plural");
+    private static final int MAX_KOTUS_TYPE = 99;
+    /** a word is rarely a form of more lemmas; each costs up to three upstream requests */
+    private static final int MAX_LEMMAS = 3;
+    private static final int MAX_IPA_LENGTH = 100;
     private static final Set<String> DOT_SEGMENTS = Set.of(".", "..");
     /** Empty results are not cached, so unknown words cannot fill the cache; it only grows with real words. */
     private static final String UNLESS_EMPTY = "#result.isEmpty()";
@@ -96,10 +112,14 @@ public class WiktapiDictionaryService implements DictionaryService {
         Set<String> lemmas = formsByLemma.keySet();
         List<DictionaryEntryDTO> result = new ArrayList<>();
         if (isLemma) {
-            result.addAll(definitions(lang, word, word, List.of(), lemmas));
+            result.addAll(definitions(lang, word, word, List.of(), lemmas,
+                    () -> ipaOf(response), () -> formTables(lang, word)));
         }
-        formsByLemma.forEach((lemma, forms) ->
-                result.addAll(definitions(lang, word, lemma, List.copyOf(forms), lemmas)));
+        formsByLemma.entrySet().stream().limit(MAX_LEMMAS).forEach(lemmaForms -> {
+            String lemma = lemmaForms.getKey();
+            result.addAll(definitions(lang, word, lemma, List.copyOf(lemmaForms.getValue()), lemmas,
+                    () -> lemmaIpa(lang, lemma), () -> formTables(lang, lemma)));
+        });
         return result;
     }
 
@@ -111,14 +131,16 @@ public class WiktapiDictionaryService implements DictionaryService {
     private List<DictionaryEntryDTO> guessedEntries(String userId, String lang, String word) {
         List<DictionaryEntryDTO> result = new ArrayList<>();
         for (String lemma : lemmaGuesser.guess(userId, lang, word)) {
-            List<String> forms = forms(lang, lemma).stream()
+            List<PosForms> tables = formTables(lang, lemma);
+            List<String> forms = wordForms(lang, lemma, tables).stream()
                     .flatMap(table -> table.forms().stream())
                     .filter(form -> spells(form.form(), word))
                     .map(form -> String.join(" ", form.tags()))
                     .distinct()
                     .toList();
             if (!forms.isEmpty()) {
-                result.addAll(definitions(lang, word, lemma, forms, Set.of(lemma)));
+                result.addAll(definitions(lang, word, lemma, forms, Set.of(lemma),
+                        () -> lemmaIpa(lang, lemma), () -> tables));
             }
         }
         return result;
@@ -135,15 +157,29 @@ public class WiktapiDictionaryService implements DictionaryService {
     @Override
     @Cacheable(cacheNames = CacheConfig.FORMS, unless = UNLESS_EMPTY)
     public List<WordFormsDTO> forms(String lang, String word) {
-        Optional<FormsResponse> response =
-                fetch(FormsResponse.class, "/v1/{edition}/word/{word}/forms?lang={lang}", word, lang);
+        return wordForms(lang, word, fetchForms(lang, word));
+    }
+
+    /** The raw table rows of a word per part of speech; empty if it has none. Throws on upstream errors. */
+    private List<PosForms> fetchForms(String lang, String word) {
+        return orEmpty(fetch(FormsResponse.class, "/v1/{edition}/word/{word}/forms?lang={lang}", word, lang)
+                .map(FormsResponse::forms).orElse(null));
+    }
+
+    /** Like {@link #fetchForms}, but an upstream error gives no tables: a lookup must not fail over its grammar. */
+    private List<PosForms> formTables(String lang, String word) {
+        try {
+            return fetchForms(lang, word);
+        } catch (ResponseStatusException e) {
+            LOG.warn("No grammar for '{}' ({}): its forms could not be loaded", word, lang);
+            return List.of();
+        }
+    }
+
+    private static List<WordFormsDTO> wordForms(String lang, String word, List<PosForms> tables) {
         List<WordFormsDTO> result = new ArrayList<>();
-        for (PosForms posForms : orEmpty(response.map(FormsResponse::forms).orElse(null))) {
-            List<WordFormDTO> forms = orEmpty(posForms.forms()).stream()
-                    .filter(WiktapiDictionaryService::isTableForm)
-                    .map(form -> new WordFormDTO(form.form(), form.tags()))
-                    .distinct() // Wiktionary repeats forms across tables
-                    .toList();
+        for (PosForms posForms : tables) {
+            List<WordFormDTO> forms = tableForms(posForms);
             if (!forms.isEmpty()) {
                 VerbInfoDTO verb = FINNISH.equals(lang) && VERB.equals(posForms.pos())
                         ? finnishVerbInfo(orEmpty(posForms.forms()), forms)
@@ -154,6 +190,15 @@ public class WiktapiDictionaryService implements DictionaryService {
         return result;
     }
 
+    /** The cells of a part of speech's tables, without metadata and without the repeats Wiktionary has. */
+    private static List<WordFormDTO> tableForms(PosForms posForms) {
+        return orEmpty(posForms.forms()).stream()
+                .filter(WiktapiDictionaryService::isTableForm)
+                .map(form -> new WordFormDTO(form.form(), form.tags()))
+                .distinct()
+                .toList();
+    }
+
     /**
      * Group, stem and past participle of a Finnish verb. The Kotus type comes from the table's class entry (e.g.
      * "64/juoda"), which is metadata and so only in the raw rows; the rest comes from the table cells.
@@ -161,13 +206,7 @@ public class WiktapiDictionaryService implements DictionaryService {
      * @return null if none of them can be found
      */
     private static VerbInfoDTO finnishVerbInfo(List<Form> rows, List<WordFormDTO> forms) {
-        Integer kotusType = rows.stream()
-                .filter(row -> row.source() != null && TABLE_SOURCES.contains(row.source())
-                        && orEmpty(row.tags()).contains(CLASS))
-                .map(row -> FinnishVerbs.kotusType(row.form()))
-                .flatMap(Optional::stream)
-                .findFirst()
-                .orElse(null);
+        Integer kotusType = kotusType(rows);
         Integer group = kotusType == null ? null : FinnishVerbs.group(kotusType).orElse(null);
         String stem = FinnishVerbs.firstPersonSingular(forms).flatMap(FinnishVerbs::stem).orElse(null);
         String pastParticiple = FinnishVerbs.pastParticiple(forms).orElse(null);
@@ -175,6 +214,94 @@ public class WiktapiDictionaryService implements DictionaryService {
             return null;
         }
         return new VerbInfoDTO(kotusType, group, stem, pastParticiple);
+    }
+
+    /** The Kotus type of the table's class entry, e.g. 1 for "1/valo" or 64 for "64/juoda"; null if there is none. */
+    private static Integer kotusType(List<Form> rows) {
+        return rows.stream()
+                .filter(row -> row.source() != null && TABLE_SOURCES.contains(row.source())
+                        && orEmpty(row.tags()).contains(CLASS))
+                .map(row -> FinnishVerbs.kotusType(row.form()))
+                .flatMap(Optional::stream)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * The grammar of a Finnish lemma for one part of speech: for a verb its group, stem and past participle, for
+     * other parts of speech the genitive, partitive and plural partitive, and for both the Kotus type.
+     *
+     * @return null for other languages, a part of speech without tables, or if nothing could be found
+     */
+    private static GrammarDTO grammar(String lang, String pos, List<PosForms> tables) {
+        if (!FINNISH.equals(lang)) {
+            return null;
+        }
+        List<Form> rows = tables.stream()
+                .filter(table -> Objects.equals(table.pos(), pos))
+                .flatMap(table -> orEmpty(table.forms()).stream())
+                .toList();
+        if (rows.isEmpty()) {
+            return null;
+        }
+        List<WordFormDTO> forms = tableForms(new PosForms(pos, rows));
+        Integer kotusType = kotusType(rows);
+        if (kotusType != null && (kotusType < 1 || kotusType > MAX_KOTUS_TYPE)) {
+            kotusType = null;
+        }
+        if (VERB.equals(pos)) {
+            VerbInfoDTO verb = finnishVerbInfo(rows, forms);
+            return verb == null ? null : new GrammarDTO(kotusType, verb.group(), cut(verb.stem()),
+                    cut(verb.pastParticiple()), null, null, null).orNull();
+        }
+        return new GrammarDTO(kotusType, null, null, null, formTagged(forms, GENITIVE), formTagged(forms, PARTITIVE),
+                formTagged(forms, PLURAL_PARTITIVE)).orNull();
+    }
+
+    /**
+     * The forms tagged exactly so, e.g. "talon" for genitive singular; alternatives are joined with "/" (omenoita/
+     * omenia). Possessive and other longer tag sets do not match.
+     */
+    private static String formTagged(List<WordFormDTO> forms, Set<String> tags) {
+        List<String> matches = forms.stream()
+                .filter(form -> form.tags().size() == tags.size() && tags.containsAll(form.tags()))
+                .map(WordFormDTO::form)
+                .distinct()
+                .toList();
+        if (matches.isEmpty()) {
+            return null;
+        }
+        String joined = String.join("/", matches);
+        return joined.length() <= GrammarDTO.MAX_FORM_LENGTH ? joined : cut(matches.getFirst());
+    }
+
+    private static String cut(String form) {
+        return form == null || form.length() <= GrammarDTO.MAX_FORM_LENGTH
+                ? form
+                : form.substring(0, GrammarDTO.MAX_FORM_LENGTH);
+    }
+
+    /** The first IPA transcription of a word's page, e.g. "/ˈtɑlo/"; null if it has none. */
+    private static String ipaOf(WordResponse response) {
+        return orEmpty(response.entries()).stream()
+                .flatMap(entry -> orEmpty(entry.sounds()).stream())
+                .map(Sound::ipa)
+                .filter(ipa -> ipa != null && !ipa.isBlank() && ipa.length() <= MAX_IPA_LENGTH)
+                .map(String::strip)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /** The IPA of a lemma's own page; null if it has none or the page cannot be loaded. */
+    private String lemmaIpa(String lang, String lemma) {
+        try {
+            return fetch(WordResponse.class, "/v1/{edition}/word/{word}?lang={lang}", lemma, lang)
+                    .map(WiktapiDictionaryService::ipaOf)
+                    .orElse(null);
+        } catch (ResponseStatusException e) {
+            LOG.warn("No pronunciation for '{}' ({}): its entry could not be loaded", lemma, lang);
+            return null;
+        }
     }
 
     /** Whether a form is a cell of a declension or conjugation table, not table metadata or a missing form. */
@@ -213,25 +340,39 @@ public class WiktapiDictionaryService implements DictionaryService {
 
     /**
      * One entry per part of speech of the lemma that has real meanings. Form-of senses are dropped: tagged ones, and
-     * untagged ones describing a form of one of {@code formLemmas} (the definitions endpoint has no links).
+     * untagged ones describing a form of one of {@code formLemmas} (the definitions endpoint has no links). The IPA
+     * and the tables for the grammar are only loaded if there is an entry.
      */
     private List<DictionaryEntryDTO> definitions(String lang, String word, String lemma, List<String> forms,
-                                                 Set<String> formLemmas) {
+                                                 Set<String> formLemmas, Supplier<String> ipa,
+                                                 Supplier<List<PosForms>> tables) {
         Optional<DefinitionsResponse> response =
                 fetch(DefinitionsResponse.class, "/v1/{edition}/word/{word}/definitions?lang={lang}", lemma, lang);
-        List<DictionaryEntryDTO> result = new ArrayList<>();
+        Map<String, List<SenseDTO>> sensesByPos = new LinkedHashMap<>();
         for (PosDefinitions definitions : orEmpty(response.map(DefinitionsResponse::definitions).orElse(null))) {
-            List<String> glosses = orEmpty(definitions.senses()).stream()
+            List<SenseDTO> senses = orEmpty(definitions.senses()).stream()
                     .filter(sense -> !isFormOf(sense) && !glossesFormOf(sense, formLemmas))
-                    .map(sense -> orEmpty(sense.glosses()))
-                    .filter(senseGlosses -> !senseGlosses.isEmpty())
-                    .map(List::getLast) // nested glosses go from general to specific
+                    .filter(sense -> !orEmpty(sense.glosses()).isEmpty() && sense.glosses().getLast() != null)
+                    // nested glosses go from general to specific
+                    .map(sense -> Glosses.sense(sense.glosses().getLast(), sense.tags()))
                     .distinct()
                     .toList();
-            if (!glosses.isEmpty()) {
-                result.add(new DictionaryEntryDTO(word, lemma, definitions.pos(), forms, glosses));
-            }
+            // two etymologies can share a part of speech; their meanings go into one entry
+            senses.forEach(sense -> {
+                List<SenseDTO> ofPos = sensesByPos.computeIfAbsent(definitions.pos(), pos -> new ArrayList<>());
+                if (!ofPos.contains(sense)) {
+                    ofPos.add(sense);
+                }
+            });
         }
+        if (sensesByPos.isEmpty()) {
+            return List.of();
+        }
+        String pronunciation = ipa.get();
+        List<PosForms> posTables = FINNISH.equals(lang) ? tables.get() : List.of(); // grammar is only for Finnish
+        List<DictionaryEntryDTO> result = new ArrayList<>();
+        sensesByPos.forEach((pos, senses) -> result.add(new DictionaryEntryDTO(word, lemma, pos, forms, pronunciation,
+                senses, grammar(lang, pos, posTables))));
         return result;
     }
 
@@ -272,7 +413,11 @@ public class WiktapiDictionaryService implements DictionaryService {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record Entry(List<Sense> senses) {
+    private record Entry(List<Sense> senses, List<Sound> sounds) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Sound(String ipa) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

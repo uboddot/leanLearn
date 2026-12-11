@@ -35,6 +35,7 @@
 }
 
 .edit-dialog input,
+.edit-dialog select,
 .edit-dialog textarea {
   padding: 0.7rem 0.875rem;
   border: 1px solid var(--color-border-strong);
@@ -74,10 +75,72 @@
 }
 
 .edit-dialog__row textarea,
-.edit-dialog__field {
+.edit-dialog__translation {
   flex: 1;
   min-width: 0;
   resize: vertical;
+}
+
+/* a translation, its note below it and its usage labels from the dictionary */
+.edit-dialog__translation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.edit-dialog input.edit-dialog__note {
+  padding: 0.4rem 0.75rem;
+  font-size: var(--text-small);
+}
+
+.edit-dialog__labels {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+/* the part of speech with "Fill from dictionary" next to it */
+.edit-dialog__pos-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-s);
+}
+
+.edit-dialog__pos-row label {
+  flex: 1 1 10rem;
+}
+
+.edit-dialog__fill {
+  min-height: var(--tap);
+}
+
+/* the pronunciation and grammar, read only, with Clear */
+.edit-dialog__dictionary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  padding: var(--space-s) var(--space-m);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+}
+
+.edit-dialog__grammar {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.edit-dialog__ipa {
+  color: var(--color-text-muted);
+}
+
+.edit-dialog__clear {
+  flex-shrink: 0;
+  padding: 0 var(--space-xs);
 }
 
 .edit-dialog__icon {
@@ -107,6 +170,7 @@
 .edit-dialog__field {
   position: relative;
   display: flex;
+  min-width: 0;
 }
 
 .edit-dialog__field input {

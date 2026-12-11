@@ -5,7 +5,10 @@ import { MAX_EXAMPLES, MAX_TRANSLATIONS, createWordEditor } from "../models/Word
 const danke = { id: "1", original: "danke", pos: null, translations: [{ text: "kiitos" }], level: 3 };
 
 /** the texts in the translation inputs */
-const texts = (model) => model.translations.peek().map((t) => t.peek());
+const texts = (model) => model.translations.peek().map((t) => t.text.peek());
+
+/** a translation as save sends it */
+const tr = (text, note = null, labels = []) => ({ text, note, labels });
 
 function editor(updateVoci, saved = []) {
   return createWordEditor({ updateVoci }, (updated) => saved.push(updated));
@@ -46,13 +49,16 @@ test("openNew starts empty and save creates the word instead of updating one", a
   assert.equal(model.canSave(), false);
 
   model.original.update(" talo ");
-  model.translations.peek()[0].update("house");
+  model.translations.peek()[0].text.update("house");
   model.addExample();
   model.examples.peek()[0].update(" Talo on iso. ");
   await model.save();
 
   assert.deepEqual(calls, [
-    ["create", { original: "talo", pos: null, translations: [{ text: "house" }], examples: ["Talo on iso."] }],
+    [
+      "create",
+      { original: "talo", pos: null, ipa: null, grammar: null, translations: [tr("house")], examples: ["Talo on iso."] },
+    ],
   ]);
   assert.deepEqual(
     created.map((w) => w.id),
@@ -74,7 +80,7 @@ test("a failed create keeps the new word open with the error", async () => {
   );
   model.openNew();
   model.original.update("talo");
-  model.translations.peek()[0].update("house");
+  model.translations.peek()[0].text.update("house");
 
   await model.save();
 
@@ -98,11 +104,11 @@ test("save sends the trimmed text, hands over the result and closes", async () =
   }, saved);
   model.open(danke);
   model.original.update(" Danke ");
-  model.translations.peek()[0].update("kiitos paljon ");
+  model.translations.peek()[0].text.update("kiitos paljon ");
 
   await model.save();
 
-  const sent = { original: "Danke", pos: null, translations: [{ text: "kiitos paljon" }], examples: [] };
+  const sent = { original: "Danke", pos: null, ipa: null, grammar: null, translations: [tr("kiitos paljon")], examples: [] };
   assert.deepEqual(calls, [["1", sent]]);
   assert.deepEqual(saved, [
     { ...danke, ...sent },
@@ -131,7 +137,7 @@ test("save does nothing when an input is blank", async () => {
     called = true;
   });
   model.open(danke);
-  model.translations.peek()[0].update("  ");
+  model.translations.peek()[0].text.update("  ");
 
   assert.equal(model.canSave(), false);
   await model.save();
@@ -281,7 +287,9 @@ test("moveTranslation swaps with the neighbour and save sends the new order", as
     {
       original: "talo",
       pos: "noun",
-      translations: [{ text: "building" }, { text: "home" }, { text: "house" }],
+      ipa: null,
+      grammar: null,
+      translations: [tr("building"), tr("home"), tr("house")],
       examples: [],
     },
   ]);
@@ -295,7 +303,7 @@ test("addTranslation and removeTranslation change the list; the last input stays
   assert.deepEqual(texts(model), ["kiitos"]);
 
   model.addTranslation();
-  model.translations.peek()[1].update("danke");
+  model.translations.peek()[1].text.update("danke");
   assert.deepEqual(texts(model), ["kiitos", "danke"]);
   assert.equal(model.canRemoveTranslation(), true);
 
@@ -318,7 +326,7 @@ test("canSave needs the word and at least one translation that is not blank", ()
   assert.equal(model.canSave(), false);
 
   model.addTranslation();
-  model.translations.peek()[1].update(" house ");
+  model.translations.peek()[1].text.update(" house ");
   assert.equal(model.canSave(), true);
 
   model.original.update(" ");
@@ -332,14 +340,14 @@ test("save drops blank translations and trims the others and the part of speech"
     return { ...talo, ...voci };
   });
   model.open(talo);
-  model.translations.peek()[0].update("  ");
-  model.translations.peek()[1].update(" building ");
+  model.translations.peek()[0].text.update("  ");
+  model.translations.peek()[1].text.update(" building ");
   model.addTranslation(); // left blank
   model.pos.update(" verb ");
 
   await model.save();
 
-  assert.deepEqual(calls[0].translations, [{ text: "building" }, { text: "home" }]);
+  assert.deepEqual(calls[0].translations, [tr("building"), tr("home")]);
   assert.equal(calls[0].pos, "verb");
 });
 
@@ -372,4 +380,181 @@ test("save of unchanged translations closes without a request, a new order is a 
   model.moveTranslation(model.translations.peek()[2], -1);
   await model.save();
   assert.equal(calls, 1);
+});
+
+const tulla = {
+  id: "3",
+  original: "tulla",
+  pos: "verb",
+  ipa: "/ˈtulːɑˣ/",
+  grammar: { kotusType: 67, verbGroup: 3, stem: "tule", pastParticiple: "tullut" },
+  translations: [
+    { text: "to come", note: null, labels: ["intransitive"] },
+    { text: "to become", note: "with translative", labels: [] },
+  ],
+  examples: [],
+  level: 1,
+};
+
+test("open fills a note per translation and keeps its labels, which save sends back", async () => {
+  const calls = [];
+  const model = editor(async (id, voci) => {
+    calls.push(voci);
+    return { ...tulla, ...voci };
+  });
+  model.open(tulla);
+  const [come, become] = model.translations.peek();
+  assert.equal(come.note.peek(), "");
+  assert.equal(become.note.peek(), "with translative");
+  assert.equal(model.labelsOf(come), "intransitive");
+  assert.equal(model.labelsOf(become), "");
+
+  come.note.update(" move nearer ");
+  become.note.update("  ");
+  await model.save();
+
+  assert.deepEqual(calls[0].translations, [
+    tr("to come", "move nearer", ["intransitive"]),
+    tr("to become"),
+  ]);
+  assert.equal(calls[0].ipa, "/ˈtulːɑˣ/");
+  assert.deepEqual(calls[0].grammar, tulla.grammar);
+});
+
+test("save of an unchanged word with notes, labels and grammar closes without a request", async () => {
+  let calls = 0;
+  const model = editor(async () => calls++);
+  model.open(tulla);
+  await model.save();
+  assert.equal(calls, 0);
+
+  model.open(tulla);
+  model.translations.peek()[0].note.update("move nearer");
+  await model.save();
+  assert.equal(calls, 1);
+});
+
+test("a new translation has no note and no labels", () => {
+  const model = editor();
+  model.open(danke);
+  model.addTranslation();
+  const added = model.translations.peek()[1];
+  assert.equal(added.note.peek(), "");
+  assert.deepEqual(added.labels, []);
+});
+
+test("the grammar is shown without the part of speech and can be cleared with the IPA", async () => {
+  const calls = [];
+  const model = editor(async (id, voci) => {
+    calls.push(voci);
+    return { ...tulla, ...voci };
+  });
+  model.open(tulla);
+  assert.deepEqual(model.grammarParts(), ["type 3", "stem tule-", "pp. tullut", "Kotus 67"]);
+  assert.equal(model.hasDictionaryInfo(), true);
+
+  model.clearDictionaryInfo();
+  assert.deepEqual(model.grammarParts(), []);
+  assert.equal(model.hasDictionaryInfo(), false);
+  await model.save();
+
+  assert.equal(calls[0].ipa, null);
+  assert.equal(calls[0].grammar, null);
+});
+
+test("posOptions offer none and the common parts of speech, plus the word's own one", () => {
+  const model = editor();
+  model.open(talo);
+  const options = model.posOptions();
+  assert.deepEqual(options[0], { value: "", label: "—" });
+  assert.deepEqual(
+    options.find((o) => o.value === "adj"),
+    { value: "adj", label: "adjective" },
+  );
+  assert.equal(options.filter((o) => o.value === "noun").length, 1);
+
+  model.open({ ...talo, pos: "suffix" });
+  assert.deepEqual(model.posOptions().at(-1), { value: "suffix", label: "suffix" });
+});
+
+const kuusi = [
+  { word: "kuusi", lemma: "kuusi", pos: "noun", ipa: "/ˈkuːsi/", grammar: { kotusType: 24 }, glosses: [] },
+  { word: "kuusi", lemma: "kuusi", pos: "num", ipa: "/ˈkuːsi/", grammar: { kotusType: 27 }, glosses: [] },
+];
+
+/** an editor whose dictionary answers lookups with `entries`, or fails when it is an Error */
+function filler(entries, lookups = []) {
+  return createWordEditor({ updateVoci: async (id, voci) => voci }, () => {}, () => {}, {
+    lookup: async (lang, word) => {
+      lookups.push([lang, word]);
+      if (entries instanceof Error) throw entries;
+      return entries;
+    },
+  });
+}
+
+test("fillFromDictionary takes the entry with the chosen part of speech and leaves the translations", async () => {
+  const lookups = [];
+  const model = filler(kuusi, lookups);
+  model.open({ id: "4", original: "kuusi", pos: "num", translations: [{ text: "six" }], examples: [] });
+  model.original.update(" kuusi ");
+
+  await model.fillFromDictionary();
+
+  assert.deepEqual(lookups, [["fi", "kuusi"]]);
+  assert.equal(model.pos.peek(), "num");
+  assert.equal(model.ipa.peek(), "/ˈkuːsi/");
+  assert.deepEqual(model.grammar.peek(), { kotusType: 27 });
+  assert.deepEqual(texts(model), ["six"]);
+  assert.equal(model.filling.peek(), false);
+});
+
+test("fillFromDictionary takes the first entry, and its part of speech, when none has the chosen one", async () => {
+  const model = filler(kuusi);
+  model.openNew();
+  model.original.update("kuusi");
+
+  await model.fillFromDictionary();
+
+  assert.equal(model.pos.peek(), "noun");
+  assert.deepEqual(model.grammar.peek(), { kotusType: 24 });
+});
+
+test("fillFromDictionary prefers the word itself over a lemma it is a form of", async () => {
+  const model = filler([
+    { word: "kuusi", lemma: "kuu", pos: "noun", ipa: "/ˈkuː/", grammar: { kotusType: 18 }, glosses: [] },
+    ...kuusi,
+  ]);
+  model.openNew();
+  model.original.update("kuusi");
+
+  await model.fillFromDictionary();
+
+  assert.equal(model.ipa.peek(), "/ˈkuːsi/");
+  assert.deepEqual(model.grammar.peek(), { kotusType: 24 });
+});
+
+test("fillFromDictionary reports an unknown word or a failed lookup and changes nothing", async () => {
+  const unknown = filler([]);
+  unknown.open(tulla);
+  await unknown.fillFromDictionary();
+  assert.equal(unknown.error.peek(), "“tulla” is not in the dictionary.");
+  assert.deepEqual(unknown.grammar.peek(), tulla.grammar);
+
+  const offline = filler(new Error("offline"));
+  offline.open(tulla);
+  await offline.fillFromDictionary();
+  assert.equal(offline.error.peek(), "offline");
+  assert.equal(offline.ipa.peek(), "/ˈtulːɑˣ/");
+  assert.equal(offline.filling.peek(), false);
+});
+
+test("canFill needs a dictionary and a word", () => {
+  assert.equal(editor().canFill(), false); // no dictionary
+
+  const model = filler(kuusi);
+  model.openNew();
+  assert.equal(model.canFill(), false);
+  model.original.update("kuusi");
+  assert.equal(model.canFill(), true);
 });

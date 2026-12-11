@@ -1,5 +1,8 @@
 package com.leanLearn.backend.model;
 
+import java.util.Arrays;
+import java.util.List;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
@@ -7,17 +10,40 @@ import jakarta.persistence.Embeddable;
 @Embeddable
 public class Translation {
 
+    /** how the labels are joined in their column; a label never contains a comma, see {@link TranslationRequest} */
+    private static final String LABEL_SEPARATOR = ", ";
+
     @Column(name = "text")
     private String text;
+    private String note;
+    private String labels;
 
     protected Translation() {
     }
 
     public Translation(String text) {
+        this(text, null, List.of());
+    }
+
+    /**
+     * @param note the qualifier, e.g. "building" for "house", or null
+     * @param labels usage labels, e.g. colloquial; may be empty
+     */
+    public Translation(String text, String note, List<String> labels) {
         this.text = text;
+        this.note = note;
+        this.labels = labels.isEmpty() ? null : String.join(LABEL_SEPARATOR, labels);
     }
 
     public String getText() {
         return text;
+    }
+
+    public String getNote() {
+        return note;
+    }
+
+    public List<String> getLabels() {
+        return labels == null || labels.isBlank() ? List.of() : Arrays.asList(labels.split(LABEL_SEPARATOR));
     }
 }

@@ -1,36 +1,31 @@
 import { State } from "../laf/index.js";
+import { grammarLine, posLabel, shown } from "./dictionary.js";
 import { createFormsModel, LANG } from "./FormsModel.js";
 
-const MAX_TRANSLATION = 255; // column size of voci_translation.text
 const MAX_TRANSLATIONS = 20; // as many as the backend accepts
 const MAX_POS = 20; // column size of voci.pos
 
 /**
- * Shortens a dictionary meaning to a vocabulary translation:
- * "house (building meant to serve as a human abode)" -> "house",
- * "to go [with illative] (move away)" -> "to go".
- * @param {string} gloss
- */
-export function translationOf(gloss) {
-  const short =
-    gloss
-      .replace(/\s*\[[^\]]*\]/g, "") // usage notes
-      .replace(/\s*\([^()]*\)\s*$/, "") // trailing explanation
-      .trim() || gloss.trim();
-  return short.slice(0, MAX_TRANSLATION);
-}
-
-/**
- * The word to save for a dictionary entry: the lemma with its part of speech and all its meanings as
- * translations, shortened, in the dictionary's order and without repeats.
- * @param {{lemma: string, pos: string, glosses: string[]}} entry
+ * The word to save for a dictionary entry: the lemma with its part of speech, pronunciation and
+ * grammar, and all its meanings as translations with their notes and labels, in the dictionary's order.
+ * A meaning whose text came before is left out. The backend has already shortened the meanings.
+ * @param {{lemma: string, pos: string, ipa?: string | null, grammar?: object | null,
+ *   glosses: {text: string, note?: string | null, labels?: string[]}[]}} entry
  */
 export function vociOf(entry) {
-  const texts = [...new Set(entry.glosses.map(translationOf))].filter((text) => text !== "");
+  const seen = new Set();
+  const translations = [];
+  for (const { text, note, labels } of entry.glosses) {
+    if (text.trim() === "" || seen.has(text)) continue;
+    seen.add(text);
+    translations.push({ text, note: note ?? null, labels: labels ?? [] });
+  }
   return {
     original: entry.lemma,
     pos: entry.pos ? entry.pos.slice(0, MAX_POS) : null,
-    translations: texts.slice(0, MAX_TRANSLATIONS).map((text) => ({ text })),
+    ipa: entry.ipa ?? null,
+    grammar: entry.grammar ?? null,
+    translations: translations.slice(0, MAX_TRANSLATIONS),
   };
 }
 
@@ -42,7 +37,7 @@ export function vociOf(entry) {
  *   forms: (lang: string, word: string) => Promise<object[]>,
  * }} service
  * @param {{
- *   addWord: (voci: {original: string, pos: string | null, translations: {text: string}[]}) => Promise<object>,
+ *   addWord: (voci: ReturnType<typeof vociOf>) => Promise<object>,
  *   contains: (original: string, pos: string | null) => boolean,
  * }} vocabulary the word list that results are added to
  */
@@ -106,7 +101,16 @@ export function createSearchModel(service, vocabulary) {
   };
 
   /** "Add as noun", or "Add" for an entry without a part of speech */
-  const addLabel = (entry) => (entry.pos ? `Add as ${entry.pos}` : "Add");
+  const addLabel = (entry) => (entry.pos ? `Add as ${posLabel(entry.pos)}` : "Add");
+
+  /** the part of speech spelled out, e.g. "adjective" for adj */
+  const posOf = (entry) => posLabel(entry.pos);
+
+  /** the grammar of an entry after its part of speech, e.g. ["talon, taloa, taloja", "Kotus 1"] */
+  const grammarOf = (entry) => grammarLine(entry, { withPos: false });
+
+  /** the meanings of an entry as they will be saved: labels, text and note */
+  const sensesOf = (entry) => entry.glosses.map(shown);
 
   /** Saves the entry with all its meanings, once; an entry without meanings cannot be saved. */
   async function add(entry) {
@@ -150,6 +154,9 @@ export function createSearchModel(service, vocabulary) {
     inflection,
     isAdded,
     addLabel,
+    posOf,
+    grammarOf,
+    sensesOf,
     search,
     close,
     add,

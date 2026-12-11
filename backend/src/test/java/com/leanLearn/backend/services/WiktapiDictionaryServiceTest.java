@@ -2,6 +2,7 @@ package com.leanLearn.backend.services;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -13,6 +14,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,8 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.model.DictionaryEntryDTO;
+import com.leanLearn.backend.model.GrammarDTO;
+import com.leanLearn.backend.model.SenseDTO;
 import com.leanLearn.backend.model.VerbInfoDTO;
 import com.leanLearn.backend.model.WordFormDTO;
 import com.leanLearn.backend.model.WordFormsDTO;
@@ -58,8 +62,28 @@ class WiktapiDictionaryServiceTest {
     @BeforeEach
     void setUp() {
         RestClient.Builder builder = RestClient.builder().baseUrl(BASE);
-        server = MockRestServiceServer.bindTo(builder).build();
+        // a lookup also asks for the lemma's page (IPA) and forms (grammar); their order is no concern here
+        server = MockRestServiceServer.bindTo(builder).ignoreExpectOrder(true).build();
         service = new WiktapiDictionaryService(builder.build(), "en", lemmaGuesser);
+    }
+
+    private void notFound(String path) {
+        server.expect(requestTo(BASE + path)).andRespond(withResourceNotFound());
+    }
+
+    /** The lemma has no forms, so no grammar; a lemma looked up through one of its forms also has no own page. */
+    private void noGrammar(String encodedLemma, boolean viaForm) {
+        notFound("/v1/en/word/" + encodedLemma + "/forms?lang=fi");
+        if (viaForm) {
+            notFound("/v1/en/word/" + encodedLemma + "?lang=fi");
+        }
+    }
+
+    /** An entry without IPA and grammar whose senses have no labels. */
+    private static DictionaryEntryDTO entry(String word, String lemma, String pos, List<String> forms,
+                                            String... glosses) {
+        return new DictionaryEntryDTO(word, lemma, pos, forms, null,
+                Stream.of(glosses).map(gloss -> Glosses.sense(gloss, List.of())).toList(), null);
     }
 
     private void respond(String path, String json) {
@@ -70,11 +94,12 @@ class WiktapiDictionaryServiceTest {
     void resolvesInflectedFormToLemma() {
         respond("/v1/en/word/taloon?lang=fi", TALOON);
         respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+        noGrammar("talo", true);
 
         List<DictionaryEntryDTO> result = service.lookup("fi", "taloon", null);
 
-        assertThat(result).containsExactly(new DictionaryEntryDTO("taloon", "talo", "noun",
-                List.of("illative singular"), List.of("house (building meant to serve as a human abode)", "building")));
+        assertThat(result).containsExactly(entry("taloon", "talo", "noun",
+                List.of("illative singular"), "house (building meant to serve as a human abode)", "building"));
         server.verify();
     }
 
@@ -84,6 +109,7 @@ class WiktapiDictionaryServiceTest {
                 {"word":"talo","entries":[{"senses":[{"glosses":["house"]}]}]}
                 """);
         respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+        noGrammar("talo", false);
 
         List<DictionaryEntryDTO> result = service.lookup("fi", "talo", null);
 
@@ -103,11 +129,12 @@ class WiktapiDictionaryServiceTest {
         respond("/v1/en/word/menn%C3%A4/definitions?lang=fi", """
                 {"definitions":[{"pos":"verb","senses":[{"glosses":["to go"],"tags":[]}]}]}
                 """);
+        noGrammar("menn%C3%A4", true);
 
         List<DictionaryEntryDTO> result = service.lookup("fi", "menevät", null);
 
-        assertThat(result).containsExactly(new DictionaryEntryDTO("menevät", "mennä", "verb",
-                List.of("third-person plural present indicative"), List.of("to go")));
+        assertThat(result).containsExactly(entry("menevät", "mennä", "verb",
+                List.of("third-person plural present indicative"), "to go"));
     }
 
     @Test
@@ -129,14 +156,16 @@ class WiktapiDictionaryServiceTest {
                 {"definitions":[{"pos":"verb","senses":[{"glosses":["to look for, seek, search (for)"],
                 "tags":["transitive"]}]}]}
                 """);
+        noGrammar("etsin", false);
+        noGrammar("etsi%C3%A4", true);
 
         List<DictionaryEntryDTO> result = service.lookup("fi", "etsin", null);
 
         assertThat(result).containsExactly(
-                new DictionaryEntryDTO("etsin", "etsin", "noun", List.of(), List.of("viewfinder")),
+                entry("etsin", "etsin", "noun", List.of(), "viewfinder"),
                 new DictionaryEntryDTO("etsin", "etsiä", "verb",
-                        List.of("first-person singular present/past indicative"),
-                        List.of("to look for, seek, search (for)")));
+                        List.of("first-person singular present/past indicative"), null,
+                        List.of(new SenseDTO("to look for, seek, search", "for", List.of("transitive"))), null));
         server.verify();
     }
 
@@ -149,9 +178,10 @@ class WiktapiDictionaryServiceTest {
         respond("/v1/en/word/puulaji/definitions?lang=fi", """
                 {"definitions":[{"pos":"noun","senses":[{"glosses":["kind of tree"],"tags":[]}]}]}
                 """);
+        noGrammar("puulaji", false);
 
         assertThat(service.lookup("fi", "puulaji", null)).containsExactly(
-                new DictionaryEntryDTO("puulaji", "puulaji", "noun", List.of(), List.of("kind of tree")));
+                entry("puulaji", "puulaji", "noun", List.of(), "kind of tree"));
     }
 
     @Test
@@ -164,6 +194,7 @@ class WiktapiDictionaryServiceTest {
                 "form_of":[{"word":"talo"}]}]}]}
                 """);
         respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+        noGrammar("talo", true);
 
         List<DictionaryEntryDTO> result = service.lookup("fi", "talot", null);
 
@@ -182,11 +213,12 @@ class WiktapiDictionaryServiceTest {
                 {"definitions":[{"pos":"noun","senses":[{"glosses":["moon"],"tags":[]},
                 {"glosses":["inflection of kuu:"],"tags":["form-of"]}]}]}
                 """);
+        noGrammar("kuu", true);
 
         List<DictionaryEntryDTO> result = service.lookup("fi", "kuusi", null);
 
-        assertThat(result).containsExactly(new DictionaryEntryDTO("kuusi", "kuu", "noun",
-                List.of("possessive second-person singular"), List.of("moon")));
+        assertThat(result).containsExactly(entry("kuusi", "kuu", "noun",
+                List.of("possessive second-person singular"), "moon"));
     }
 
     @Test
@@ -203,11 +235,12 @@ class WiktapiDictionaryServiceTest {
         when(lemmaGuesser.guess("u1", "fi", "hassulta")).thenReturn(List.of("hassu"));
         respond("/v1/en/word/hassu/forms?lang=fi", HASSU_FORMS);
         respond("/v1/en/word/hassu/definitions?lang=fi", HASSU_DEFINITIONS);
+        notFound("/v1/en/word/hassu?lang=fi"); // its forms are reused for the grammar
 
         List<DictionaryEntryDTO> result = service.lookup("fi", "hassulta", "u1");
 
-        assertThat(result).containsExactly(new DictionaryEntryDTO("hassulta", "hassu", "adj",
-                List.of("ablative singular"), List.of("funny, silly")));
+        assertThat(result).containsExactly(entry("hassulta", "hassu", "adj",
+                List.of("ablative singular"), "funny, silly"));
         server.verify();
     }
 
@@ -222,9 +255,10 @@ class WiktapiDictionaryServiceTest {
         respond("/v1/en/word/Helsinki/definitions?lang=fi", """
                 {"definitions":[{"pos":"name","senses":[{"glosses":["Helsinki (the capital city of Finland)"]}]}]}
                 """);
+        notFound("/v1/en/word/Helsinki?lang=fi");
 
-        assertThat(service.lookup("fi", "helsingistä", "u1")).containsExactly(new DictionaryEntryDTO("helsingistä",
-                "Helsinki", "name", List.of("elative singular"), List.of("Helsinki (the capital city of Finland)")));
+        assertThat(service.lookup("fi", "helsingistä", "u1")).containsExactly(entry("helsingistä",
+                "Helsinki", "name", List.of("elative singular"), "Helsinki (the capital city of Finland)"));
     }
 
     @Test
@@ -264,6 +298,7 @@ class WiktapiDictionaryServiceTest {
     void lemmaIsNotGuessedForAWordWithEntry() {
         respond("/v1/en/word/taloon?lang=fi", TALOON);
         respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+        noGrammar("talo", true);
 
         assertThat(service.lookup("fi", "taloon", "u1")).isNotEmpty();
         verify(lemmaGuesser, never()).guess(any(), any(), any());
@@ -391,5 +426,211 @@ class WiktapiDictionaryServiceTest {
         assertThatThrownBy(() -> service.lookup("fi", "talo", null))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
+    }
+
+    // trimmed real responses of api.wiktapi.dev
+    static final String TALO = """
+            {"word":"talo","entries":[{"senses":[{"glosses":["house (building meant to serve as a human abode)"]}],
+            "sounds":[{"rhymes":"-ɑlo"},{"ipa":"/ˈtɑlo/"},{"ipa":"[ˈt̪ɑ̝lo̞]"}]}]}
+            """;
+    static final String TALO_FORMS = """
+            {"forms":[{"pos":"noun","forms":[
+            {"form":"no gradation","source":"declension","tags":["class"]},
+            {"form":"1/valo","source":"declension","tags":["class"]},
+            {"form":"talo","tags":["nominative","singular"],"source":"declension"},
+            {"form":"talon","tags":["accusative","genitive","singular"],"source":"declension"},
+            {"form":"talon","tags":["genitive","singular"],"source":"declension"},
+            {"form":"taloa","tags":["partitive","singular"],"source":"declension"},
+            {"form":"taloja","tags":["partitive","plural"],"source":"declension"},
+            {"form":"taloasi","tags":["partitive","second-person","singular","singular-possessive"],
+            "source":"declension"}]}]}
+            """;
+
+    @Test
+    void nounGetsIpaAndKeyCasesWithItsKotusType() {
+        respond("/v1/en/word/talo?lang=fi", TALO);
+        respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+        respond("/v1/en/word/talo/forms?lang=fi", TALO_FORMS);
+
+        assertThat(service.lookup("fi", "talo", null)).singleElement().satisfies(entry -> {
+            assertThat(entry.ipa()).isEqualTo("/ˈtɑlo/");
+            assertThat(entry.grammar())
+                    .isEqualTo(new GrammarDTO(1, null, null, null, "talon", "taloa", "taloja"));
+        });
+        server.verify();
+    }
+
+    @Test
+    void formGetsTheIpaOfItsLemmaNotItsOwn() {
+        respond("/v1/en/word/taloon?lang=fi", """
+                {"entries":[{"senses":[{"glosses":["illative singular of talo"],
+                "tags":["form-of","illative","singular"],"form_of":[{"word":"talo"}]}],
+                "sounds":[{"ipa":"/ˈtɑloːn/"}]}]}
+                """);
+        respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+        respond("/v1/en/word/talo?lang=fi", TALO);
+        respond("/v1/en/word/talo/forms?lang=fi", TALO_FORMS);
+
+        assertThat(service.lookup("fi", "taloon", null)).singleElement()
+                .satisfies(entry -> assertThat(entry.ipa()).isEqualTo("/ˈtɑlo/"));
+        server.verify();
+    }
+
+    @Test
+    void verbGetsGroupStemAndPastParticipleWithItsKotusType() {
+        respond("/v1/en/word/tulla?lang=fi", """
+                {"entries":[{"senses":[{"glosses":["to come"],"tags":["intransitive"]}],
+                "sounds":[{"ipa":"/ˈtulːɑˣ/"}]}]}
+                """);
+        respond("/v1/en/word/tulla/definitions?lang=fi", """
+                {"definitions":[{"pos":"verb","senses":[{"glosses":["to come"],"tags":["intransitive"]}]}]}
+                """);
+        respond("/v1/en/word/tulla/forms?lang=fi", """
+                {"forms":[{"pos":"verb","forms":[
+                {"form":"67/tulla","tags":["class"],"source":"conjugation"},
+                {"form":"tulen","tags":["first-person","indicative","present","singular"],"source":"conjugation"},
+                {"form":"tultu","tags":["infinitive-i-long","past"],"source":"conjugation"},
+                {"form":"tullut","tags":["infinitive-i-long","past"],"source":"conjugation"}]}]}
+                """);
+
+        assertThat(service.lookup("fi", "tulla", null)).singleElement().satisfies(entry -> {
+            assertThat(entry.grammar()).isEqualTo(new GrammarDTO(67, 3, "tule", "tullut", null, null, null));
+            assertThat(entry.glosses()).containsExactly(new SenseDTO("to come", null, List.of("intransitive")));
+        });
+    }
+
+    @Test
+    void grammarIsPerPartOfSpeech() {
+        respond("/v1/en/word/kuusi?lang=fi", """
+                {"entries":[{"senses":[{"glosses":["six"]}]},{"senses":[{"glosses":["spruce"]}]}]}
+                """);
+        respond("/v1/en/word/kuusi/definitions?lang=fi", """
+                {"definitions":[{"pos":"num","senses":[{"glosses":["six"],"tags":[]}]},
+                {"pos":"noun","senses":[{"glosses":["spruce"],"tags":[]}]}]}
+                """);
+        respond("/v1/en/word/kuusi/forms?lang=fi", """
+                {"forms":[{"pos":"noun","forms":[
+                {"form":"24/uni","source":"declension","tags":["class"]},
+                {"form":"kuusen","tags":["genitive","singular"],"source":"declension"}]}]}
+                """);
+
+        List<DictionaryEntryDTO> result = service.lookup("fi", "kuusi", null);
+
+        assertThat(result).extracting(DictionaryEntryDTO::pos, DictionaryEntryDTO::grammar).containsExactly(
+                tuple("num", null),
+                tuple("noun", new GrammarDTO(24, null, null, null, "kuusen", null, null)));
+    }
+
+    @Test
+    void sensesGetTheirNoteAndOnlyUsageLabels() {
+        respond("/v1/en/word/tulla?lang=fi", """
+                {"entries":[{"senses":[{"glosses":["to become"]}]}]}
+                """);
+        respond("/v1/en/word/tulla/definitions?lang=fi", """
+                {"definitions":[{"pos":"verb","senses":[
+                {"glosses":["to become, get [with elative] (change state)"],
+                "tags":["colloquial","impersonal","in-compounds","with-elative"]},
+                {"glosses":["to come"],"tags":["intransitive"]}]}]}
+                """);
+        noGrammar("tulla", false);
+
+        assertThat(service.lookup("fi", "tulla", null)).singleElement()
+                .satisfies(entry -> assertThat(entry.glosses()).containsExactly(
+                        new SenseDTO("to become, get", "with elative; change state", List.of("colloquial", "impersonal")),
+                        new SenseDTO("to come", null, List.of("intransitive"))));
+    }
+
+    @Test
+    void failingFormsGiveNoGrammarAndAFailingLemmaPageNoIpa() {
+        respond("/v1/en/word/taloon?lang=fi", TALOON);
+        respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+        server.expect(requestTo(BASE + "/v1/en/word/talo?lang=fi")).andRespond(withServerError());
+        server.expect(requestTo(BASE + "/v1/en/word/talo/forms?lang=fi")).andRespond(withServerError());
+
+        assertThat(service.lookup("fi", "taloon", null)).singleElement().satisfies(entry -> {
+            assertThat(entry.lemma()).isEqualTo("talo");
+            assertThat(entry.ipa()).isNull();
+            assertThat(entry.grammar()).isNull();
+        });
+        server.verify();
+    }
+
+    @Test
+    void otherLanguagesGetNoGrammarAndNoFormsRequest() {
+        respond("/v1/en/word/maja?lang=et", """
+                {"entries":[{"senses":[{"glosses":["house"]}],"sounds":[{"ipa":"/ˈmɑjɑ/"}]}]}
+                """);
+        respond("/v1/en/word/maja/definitions?lang=et", """
+                {"definitions":[{"pos":"noun","senses":[{"glosses":["house"],"tags":[]}]}]}
+                """);
+
+        assertThat(service.lookup("et", "maja", null)).singleElement().satisfies(entry -> {
+            assertThat(entry.ipa()).isEqualTo("/ˈmɑjɑ/");
+            assertThat(entry.grammar()).isNull();
+        });
+        server.verify();
+    }
+
+    @Test
+    void sensesWithoutGlossOrWithNullTagsDoNotBreakTheLookup() {
+        respond("/v1/en/word/talo?lang=fi", """
+                {"entries":[{"senses":[{"glosses":["house"]}]}]}
+                """);
+        respond("/v1/en/word/talo/definitions?lang=fi", """
+                {"definitions":[{"pos":"noun","senses":[
+                {"glosses":[null],"tags":["rare"]},
+                {"glosses":["house"],"tags":[null,"informal"]}]}]}
+                """);
+        noGrammar("talo", false);
+
+        assertThat(service.lookup("fi", "talo", null)).singleElement().satisfies(entry -> assertThat(entry.glosses())
+                .containsExactly(new SenseDTO("house", null, List.of("informal"))));
+    }
+
+    @Test
+    void etymologiesWithTheSamePartOfSpeechShareOneEntry() {
+        respond("/v1/en/word/kuusi?lang=fi", """
+                {"entries":[{"senses":[{"glosses":["spruce"]}]}]}
+                """);
+        respond("/v1/en/word/kuusi/definitions?lang=fi", """
+                {"definitions":[{"pos":"noun","senses":[{"glosses":["spruce"]}]},
+                {"pos":"num","senses":[{"glosses":["six"]}]},
+                {"pos":"noun","senses":[{"glosses":["spruce"]},{"glosses":["six (the digit)"]}]}]}
+                """);
+        noGrammar("kuusi", false);
+
+        assertThat(service.lookup("fi", "kuusi", null))
+                .extracting(DictionaryEntryDTO::pos, entry -> entry.glosses().stream().map(SenseDTO::text).toList())
+                .containsExactly(tuple("noun", List.of("spruce", "six")), tuple("num", List.of("six")));
+    }
+
+    @Test
+    void kotusTypeOutsideOneToNinetyNineIsUnknown() {
+        respond("/v1/en/word/talo?lang=fi", TALO);
+        respond("/v1/en/word/talo/definitions?lang=fi", TALO_DEFINITIONS);
+        respond("/v1/en/word/talo/forms?lang=fi", TALO_FORMS.replace("1/valo", "0/valo"));
+
+        assertThat(service.lookup("fi", "talo", null)).singleElement()
+                .satisfies(entry -> assertThat(entry.grammar().kotusType()).isNull());
+    }
+
+    @Test
+    void aWordIsResolvedToAtMostThreeLemmas() {
+        respond("/v1/en/word/x?lang=fi", """
+                {"entries":[{"senses":[
+                {"glosses":["form of a"],"tags":["form-of"],"form_of":[{"word":"a"}]},
+                {"glosses":["form of b"],"tags":["form-of"],"form_of":[{"word":"b"}]},
+                {"glosses":["form of c"],"tags":["form-of"],"form_of":[{"word":"c"}]},
+                {"glosses":["form of d"],"tags":["form-of"],"form_of":[{"word":"d"}]}]}]}
+                """);
+        for (String lemma : List.of("a", "b", "c")) {
+            respond("/v1/en/word/" + lemma + "/definitions?lang=fi", """
+                    {"definitions":[{"pos":"noun","senses":[{"glosses":["meaning"]}]}]}
+                    """);
+            noGrammar(lemma, true);
+        }
+
+        assertThat(service.lookup("fi", "x", null)).extracting(DictionaryEntryDTO::lemma).containsExactly("a", "b", "c");
+        server.verify(); // nothing is asked about d
     }
 }
