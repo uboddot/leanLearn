@@ -89,7 +89,7 @@ public class VociService {
      * @throws ResponseStatusException 400 if a position has no translation or no translation would stay
      */
     public SplitDTO split(String userId, String id, List<Integer> positions) {
-        Voci source = find(userId, id);
+        Voci source = findLocked(userId, id);
         List<Translation> translations = source.getTranslations();
         Set<Integer> moving = new TreeSet<>(positions); // in the order of the translations
         if (moving.stream().anyMatch(position -> position < 0 || position >= translations.size())) {
@@ -129,8 +129,12 @@ public class VociService {
         if (id.equals(otherId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A word cannot be merged with itself");
         }
-        Voci voci = find(userId, id);
-        Voci other = find(userId, otherId);
+        // locked in the order of their ids, so two merges of the same senses cannot deadlock
+        boolean idFirst = id.compareTo(otherId) < 0;
+        Voci first = findLocked(userId, idFirst ? id : otherId);
+        Voci second = findLocked(userId, idFirst ? otherId : id);
+        Voci voci = idFirst ? first : second;
+        Voci other = idFirst ? second : first;
         if (!voci.getOriginal().equals(other.getOriginal())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only senses of the same word can be merged");
         }
@@ -158,7 +162,7 @@ public class VociService {
      * @throws ResponseStatusException 400 if the word has the most examples a word may have
      */
     public VociDTO addExample(String userId, String id, String sentence) {
-        Voci voci = find(userId, id);
+        Voci voci = findLocked(userId, id);
         List<String> examples = new ArrayList<>(voci.getExamples());
         if (examples.contains(sentence)) {
             return VociDTO.from(voci);
@@ -201,6 +205,12 @@ public class VociService {
         }
         voci.setLevel(level, now);
         return VociDTO.from(vociRepository.save(voci));
+    }
+
+    /** Like {@link #find}, but locks the word until the transaction ends, for changes built from what it has. */
+    private Voci findLocked(String userId, String id) {
+        return vociRepository.findLockedByIdAndUserId(id, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Word not found: " + id));
     }
 
     private Voci find(String userId, String id) {

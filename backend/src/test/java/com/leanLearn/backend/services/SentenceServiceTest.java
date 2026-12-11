@@ -199,8 +199,9 @@ class SentenceServiceTest {
     private void paistaa() {
         Voci shine = saved("1", "paistaa", "verb", "to shine");
         Voci fry = saved("2", "paistaa", "verb", "to fry", "to bake");
-        when(vociRepository.findByIdAndUserId("1", "u1")).thenReturn(Optional.of(shine));
-        when(vociRepository.findByUserIdAndOriginal("u1", "paistaa")).thenReturn(List.of(fry, shine));
+        when(vociRepository.findWithTranslationsByIdAndUserId("1", "u1")).thenReturn(Optional.of(shine));
+        when(vociRepository.findTop3ByUserIdAndOriginalAndIdNotOrderBySensePositionAsc("u1", "paistaa", "1"))
+                .thenReturn(List.of(fry));
     }
 
     private void example(SentenceService.Example example) {
@@ -224,8 +225,7 @@ class SentenceServiceTest {
     @Test
     void suggestExampleOfAWordWithOneSenseHasNoContrast() {
         Voci kuusi = saved("3", "kuusi", null, "six\nfor ever");
-        when(vociRepository.findByIdAndUserId("3", "u1")).thenReturn(Optional.of(kuusi));
-        when(vociRepository.findByUserIdAndOriginal("u1", "kuusi")).thenReturn(List.of(kuusi));
+        when(vociRepository.findWithTranslationsByIdAndUserId("3", "u1")).thenReturn(Optional.of(kuusi));
         example(new SentenceService.Example("Kuusi kissaa.", "Six cats."));
 
         service.suggestExample("u1", "fi", "3");

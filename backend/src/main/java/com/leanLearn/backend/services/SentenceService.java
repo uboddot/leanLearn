@@ -121,12 +121,10 @@ public class SentenceService {
      */
     public ExampleDTO suggestExample(String userId, String lang, String vociId) {
         checkAiFeatures(userId);
-        List<Voci> senses = vociRepository.findByIdAndUserId(vociId, userId)
-                .map(voci -> vociRepository.findByUserIdAndOriginal(userId, voci.getOriginal()))
+        Voci voci = vociRepository.findWithTranslationsByIdAndUserId(vociId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Word not found: " + vociId));
-        // the senses come with their translations, so this word is taken from them
-        Voci voci = senses.stream().filter(sense -> vociId.equals(sense.getId())).findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Word not found: " + vociId));
+        List<Voci> others = vociRepository.findTop3ByUserIdAndOriginalAndIdNotOrderBySensePositionAsc(userId,
+                voci.getOriginal(), vociId);
         if (!usageLimiter.tryAcquire(userId)) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Today's AI requests are used up");
         }
@@ -136,13 +134,9 @@ public class SentenceService {
             input.append(" (").append(oneLine(voci.getPos())).append(')');
         }
         input.append(": ").append(meanings(voci));
-        List<String> others = senses.stream()
-                .filter(sense -> !vociId.equals(sense.getId()))
-                .limit(MAX_TRANSLATIONS_PER_WORD)
-                .map(SentenceService::meanings)
-                .toList();
         if (!others.isEmpty()) {
-            input.append("\nnot: ").append(String.join("; ", others));
+            input.append("\nnot: ").append(others.stream().map(SentenceService::meanings)
+                    .collect(Collectors.joining("; ")));
         }
         try {
             Example answer = llmClient.generateJson(EXAMPLE_INSTRUCTIONS.formatted(language, language),

@@ -6,10 +6,13 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.leanLearn.backend.model.Voci;
+
+import jakarta.persistence.LockModeType;
 
 public interface VociRepository extends JpaRepository<Voci, String> {
 
@@ -19,9 +22,17 @@ public interface VociRepository extends JpaRepository<Voci, String> {
 
     Optional<Voci> findByIdAndUserId(String id, String userId);
 
-    /** The senses of a word, with their translations: the caller reads them outside a transaction. */
+    /** Locks the word until the transaction ends, so two splits, merges or added examples cannot interleave. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Voci> findLockedByIdAndUserId(String id, String userId);
+
+    /** Loads the translations too: the caller reads them outside a transaction. */
     @EntityGraph(attributePaths = "translations")
-    List<Voci> findByUserIdAndOriginal(String userId, String original);
+    Optional<Voci> findWithTranslationsByIdAndUserId(String id, String userId);
+
+    /** The first three other senses of a word, with their translations, for a prompt that stays small. */
+    @EntityGraph(attributePaths = "translations")
+    List<Voci> findTop3ByUserIdAndOriginalAndIdNotOrderBySensePositionAsc(String userId, String original, String id);
 
     /** The sense position after the user's last word with this original; 0 if there is none. */
     @Query("select coalesce(max(v.sensePosition) + 1, 0) from Voci v "

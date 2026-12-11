@@ -375,7 +375,7 @@ class VociServiceTest {
                 List.of("Abc on d."), LONG_AGO);
         voci.setDictionaryInfo("/abc/", Grammar.from(TALO_GRAMMAR));
         voci.setLevel(3, LONG_AGO);
-        when(vociRepository.findByIdAndUserId("1", "u1")).thenReturn(Optional.of(voci));
+        when(vociRepository.findLockedByIdAndUserId("1", "u1")).thenReturn(Optional.of(voci));
         when(vociRepository.nextSensePosition("u1", "abc")).thenReturn(1);
         return voci;
     }
@@ -432,7 +432,7 @@ class VociServiceTest {
     private Voci secondSense(String original) {
         Voci voci = new Voci("u1", original, "verb", List.of(new Translation("f"), new Translation("x")),
                 List.of("Abc on x.", "Abc on d."), LONG_AGO);
-        when(vociRepository.findByIdAndUserId("2", "u1")).thenReturn(Optional.of(voci));
+        when(vociRepository.findLockedByIdAndUserId("2", "u1")).thenReturn(Optional.of(voci));
         return voci;
     }
 
@@ -468,7 +468,7 @@ class VociServiceTest {
     void mergeWithAnotherUsersWordIsNotFound() {
         abc();
         Voci theirs = new Voci("u2", "abc", null, List.of(new Translation("y")), List.of(), LONG_AGO);
-        when(vociRepository.findByIdAndUserId("3", "u2")).thenReturn(Optional.of(theirs));
+        when(vociRepository.findLockedByIdAndUserId("3", "u2")).thenReturn(Optional.of(theirs));
 
         ResponseStatusException e = assertThrows(ResponseStatusException.class,
                 () -> vociService.merge("u1", "1", "3"));
@@ -482,7 +482,7 @@ class VociServiceTest {
         abc();
         Voci many = new Voci("u1", "abc", null, Stream.iterate(0, i -> i + 1).limit(VociRequest.MAX_TRANSLATIONS - 2)
                 .map(i -> new Translation("t" + i)).toList(), List.of(), LONG_AGO);
-        when(vociRepository.findByIdAndUserId("2", "u1")).thenReturn(Optional.of(many));
+        when(vociRepository.findLockedByIdAndUserId("2", "u1")).thenReturn(Optional.of(many));
 
         ResponseStatusException e = assertThrows(ResponseStatusException.class,
                 () -> vociService.merge("u1", "1", "2"));
