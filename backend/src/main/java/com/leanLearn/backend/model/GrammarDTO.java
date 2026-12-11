@@ -43,13 +43,13 @@ public record GrammarDTO(
     }
 
     /** Whether nothing is known, so the grammar can be left out. */
-    public boolean isEmpty() {
+    public boolean knowsNothing() {
         return kotusType == null && verbGroup == null && stem == null && pastParticiple == null && genitive == null
                 && partitive == null && pluralPartitive == null;
     }
 
     /** this grammar, or null if nothing is known */
     public GrammarDTO orNull() {
-        return isEmpty() ? null : this;
+        return knowsNothing() ? null : this;
     }
 }

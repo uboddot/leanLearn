@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -86,7 +87,8 @@ class DictionaryControllerTest {
                         "glosses":[{"text":"house","note":"building","labels":["informal"]}],
                         "grammar":{"kotusType":1,"verbGroup":null,"genitive":"talon","partitive":"taloa",
                         "pluralPartitive":"taloja"}}]
-                        """));
+                        """))
+                .andExpect(jsonPath("$[0].grammar.empty").doesNotExist()); // helper methods are no JSON fields
     }
 
     @Test

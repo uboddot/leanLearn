@@ -22,7 +22,7 @@ public class Grammar {
 
     /** @return the grammar to store, or null if the DTO is null or knows nothing */
     public static Grammar from(GrammarDTO dto) {
-        if (dto == null || dto.isEmpty()) {
+        if (dto == null || dto.knowsNothing()) {
             return null;
         }
         Grammar grammar = new Grammar();
