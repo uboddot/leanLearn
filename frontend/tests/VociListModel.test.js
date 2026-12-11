@@ -6,6 +6,7 @@ import {
   groupByLetter,
   groupByLevel,
   search,
+  withHeadwords,
 } from "../models/VociListModel.js";
 
 const words = [{ id: "1", original: "danke", translations: [{ text: "kiitos" }] }];
@@ -221,7 +222,8 @@ const word = (original, extra = {}) => ({
   createdAt: "2026-01-01T00:00:00Z",
   ...extra,
 });
-const originals = (group) => group.vocis.map((v) => v.original);
+/** the originals of a group of words, or of a group of headwords from the model */
+const originals = (group) => (group.vocis ?? group.headwords).map((v) => v.original);
 /** local time, as the user sees it */
 const at = (y, m, d, h = 0, min = 0, s = 0, ms = 0) =>
   new Date(y, m - 1, d, h, min, s, ms).toISOString();
@@ -448,4 +450,155 @@ test("the editor of the word list fills from the dictionary it was given", async
 
   assert.equal(model.edit.ipa.peek(), "/ˈtɑlo/");
   assert.equal(model.edit.pos.peek(), "noun");
+});
+
+/** abc -> d, e as sense 0 and abc -> f as sense 1, plus another word */
+const senses = () => [
+  word("x", { original: "abc", translations: [{ text: "f" }], sensePosition: 1, level: 2, createdAt: at(2026, 3, 1) }),
+  word("aamu", { createdAt: at(2026, 1, 1) }),
+  word("y", {
+    original: "abc",
+    translations: [{ text: "d" }, { text: "e" }],
+    sensePosition: 0,
+    level: 1,
+    createdAt: at(2026, 2, 1),
+  }),
+];
+
+const headwords = (model) =>
+  model.groups().map((g) => [g.key, g.headwords.map((h) => [h.original, h.senses.map((s) => s.id)])]);
+
+test("withHeadwords puts the senses of a word under one headword, in their order", () => {
+  assert.deepEqual(
+    withHeadwords({ key: "A", label: "A", vocis: senses() }).headwords.map((h) => [
+      h.original,
+      h.senses.map((s) => s.id),
+    ]),
+    [
+      ["abc", ["y", "x"]],
+      ["aamu", ["aamu"]],
+    ],
+  );
+});
+
+test("the senses of a word share a headword in every sort, and keep their numbers", async () => {
+  const model = createVociListModel({ getVocis: async () => senses() }, undefined, () => new Date(2026, 5, 1));
+  await model.load();
+  const [first, second] = [model.vocis.peek()[2], model.vocis.peek()[0]];
+
+  assert.deepEqual(headwords(model), [["A", [["aamu", ["aamu"]], ["abc", ["y", "x"]]]]]);
+
+  model.selectSort("added");
+  assert.deepEqual(headwords(model), [["this-year", [["abc", ["y", "x"]], ["aamu", ["aamu"]]]]]);
+
+  model.selectSort("level"); // the senses are at different levels, so in different groups
+  assert.deepEqual(headwords(model), [
+    ["level-1", [["aamu", ["aamu"]], ["abc", ["y"]]]],
+    ["level-2", [["abc", ["x"]]]],
+  ]);
+  assert.equal(model.senseNumber(first), 1);
+  assert.equal(model.senseNumber(second), 2);
+  assert.equal(model.isNumbered(second), true);
+  assert.equal(model.isNumbered(model.vocis.peek()[1]), false);
+
+  model.query.update("f"); // only the second sense matches; it stays number 2
+  model.selectSort("letter");
+  assert.deepEqual(headwords(model), [["A", [["abc", ["x"]]]]]);
+  assert.equal(model.senseNumber(second), 2);
+});
+
+test("a headword shows the grammar its senses share, otherwise each sense shows its own", async () => {
+  const noun = { kotusType: 24, genitive: "kuusen" };
+  const list = [
+    word("1", { original: "kuusi", pos: "noun", ipa: "/ˈkuːsi/", grammar: noun, sensePosition: 0 }),
+    word("2", { original: "kuusi", pos: "noun", grammar: noun, sensePosition: 1 }),
+  ];
+  const model = createVociListModel({ getVocis: async () => list });
+  await model.load();
+  const [headword] = model.groups()[0].headwords;
+
+  assert.equal(model.headwordIpa(headword), "/ˈkuːsi/");
+  assert.deepEqual(model.headwordGrammar(headword), ["noun", "kuusen", "Kotus 24"]);
+  assert.deepEqual(model.senseGrammar(list[1]), []);
+
+  model.vocis.update([list[0], { ...list[1], pos: "num", grammar: { kotusType: 27 } }]);
+  assert.deepEqual(model.headwordGrammar(headword), []);
+  assert.deepEqual(model.senseGrammar(model.vocis.peek()[1]), ["numeral", "Kotus 27"]);
+});
+
+test("a sense with two translations can be split, a later sense merged into the first", async () => {
+  const model = createVociListModel({ getVocis: async () => senses() });
+  await model.load();
+  const [second, aamu, first] = model.vocis.peek();
+
+  assert.equal(model.canSplit(first), true);
+  assert.equal(model.canSplit(second), false);
+  assert.equal(model.mergeTarget(second), first);
+  assert.equal(model.mergeTarget(first), null);
+  assert.equal(model.mergeTarget(aamu), null);
+});
+
+test("split replaces the word, adds the new sense and refreshes the timeline", async () => {
+  const calls = [];
+  let timelineLoads = 0;
+  const abc = word("1", { original: "abc", translations: [{ text: "d" }, { text: "e" }, { text: "f" }] });
+  const model = createVociListModel({
+    getVocis: async () => [abc],
+    getLevelChanges: async () => {
+      timelineLoads++;
+      return [];
+    },
+    splitVoci: async (id, positions) => {
+      calls.push([id, positions]);
+      return {
+        source: { ...abc, translations: [{ text: "d" }, { text: "e" }] },
+        created: word("2", { original: "abc", translations: [{ text: "f" }], sensePosition: 1 }),
+      };
+    },
+  });
+  await model.load();
+  await model.timeline.load();
+  model.openSplit(abc);
+  model.splitter.toggle(2);
+
+  await model.splitter.save();
+
+  assert.deepEqual(calls, [["1", [2]]]);
+  assert.deepEqual(
+    model.vocis.peek().map((v) => [v.id, v.translations.map((t) => t.text)]),
+    [
+      ["1", ["d", "e"]],
+      ["2", ["f"]],
+    ],
+  );
+  assert.equal(model.splitter.editing.peek(), null);
+  assert.equal(timelineLoads, 2);
+});
+
+test("merge replaces the word, drops the other sense and keeps an error on failure", async () => {
+  const list = senses();
+  const model = createVociListModel({
+    getVocis: async () => list,
+    mergeVoci: async (id, otherId) => {
+      assert.deepEqual([id, otherId], ["y", "x"]);
+      return { ...list[2], translations: [{ text: "d" }, { text: "e" }, { text: "f" }] };
+    },
+  });
+  await model.load();
+
+  await model.merge("y", "x");
+
+  assert.deepEqual(
+    model.vocis.peek().map((v) => [v.id, v.level, v.translations.length]),
+    [
+      ["aamu", 1, 1],
+      ["y", 1, 3],
+    ],
+  );
+
+  const offline = createVociListModel({ getVocis: async () => list, mergeVoci: failing });
+  await offline.load();
+  await offline.merge("y", "x");
+  assert.equal(offline.error.peek(), "offline");
+  assert.equal(offline.vocis.peek().length, 3);
 });

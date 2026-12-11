@@ -228,7 +228,22 @@
   overflow-wrap: anywhere;
 }
 
+/* "sense 2 of 2" stands out a little from IPA and part of speech */
+.practice__sense {
+  padding: 0 var(--space-s);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  font-size: var(--text-small);
+}
+
+.practice__other-senses {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
 .practice__word-info:empty,
+.practice__other-senses:empty,
 .practice__grammar:empty {
   display: none;
 }
