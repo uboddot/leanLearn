@@ -16,7 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
 import com.leanLearn.backend.model.LevelChangeDTO;
+import com.leanLearn.backend.model.MergeRequest;
 import com.leanLearn.backend.model.PracticeRequest;
+import com.leanLearn.backend.model.SplitDTO;
+import com.leanLearn.backend.model.SplitRequest;
 import com.leanLearn.backend.model.VociDTO;
 import com.leanLearn.backend.model.VociRequest;
 import com.leanLearn.backend.services.VociService;
@@ -110,6 +113,41 @@ public class VociController {
     public void delete(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
             @Parameter(description = "Id of the word") @PathVariable String id) {
         vociService.delete(userId, id);
+    }
+
+    @PostMapping("/{id}/split")
+    @Operation(summary = "Split a word into two senses",
+            description = "Moves the translations at the given positions to a new sense of the word, which is "
+                    + "practised on its own. It gets the same original, part of speech, IPA, grammar and level, the "
+                    + "moved translations in their order, no examples and the last sense position.")
+    @ApiResponse(responseCode = "200", description = "The word with the translations that stayed, and the new sense",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = SplitDTO.class)))
+    @ApiResponse(responseCode = "400", description = "No positions, more than 20, a position without a translation, "
+            + "or all translations would move", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
+    @ApiResponse(responseCode = "404", description = "The user has no word with this id", content = @Content)
+    public SplitDTO split(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
+            @Parameter(description = "Id of the word") @PathVariable String id,
+            @Valid @RequestBody SplitRequest request) {
+        return vociService.split(userId, id, request.positions());
+    }
+
+    @PostMapping("/{id}/merge")
+    @Operation(summary = "Merge two senses of a word",
+            description = "Appends the translations and example sentences of the other sense that the word lacks, "
+                    + "then deletes the other sense with its level history. The word keeps its level.")
+    @ApiResponse(responseCode = "200", description = "The merged word",
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = VociDTO.class)))
+    @ApiResponse(responseCode = "400", description = "otherId is missing or the word itself, the words have "
+            + "different originals, or together they have more than 20 translations or examples", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
+    @ApiResponse(responseCode = "404", description = "The user has no word with one of the ids", content = @Content)
+    public VociDTO merge(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
+            @Parameter(description = "Id of the word that stays") @PathVariable String id,
+            @Valid @RequestBody MergeRequest request) {
+        return vociService.merge(userId, id, request.otherId());
     }
 
     @PostMapping("/{id}/practice")

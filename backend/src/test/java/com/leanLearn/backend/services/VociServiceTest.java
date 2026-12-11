@@ -22,9 +22,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.leanLearn.backend.model.Grammar;
 import com.leanLearn.backend.model.GrammarDTO;
 import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeResult;
+import com.leanLearn.backend.model.SplitDTO;
 import com.leanLearn.backend.model.Translation;
 import com.leanLearn.backend.model.TranslationDTO;
 import com.leanLearn.backend.model.TranslationRequest;
@@ -357,5 +359,145 @@ class VociServiceTest {
                 new TranslationRequest("house")));
 
         assertNull(created.grammar());
+    }
+
+    @Test
+    void createMakesAWordWhoseOriginalExistsItsLastSense() {
+        when(vociRepository.nextSensePosition("u1", "talo")).thenReturn(2);
+
+        assertEquals(2, vociService.create("u1", withTranslations("noun", "house")).sensePosition());
+    }
+
+    /** abc -> d, e, f at level 3, with an example, IPA and grammar; found as word "1" of u1 */
+    private Voci abc() {
+        Voci voci = new Voci("u1", "abc", "noun",
+                List.of(new Translation("d"), new Translation("e", "a note", List.of("rare")), new Translation("f")),
+                List.of("Abc on d."), LONG_AGO);
+        voci.setDictionaryInfo("/abc/", Grammar.from(TALO_GRAMMAR));
+        voci.setLevel(3, LONG_AGO);
+        when(vociRepository.findByIdAndUserId("1", "u1")).thenReturn(Optional.of(voci));
+        when(vociRepository.nextSensePosition("u1", "abc")).thenReturn(1);
+        return voci;
+    }
+
+    @Test
+    void splitMovesTheChosenTranslationsToANewSenseWithTheSameLevelAndDictionaryInfo() {
+        Voci source = abc();
+
+        SplitDTO result = vociService.split("u1", "1", List.of(2, 1, 2));
+
+        assertEquals(List.of("d"), texts(result.source()));
+        assertEquals(List.of("Abc on d."), result.source().examples());
+        VociDTO created = result.created();
+        assertEquals(List.of("e", "f"), texts(created)); // in their order, a repeat counts once
+        assertEquals(new TranslationDTO("e", "a note", List.of("rare")), created.translations().getFirst());
+        assertEquals("abc", created.original());
+        assertEquals("noun", created.pos());
+        assertEquals("/abc/", created.ipa());
+        assertEquals(TALO_GRAMMAR, created.grammar());
+        assertEquals(List.of(), created.examples());
+        assertEquals(3, created.level());
+        assertEquals(LONG_AGO, created.levelChangedAt());
+        assertEquals(1, created.sensePosition());
+        assertEquals(List.of("d"), source.getTranslations().stream().map(Translation::getText).toList());
+        verify(levelChangeRepository).save(argThat(change -> change.getLevel() == 3));
+    }
+
+    @Test
+    void splitRejectsPositionsWithoutATranslationOrMovingEveryOne() {
+        Voci source = abc();
+
+        for (List<Integer> positions : List.of(List.of(3), List.of(-1), List.of(0, 1, 2), List.of(2, 0, 1, 1))) {
+            ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                    () -> vociService.split("u1", "1", positions));
+            assertEquals(HttpStatus.BAD_REQUEST, e.getStatusCode());
+        }
+
+        assertEquals(3, source.getTranslations().size());
+        verify(vociRepository, never()).save(any(Voci.class));
+        verify(levelChangeRepository, never()).save(any(VociLevelChange.class));
+    }
+
+    @Test
+    void splitOfAnotherUsersWordIsNotFound() {
+        abc();
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> vociService.split("u2", "1", List.of(1)));
+
+        assertEquals(HttpStatus.NOT_FOUND, e.getStatusCode());
+    }
+
+    /** a second sense of abc -> f, x at level 1, found as word "2" of u1 */
+    private Voci secondSense(String original) {
+        Voci voci = new Voci("u1", original, "verb", List.of(new Translation("f"), new Translation("x")),
+                List.of("Abc on x.", "Abc on d."), LONG_AGO);
+        when(vociRepository.findByIdAndUserId("2", "u1")).thenReturn(Optional.of(voci));
+        return voci;
+    }
+
+    @Test
+    void mergeAppendsWhatTheWordLacksDeletesTheOtherSenseAndKeepsTheLevel() {
+        Voci voci = abc();
+        Voci other = secondSense("abc");
+
+        VociDTO merged = vociService.merge("u1", "1", "2");
+
+        assertEquals(List.of("d", "e", "f", "x"), texts(merged));
+        assertEquals(List.of("Abc on d.", "Abc on x."), merged.examples());
+        assertEquals(3, merged.level());
+        assertEquals("noun", merged.pos());
+        assertEquals(4, voci.getTranslations().size());
+        verify(vociRepository).delete(other);
+    }
+
+    @Test
+    void mergeRejectsADifferentOriginalOrTheWordItself() {
+        abc();
+        secondSense("abd");
+
+        for (String otherId : List.of("2", "1")) {
+            ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                    () -> vociService.merge("u1", "1", otherId));
+            assertEquals(HttpStatus.BAD_REQUEST, e.getStatusCode());
+        }
+        verify(vociRepository, never()).delete(any(Voci.class));
+    }
+
+    @Test
+    void mergeWithAnotherUsersWordIsNotFound() {
+        abc();
+        Voci theirs = new Voci("u2", "abc", null, List.of(new Translation("y")), List.of(), LONG_AGO);
+        when(vociRepository.findByIdAndUserId("3", "u2")).thenReturn(Optional.of(theirs));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> vociService.merge("u1", "1", "3"));
+
+        assertEquals(HttpStatus.NOT_FOUND, e.getStatusCode());
+        verify(vociRepository, never()).delete(any(Voci.class));
+    }
+
+    @Test
+    void mergeRejectsMoreTranslationsThanAWordMayHave() {
+        abc();
+        Voci many = new Voci("u1", "abc", null, Stream.iterate(0, i -> i + 1).limit(VociRequest.MAX_TRANSLATIONS - 2)
+                .map(i -> new Translation("t" + i)).toList(), List.of(), LONG_AGO);
+        when(vociRepository.findByIdAndUserId("2", "u1")).thenReturn(Optional.of(many));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> vociService.merge("u1", "1", "2"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, e.getStatusCode());
+        verify(vociRepository, never()).delete(any(Voci.class));
+    }
+
+    @Test
+    void updateToAnotherOriginalMakesTheWordItsLastSenseAndOtherwiseKeepsThePosition() {
+        Voci voci = wordAtLevel(2);
+        voci.setSensePosition(1);
+        when(vociRepository.nextSensePosition("u1", "talo")).thenReturn(3);
+
+        assertEquals(1, vociService.update("u1", "1", withExamples(List.of())).sensePosition()); // still danke
+        assertEquals(3, vociService.update("u1", "1", withTranslations("noun", "house")).sensePosition());
     }
 }

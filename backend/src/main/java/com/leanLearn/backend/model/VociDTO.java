@@ -16,6 +16,8 @@ public record VociDTO(
         @ArraySchema(arraySchema = @Schema(description = "Translations in the user's order, the first is the main "
                 + "one. Never empty."))
         List<TranslationDTO> translations,
+        @Schema(description = "The order of this sense among the words with the same original, from 0",
+                example = "0") int sensePosition,
         @Schema(description = "1 = unknown ... 4 = well practiced", minimum = "1", maximum = "4") int level,
         @Schema(description = "When the level was last set") Instant levelChangedAt,
         @Schema(description = "Example sentences in their order, may be empty") List<String> examples,
@@ -24,7 +26,8 @@ public record VociDTO(
     public static VociDTO from(Voci voci) {
         return new VociDTO(voci.getId(), voci.getOriginal(), voci.getPos(), voci.getIpa(),
                 voci.getGrammar() == null ? null : voci.getGrammar().toDTO(),
-                voci.getTranslations().stream().map(TranslationDTO::from).toList(), voci.getLevel(),
+                voci.getTranslations().stream().map(TranslationDTO::from).toList(), voci.getSensePosition(),
+                voci.getLevel(),
                 voci.getLevelChangedAt(), List.copyOf(voci.getExamples()), voci.getCreatedAt());
     }
 }

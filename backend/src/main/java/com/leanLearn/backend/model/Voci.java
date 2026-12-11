@@ -34,6 +34,8 @@ public class Voci {
     private String ipa;
     @Embedded
     private Grammar grammar;
+    /** The order of this sense among the user's words with the same original, from 0. */
+    private int sensePosition;
     private int level;
     private Instant levelChangedAt;
     private Instant createdAt;
@@ -85,6 +87,14 @@ public class Voci {
 
     public int getLevel() {
         return level;
+    }
+
+    public int getSensePosition() {
+        return sensePosition;
+    }
+
+    public void setSensePosition(int sensePosition) {
+        this.sensePosition = sensePosition;
     }
 
     public Instant getLevelChangedAt() {
