@@ -29,6 +29,7 @@ Build this task in an isolated worktree and stop for the user's review. Don't me
 
 2. **Implement.**
    - Follow `CLAUDE.md` and `.claude/rules/*`.
+   - Update the affected `docs/*.puml` (see `.claude/rules/*`).
    - Add or extend tests (model tests in `frontend/tests/`, `*Test`/`*IT` in the backend) and run them.
    - Make small conventional commits.
    - Ask the user when the task is unclear, when a new dependency would be needed, or when the change would touch an already-applied migration or `frontend/laf/`.

@@ -23,6 +23,7 @@
 - `models/`: one presentation model per view, written as plain JS with no `h` and no DOM. It holds the view's state as `State`/`Reducer`, derived values, and actions such as `bump()`. It calls services.
 - `components/`: views that only render the model and route events to its actions. No logic, no fetch.
 - Pass a model down with `Provider`/`Context`. Models can be tested without a DOM.
+- A change to serving or proxying (`frontend/nginx.conf`, the compose `frontend` service) or to this layer structure updates `docs/architecture.puml`.
 
 ## Testing
 - Every model gets unit tests in `tests/<Model>.test.js`, run with `node --test`. No DOM, and services are stubbed.

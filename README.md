@@ -29,6 +29,8 @@ Tests:
 
 ## Services
 
+Diagrams of the architecture, the backend classes and the DB schema are in [`docs/`](docs/README.md).
+
 | Service       | Purpose                                                            | Where configured |
 |---------------|--------------------------------------------------------------------|------------------|
 | PostgreSQL 17 | App data, schema via Flyway                                        | `docker-compose.dev.yml` (`db`), `spring.datasource.*`, `backend/src/main/resources/db/migration/` |

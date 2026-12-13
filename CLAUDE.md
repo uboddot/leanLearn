@@ -8,6 +8,7 @@ Vocabulary learning app.
 - `frontend/`: LAF + plain CSS, see `.claude/rules/frontend.md`
 - Database: PostgreSQL + Flyway, see `.claude/rules/database.md`
 - `docker-compose.dev.yml`: local dev with db (5432), backend (8080), frontend
+- `docs/`: PlantUML diagrams (DB schema, backend classes, architecture), kept current per the rules. See `docs/README.md`.
 - `README.md`: documents services, configuration, running and deployment. Keep it current when those change.
 
 ## Working rules
