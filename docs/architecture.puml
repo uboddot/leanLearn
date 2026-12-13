@@ -1,0 +1,83 @@
+' Source of truth: README.md ("Services", "Configuration"), docker-compose.dev.yml, frontend/nginx.conf and
+' backend/src/main/resources/application.yml.
+@startuml architecture
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam rectangle {
+  BackgroundColor<<external>> #EEEEEE
+  BorderStyle<<external>> dashed
+  BorderStyle<<optional>> dashed
+}
+
+title leanLearn architecture (dev compose stack)
+
+actor User
+node "Browser" as browser {
+  rectangle "frontend app (LAF, plain ES modules)" as spa {
+    component "components/\n(views)" as components
+    component "models/\n(presentation models, State)" as models
+    component "services/\n(fetch only)" as fsvc
+    components -down-> models : events -> actions
+    models -down-> fsvc
+  }
+}
+
+node "nginx (compose service frontend)\nhost port FRONTEND_PORT (default 5173) -> 80" as nginx {
+  artifact "frontend/ (served live, read-only mount)" as static
+  component "location /api/ -> proxy_pass backend:8080" as proxy
+}
+
+node "Spring Boot backend (compose service backend)\nport 8080 (host BACKEND_PORT)" as backend {
+  component "JwtAuthFilter + SecurityConfig\n(stateless, all /api except register/login/logout\nneed the cookie)" as security
+  component "controllers /api/auth, /api/voci,\n/api/dictionary, /api/sentences" as controllers
+  component "services" as bsvc
+  component "WiktapiDictionaryService\n+ in-memory cache (dictionary, forms)\nuntil restart" as dict
+  component "LlmClient\n(GeminiLlmClient or DisabledLlmClient)" as llm <<optional>>
+  component "LlmUsageLimiter\napp.llm.daily-limit-per-user (100)\nper user and UTC day, in memory" as limiter
+  component "repositories (Spring Data JPA)\nddl-auto: validate" as repos
+  component "Flyway" as flyway
+
+  security -down-> controllers
+  controllers -down-> bsvc
+  bsvc -down-> repos
+  bsvc -right-> dict
+  bsvc -down-> llm : only if app_user.uses_ai_features
+  dict -down-> llm : lemma guess\n(only if uses_ai_features)
+  bsvc ..> limiter : tryAcquire(userId)
+}
+
+database "PostgreSQL 17\n(compose service db)\nport 5432 (host DB_PORT)\nvolume lean-learn-db" as db
+
+cloud "wiktapi.dev\nhttps://api.wiktapi.dev\n(Wiktionary data)" as wiktapi <<external>>
+cloud "Google Gemini API\ngenerativelanguage.googleapis.com\n(only with GEMINI_API_KEY)" as gemini <<external>>
+
+User --> browser
+browser --> nginx : HTTP
+nginx --> static
+fsvc --> proxy : fetch /api/...\n+ cookie leanlearn_token
+proxy --> security : HTTP
+repos --> db : JDBC
+flyway --> db : migrations on start\n(db/migration)
+dict --> wiktapi : REST (app.dictionary.wiktapi.*)
+llm ..> gemini : REST (app.llm.gemini.*)
+
+note right of security
+  Auth: register/login set the JWT
+  (HS256, app.jwt.secret, 7d) in the cookie
+  leanlearn_token: HttpOnly, SameSite=Strict,
+  Secure unless dev. JwtAuthFilter reads it
+  on every request; no server session.
+end note
+
+note bottom of gemini
+  Optional: app.llm.provider=none or an
+  empty GEMINI_API_KEY switches LLM
+  features off (DisabledLlmClient).
+end note
+
+legend right
+  dashed = external system or optional part
+  Prod: no frontend image yet; the backend
+  runs from backend/Dockerfile on port 8080.
+end legend
+@enduml

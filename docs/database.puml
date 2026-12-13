@@ -1,0 +1,108 @@
+' Source of truth: backend/src/main/resources/db/migration/ (all Flyway migrations replayed; flyway_schema_history
+' left out). Cross-check with `docker compose -f docker-compose.dev.yml exec db psql -U leanlearn -c '\d+ <table>'`.
+@startuml database
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+
+title leanLearn database schema (PostgreSQL 17)
+
+entity "app_user" as app_user {
+  * id : varchar(255) <<PK>>
+  --
+  * username : varchar(50) <<unique>>
+    check length(username) >= 3
+  * password_hash : varchar(255)
+  * created_at : timestamptz = now()
+  * uses_ai_features : boolean = false
+}
+
+entity "voci" as voci {
+  * id : varchar(255) <<PK>>
+  --
+  * user_id : varchar(255) <<FK>> <<index>>
+  * original : varchar(255)
+  * sense_position : integer = 0
+    check sense_position >= 0
+  pos : varchar(20)
+  ipa : varchar(100)
+  .. grammar (all optional) ..
+  kotus_type : smallint
+    check kotus_type 1..99
+  verb_group : smallint
+    check verb_group 1..6
+  stem : varchar(100)
+  past_participle : varchar(100)
+  genitive : varchar(100)
+  partitive : varchar(100)
+  plural_partitive : varchar(100)
+  .. practice ..
+  * level : integer = 1
+    check level 1..4
+  * level_changed_at : timestamptz = now()
+  * created_at : timestamptz = now()
+}
+
+entity "voci_translation" as voci_translation {
+  * voci_id : varchar(255) <<PK, FK>>
+  * position : integer <<PK>>
+    check position >= 0
+  --
+  * text : varchar(255)
+    check length(trim(text)) > 0
+  note : varchar(255)
+  labels : varchar(255)
+}
+
+entity "voci_example" as voci_example {
+  * voci_id : varchar(255) <<PK, FK>>
+  * position : integer <<PK>>
+    check position >= 0
+  --
+  * sentence : varchar(500)
+    check length(trim(sentence)) > 0
+}
+
+entity "voci_level_change" as voci_level_change {
+  * id : varchar(255) <<PK>>
+  --
+  * voci_id : varchar(255) <<FK>> <<index>>
+  * level : integer
+    check level 1..4
+  * changed_at : timestamptz
+}
+
+app_user ||--o{ voci : "user_id\non delete cascade"
+voci ||--|{ voci_translation : "voci_id\non delete cascade"
+voci ||--o{ voci_example : "voci_id\non delete cascade"
+voci ||--o{ voci_level_change : "voci_id\non delete cascade"
+
+note right of voci
+  Senses: the voci rows of one user with the
+  same original are the senses of one word,
+  ordered by sense_position (from 0).
+  Not a constraint: nothing makes
+  (user_id, original, sense_position) unique.
+end note
+
+note bottom of voci_translation
+  position 0 is the main translation.
+  At least one per word: enforced by the API,
+  not by the schema.
+  labels: usage labels joined with ", ".
+end note
+
+note bottom of voci_example
+  Example sentences in the order the user
+  wrote them; a word may have none.
+end note
+
+note bottom of voci_level_change
+  Every level a word got: level 1 when it is
+  added, then each change from practising.
+end note
+
+legend right
+  * = not null, "= x" = default
+end legend
+@enduml

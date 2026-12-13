@@ -11,3 +11,7 @@ target/
 node_modules/
 playwright-report/
 test-results/
+
+# docs: rendered diagrams are not committed
+docs/*.svg
+docs/*.png
