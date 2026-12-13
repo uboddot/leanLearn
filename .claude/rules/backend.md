@@ -9,3 +9,4 @@
 - CORS comes from `app.cors.allowed-origins`: empty by default, localhost in dev.
 - Tests: unit `*Test` (surefire), integration `*IT` (failsafe). Run with `./mvnw verify`. Checkstyle config lives in `src/main/config/checkstyle.xml`.
 - Docker: multi-stage build (`maven:*-temurin-25` → `eclipse-temurin:25`) producing image `ghcr.io/<owner>/backend_lean_learn`.
+- Diagrams (`docs/`): adding, removing or renaming an entity, controller, service, repository or LLM client, or changing entity associations, updates `docs/classes.puml`. A new external API, config bean or service updates `docs/architecture.puml`.

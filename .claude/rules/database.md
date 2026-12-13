@@ -7,3 +7,4 @@
 - Tables and columns are snake_case. IDs are UUID `varchar(255)` (`GenerationType.UUID`).
 - Foreign keys need an explicit `on delete`. Put invariants in SQL constraints (e.g. `check (level between 0 and 5)`).
 - Seed data goes in its own migration.
+- Every migration that changes the schema updates `docs/database.puml` in the same feature: tables, columns, types, nullability, checks, defaults, relations with their `on delete`.

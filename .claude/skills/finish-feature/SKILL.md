@@ -39,12 +39,14 @@ It runs either:
 
 2. **Commit leftovers and update docs.**
    - Check `git diff dev...HEAD` for README-relevant changes: a new or removed external service or API, env var or config property, port, compose service, dependency, or a change to how the app is run, tested or deployed. If there is one, update `README.md` to match and commit it as `docs: ...`. If `.claude/` or `scripts/` changed, update `.claude/README.md` to match. Otherwise leave the READMEs alone; don't document individual endpoints or features.
+   - Check `git diff dev...HEAD` against the diagrams in `docs/` (see `docs/README.md`): a new migration → `docs/database.puml`; an added, removed or renamed entity, controller, service, repository or LLM client, or changed entity associations → `docs/classes.puml`; a new external service, compose service, port or proxy rule → `docs/architecture.puml`. If a diagram is out of date, fix it and commit it as `docs: ...`.
    - If `git status --porcelain` is not empty, group the changes into small conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`). Never commit `.env` or other secrets.
 
 3. **Rebase.** Run `git rebase dev`.
    - On conflicts, resolve them and keep the intent of both sides. Then `git add` the files and `git rebase --continue`.
    - If a conflict is unclear, run `git rebase --abort` and ask the user.
    - Check migrations: every `V<timestamp>` in `backend/src/main/resources/db/migration/` must be unique.
+   - Check diagrams: if both this branch and `dev` changed a `docs/*.puml` since they diverged, make sure the rebased diagram shows both sides' changes (e.g. both new migrations in `database.puml`), not only one. Commit a fix as `docs: ...`.
 
 4. **Verify.** Run `git diff --name-only dev...HEAD`.
    - If `backend/` changed, run `./mvnw verify` in `backend/`.
