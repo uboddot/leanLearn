@@ -38,6 +38,13 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 | Google Gemini | LLM features (optional), behind the provider-neutral `services/llm/LlmClient`. Today: guessing the lemma of words without a dictionary entry (e.g. `hassulta` → `hassu`), checked against the lemma's forms, writing practice sentences from a random pick of the user's words, and suggesting an example sentence for one sense of a word, in contrast to its other senses. Only for users with `app_user.uses_ai_features` (true for users created before it existed, false for new ones) | `app.llm.*` in `application.yml`, `config/LlmConfig.java` |
 | nginx         | Serves `frontend/`, proxies `/api/` to the backend (dev)           | `frontend/nginx.conf`, `docker-compose.dev.yml` (`frontend`) |
 
+## Data sources
+
+- CEFR word lists (`cefr_word`, `cefr_word_translation`): the A1 and A2 words of *The CEFR-J Wordlist Version 1.5. Compiled by Yukio Tono, Tokyo University of Foreign Studies.* ([olp-en-cefrj](https://github.com/openlanguageprofiles/olp-en-cefrj), free for commercial use if cited), translated to Finnish with wiktapi.dev and reviewed by hand.
+- Regenerate the seed with the dev tools in `scripts/seed/cefrj/` (Node 22, no dependencies):
+  1. `node scripts/seed/cefrj/translate.mjs` reads the CEFR-J CSV, looks every word up on wiktapi.dev (cached in the git-ignored `scripts/seed/cefrj/.cache/`, so reruns make no requests), applies `overrides.csv` (`headword,pos,finnish,skip`; a Finnish word replaces the chosen one, `skip` drops the row) and writes `cefrj-a1-a2-fi.csv`. The `flagged` column marks rows to review; fix them in `overrides.csv` and rerun.
+  2. `node scripts/seed/cefrj/to-sql.mjs backend/src/main/resources/db/migration/V<yyyyMMddHHmm>__<name>.sql` writes the seed migration. Ids are stable, derived from level and position. An applied seed is never edited: a change goes into a new migration.
+
 ## Configuration
 
 | Variable / property | Purpose | Default |
