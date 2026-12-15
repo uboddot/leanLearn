@@ -10,15 +10,21 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.leanLearn.backend.model.TagCount;
 import com.leanLearn.backend.model.Voci;
 
 import jakarta.persistence.LockModeType;
 
 public interface VociRepository extends JpaRepository<Voci, String> {
 
-    /** Loads the translations and examples in the same query, not two queries per word. */
-    @EntityGraph(attributePaths = {"translations", "examples"})
+    /** Loads the translations, examples and tags in the same query, not three queries per word. */
+    @EntityGraph(attributePaths = {"translations", "examples", "tags"})
     List<Voci> findByUserIdOrderByOriginalAsc(String userId);
+
+    /** Each tag of the user's words with how many words have it. */
+    @Query("select new com.leanLearn.backend.model.TagCount(t, count(v)) from Voci v join v.tags t "
+            + "where v.userId = :userId group by t")
+    List<TagCount> countTagsByUserId(@Param("userId") String userId);
 
     Optional<Voci> findByIdAndUserId(String id, String userId);
 

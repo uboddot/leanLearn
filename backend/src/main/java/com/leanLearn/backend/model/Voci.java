@@ -2,7 +2,10 @@ package com.leanLearn.backend.model;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -38,6 +41,12 @@ public class Voci extends Practicable {
     @CollectionTable(name = "voci_translation", joinColumns = @JoinColumn(name = "voci_id"))
     @OrderColumn(name = "position")
     private List<Translation> translations = new ArrayList<>();
+
+    /** Normalised, see {@link Tags}. */
+    @ElementCollection
+    @CollectionTable(name = "voci_tag", joinColumns = @JoinColumn(name = "voci_id"))
+    @Column(name = "tag", length = Tags.MAX_LENGTH)
+    private Set<String> tags = new HashSet<>();
 
     protected Voci() {
     }
@@ -97,6 +106,16 @@ public class Voci extends Practicable {
     public void setDictionaryInfo(String ipa, Grammar grammar) {
         this.ipa = ipa;
         this.grammar = grammar;
+    }
+
+    public Set<String> getTags() {
+        return tags;
+    }
+
+    /** Replaces the tags; they are normalised already, see {@link Tags}. */
+    public void setTags(Collection<String> tags) {
+        this.tags.clear();
+        this.tags.addAll(tags);
     }
 
     public void setText(String original, String pos, List<Translation> translations, List<String> examples) {

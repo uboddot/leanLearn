@@ -78,7 +78,8 @@ public class VociController {
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = VociDTO.class)))
     @ApiResponse(responseCode = "400", description = "Original is blank, there is no translation or more than 20, "
-            + "a translation is blank, a label has a comma, the grammar is out of range, or a value is too long",
+            + "a translation is blank, a label has a comma, the grammar is out of range, there are more than 10 "
+            + "tags or a tag is blank or has a comma, or a value is too long",
             content = @Content)
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
     public VociDTO create(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
@@ -89,13 +90,14 @@ public class VociController {
     @PutMapping("/{id}")
     @Operation(summary = "Edit a word",
             description = "Replaces the original, part of speech, IPA, grammar, translations and examples of the "
-                    + "word with the given id; a missing IPA or grammar clears it. The translations are stored in the "
-                    + "given order, so this also reorders them. Its level stays.")
+                    + "word with the given id; a missing IPA or grammar clears it, and the tags replace its tags. The "
+                    + "translations are stored in the given order, so this also reorders them. Its level stays.")
     @ApiResponse(responseCode = "200", description = "The edited word",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = VociDTO.class)))
     @ApiResponse(responseCode = "400", description = "Original is blank, there is no translation or more than 20, "
-            + "a translation is blank, a label has a comma, the grammar is out of range, or a value is too long",
+            + "a translation is blank, a label has a comma, the grammar is out of range, there are more than 10 "
+            + "tags or a tag is blank or has a comma, or a value is too long",
             content = @Content)
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
     @ApiResponse(responseCode = "404", description = "The user has no word with this id", content = @Content)
@@ -119,8 +121,8 @@ public class VociController {
     @PostMapping("/{id}/split")
     @Operation(summary = "Split a word into two senses",
             description = "Moves the translations at the given positions to a new sense of the word, which is "
-                    + "practised on its own. It gets the same original, part of speech, IPA, grammar and level, the "
-                    + "moved translations in their order, no examples and the last sense position.")
+                    + "practised on its own. It gets the same original, part of speech, IPA, grammar, tags and level, "
+                    + "the moved translations in their order, no examples and the last sense position.")
     @ApiResponse(responseCode = "200", description = "The word with the translations that stayed, and the new sense",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = SplitDTO.class)))
@@ -137,12 +139,13 @@ public class VociController {
     @PostMapping("/{id}/merge")
     @Operation(summary = "Merge two senses of a word",
             description = "Appends the translations and example sentences of the other sense that the word lacks, "
-                    + "then deletes the other sense with its level history. The word keeps its level.")
+                    + "adds its tags, then deletes the other sense with its level history. The word keeps its level.")
     @ApiResponse(responseCode = "200", description = "The merged word",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = VociDTO.class)))
     @ApiResponse(responseCode = "400", description = "otherId is missing or the word itself, the words have "
-            + "different originals, or together they have more than 20 translations or examples", content = @Content)
+            + "different originals, or together they have more than 20 translations or examples or 10 tags",
+            content = @Content)
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
     @ApiResponse(responseCode = "404", description = "The user has no word with one of the ids", content = @Content)
     public VociDTO merge(@Parameter(hidden = true) @AuthenticationPrincipal String userId,

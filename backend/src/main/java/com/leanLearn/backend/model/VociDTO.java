@@ -21,13 +21,17 @@ public record VociDTO(
         @Schema(description = "1 = unknown ... 4 = well practiced", minimum = "1", maximum = "4") int level,
         @Schema(description = "When the level was last set") Instant levelChangedAt,
         @Schema(description = "Example sentences in their order, may be empty") List<String> examples,
-        @Schema(description = "When the word was added") Instant createdAt) {
+        @Schema(description = "When the word was added") Instant createdAt,
+        @ArraySchema(schema = @Schema(example = "food"),
+                arraySchema = @Schema(description = "Tags in alphabetical order, may be empty"))
+        List<String> tags) {
 
     public static VociDTO from(Voci voci) {
         return new VociDTO(voci.getId(), voci.getOriginal(), voci.getPos(), voci.getIpa(),
                 voci.getGrammar() == null ? null : voci.getGrammar().toDTO(),
                 voci.getTranslations().stream().map(TranslationDTO::from).toList(), voci.getSensePosition(),
                 voci.getLevel(),
-                voci.getLevelChangedAt(), List.copyOf(voci.getExamples()), voci.getCreatedAt());
+                voci.getLevelChangedAt(), List.copyOf(voci.getExamples()), voci.getCreatedAt(),
+                Tags.sorted(voci.getTags()));
     }
 }

@@ -39,7 +39,8 @@ import jakarta.validation.Valid;
 public class PhraseController {
 
     private static final String INVALID = "There is no line or more than 30, a line has a blank text or translation, "
-            + "some lines have a speaker and others not, or a value is too long";
+            + "some lines have a speaker and others not, there are more than 10 tags or a tag is blank or has a comma, "
+            + "or a value is too long";
 
     private final PhraseService phraseService;
 
@@ -75,8 +76,8 @@ public class PhraseController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Edit a phrase",
-            description = "Replaces the title and lines of the phrase with the given id; a missing title clears it. "
-                    + "The lines are stored in the given order, so this also reorders them. Its level stays.")
+            description = "Replaces the title, lines and tags of the phrase with the given id; a missing title clears "
+                    + "it. The lines are stored in the given order, so this also reorders them. Its level stays.")
     @ApiResponse(responseCode = "200", description = "The edited phrase",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = PhraseDTO.class)))

@@ -15,6 +15,7 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -120,6 +121,31 @@ class PhraseServiceTest {
 
         assertNull(updated.title());
         assertNull(phrase.getTitle());
+    }
+
+    @Test
+    void createStoresTheNormalisedTagsAndReturnsThemSorted() {
+        PhraseDTO created = phraseService.create("u1", new PhraseRequest(null,
+                List.of(new PhraseLineRequest("Hyvää ruokahalua!", "Enjoy your meal!")),
+                List.of("Food ", "café", "FOOD")));
+
+        assertEquals(List.of("café", "food"), created.tags());
+        verify(phraseRepository).save(argThat(phrase -> phrase.getTags().equals(Set.of("café", "food"))));
+    }
+
+    @Test
+    void updateReplacesTheTagsAndWithoutTagsRemovesThem() {
+        Phrase phrase = phraseAtLevel(1);
+        phrase.setTags(Set.of("old"));
+
+        PhraseDTO updated = phraseService.update("u1", "1",
+                new PhraseRequest(null, List.of(new PhraseLineRequest("Kiitos!", "Thanks!")), List.of("manners")));
+
+        assertEquals(List.of("manners"), updated.tags());
+        assertEquals(Set.of("manners"), phrase.getTags());
+
+        assertEquals(List.of(), phraseService.update("u1", "1", new PhraseRequest("Kiitos!", "Thanks!")).tags());
+        assertTrue(phrase.getTags().isEmpty());
     }
 
     @Test

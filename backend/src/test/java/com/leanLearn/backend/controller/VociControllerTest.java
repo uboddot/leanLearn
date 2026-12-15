@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,7 @@ import com.leanLearn.backend.config.SecurityConfig;
 import com.leanLearn.backend.model.GrammarDTO;
 import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.SplitDTO;
+import com.leanLearn.backend.model.Tags;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.TranslationDTO;
 import com.leanLearn.backend.model.TranslationRequest;
@@ -50,7 +52,7 @@ class VociControllerTest {
     private static final Instant AT = Instant.parse("2026-12-09T12:00:00Z");
     private static final List<TranslationDTO> KIITOS = List.of(new TranslationDTO("kiitos"));
     private static final VociDTO DANKE =
-            new VociDTO("1", "danke", null, null, null, KIITOS, 0, 1, AT, List.of(), AT);
+            new VociDTO("1", "danke", null, null, null, KIITOS, 0, 1, AT, List.of(), AT, List.of());
     private static final String KIITOS_JSON = "\"translations\":[{\"text\":\"kiitos\"}]";
     private static final String DANKE_JSON = "{\"id\":\"1\",\"original\":\"danke\",\"pos\":null," + KIITOS_JSON + ","
             + "\"level\":1,\"levelChangedAt\":\"2026-12-09T12:00:00Z\",\"examples\":[],"
@@ -136,7 +138,7 @@ class VociControllerTest {
     @Test
     void updateReturnsEditedWord() throws Exception {
         when(vociService.update("u1", "1", new VociRequest("danke", "kiitos")))
-                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 0, 3, AT, List.of(), AT));
+                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 0, 3, AT, List.of(), AT, List.of()));
 
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
@@ -151,7 +153,7 @@ class VociControllerTest {
         List<String> examples = List.of("Danke schön!", "Nein, danke.");
         when(vociService.update("u1", "1",
                 new VociRequest("danke", null, List.of(new TranslationRequest("kiitos")), examples)))
-                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 0, 1, AT, examples, AT));
+                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 0, 1, AT, examples, AT, List.of()));
 
         mockMvc.perform(put("/api/voci/1")
                         .cookie(loginCookie())
@@ -270,7 +272,7 @@ class VociControllerTest {
         VociRequest request = new VociRequest("talo", "noun",
                 List.of(new TranslationRequest("house"), new TranslationRequest("building")), List.of());
         VociDTO talo = new VociDTO("2", "talo", "noun", null, null,
-                List.of(new TranslationDTO("house"), new TranslationDTO("building")), 0, 1, AT, List.of(), AT);
+                List.of(new TranslationDTO("house"), new TranslationDTO("building")), 0, 1, AT, List.of(), AT, List.of());
         when(vociService.create("u1", request)).thenReturn(talo);
 
         mockMvc.perform(post("/api/voci")
@@ -332,7 +334,7 @@ class VociControllerTest {
     @Test
     void practiceReturnsTheUpdatedWord() throws Exception {
         when(vociService.practice("u1", "1", PracticeResult.KNOWN))
-                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 0, 2, AT, List.of(), AT));
+                .thenReturn(new VociDTO("1", "danke", null, null, null, KIITOS, 0, 2, AT, List.of(), AT, List.of()));
 
         mockMvc.perform(post("/api/voci/1/practice")
                         .cookie(loginCookie())
@@ -396,7 +398,7 @@ class VociControllerTest {
         VociDTO tulla = new VociDTO("3", "tulla", "verb", "/ˈtulːɑˣ/", grammar,
                 List.of(new TranslationDTO("to come", null, List.of("intransitive")),
                         new TranslationDTO("to become", "with elative", List.of("colloquial"))),
-                0, 1, AT, List.of(), AT);
+                0, 1, AT, List.of(), AT, List.of());
         when(vociService.create("u1", request)).thenReturn(tulla);
 
         mockMvc.perform(post("/api/voci")
@@ -454,9 +456,46 @@ class VociControllerTest {
     }
 
     @Test
+    void createAndUpdatePassTheNormalisedTagsAndReturnThem() throws Exception {
+        VociRequest request = new VociRequest("danke", null, List.of(new TranslationRequest("kiitos")), List.of(),
+                null, null, List.of("manners", "work"));
+        VociDTO tagged = new VociDTO("1", "danke", null, null, null, KIITOS, 0, 1, AT, List.of(), AT,
+                List.of("manners", "work"));
+        when(vociService.create("u1", request)).thenReturn(tagged);
+        when(vociService.update("u1", "1", request)).thenReturn(tagged);
+        String body = "{\"original\":\"danke\"," + KIITOS_JSON + ",\"tags\":[\" Manners \",\"WORK\",\"manners\"]}";
+
+        mockMvc.perform(post("/api/voci").cookie(loginCookie()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()) // the stubs only match the normalised request
+                .andExpect(content().json("{\"tags\":[\"manners\",\"work\"]}"));
+        mockMvc.perform(put("/api/voci/1").cookie(loginCookie()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"tags\":[\"manners\",\"work\"]}"));
+    }
+
+    @Test
+    void createAndUpdateRejectInvalidTags() throws Exception {
+        String eleven = String.join(",", IntStream.range(0, Tags.MAX_TAGS + 1).mapToObj(i -> "\"t" + i + "\"")
+                .toList());
+        for (String tags : List.of("[" + eleven + "]", "[\" \"]", "[null]", "[\"food, work\"]",
+                "[\"" + "t".repeat(Tags.MAX_LENGTH + 1) + "\"]")) {
+            String body = "{\"original\":\"danke\"," + KIITOS_JSON + ",\"tags\":" + tags + "}";
+            mockMvc.perform(post("/api/voci").cookie(loginCookie()).contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(put("/api/voci/1").cookie(loginCookie()).contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(vociService, never()).create(any(), any());
+        verify(vociService, never()).update(any(), any(), any());
+    }
+
+    @Test
     void splitReturnsTheWordAndItsNewSense() throws Exception {
         VociDTO created = new VociDTO("2", "danke", null, null, null, List.of(new TranslationDTO("bitte")), 1, 1, AT,
-                List.of(), AT);
+                List.of(), AT, List.of());
         when(vociService.split("u1", "1", List.of(1))).thenReturn(new SplitDTO(DANKE, created));
 
         mockMvc.perform(post("/api/voci/1/split")

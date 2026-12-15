@@ -38,18 +38,21 @@ public class PhraseService {
     /** The request's values are already stripped, see {@link PhraseRequest}. Records level 1 as its first level. */
     public PhraseDTO create(String userId, PhraseRequest request) {
         Instant now = Instant.now();
-        Phrase phrase = phraseRepository.save(new Phrase(userId, request.title(), request.toLines(), now));
+        Phrase phrase = new Phrase(userId, request.title(), request.toLines(), now);
+        phrase.setTags(request.tags());
+        phrase = phraseRepository.save(phrase);
         levelService.recordFirst(phrase, now);
         return PhraseDTO.from(phrase);
     }
 
     /**
-     * Replaces the title and lines of a phrase, in the request's order. Its level is kept: fixing a typo is not
+     * Replaces the title, lines (in the request's order) and tags of a phrase. Its level is kept: fixing a typo is not
      * forgetting the phrase.
      */
     public PhraseDTO update(String userId, String id, PhraseRequest request) {
         Phrase phrase = find(userId, id);
         phrase.setContent(request.title(), request.toLines());
+        phrase.setTags(request.tags());
         return PhraseDTO.from(phraseRepository.save(phrase));
     }
 

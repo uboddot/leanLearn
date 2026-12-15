@@ -17,6 +17,7 @@ import com.leanLearn.backend.model.Grammar;
 import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.SplitDTO;
+import com.leanLearn.backend.model.Tags;
 import com.leanLearn.backend.model.Translation;
 import com.leanLearn.backend.model.Voci;
 import com.leanLearn.backend.model.VociDTO;
@@ -61,6 +62,7 @@ public class VociService {
         Voci voci = new Voci(userId, request.original(), request.pos(),
                 request.toTranslations(), request.examples(), now);
         voci.setDictionaryInfo(request.ipa(), Grammar.from(request.grammar()));
+        voci.setTags(request.tags());
         voci.setSensePosition(vociRepository.nextSensePosition(userId, request.original()));
         voci = vociRepository.save(voci);
         levelService.recordFirst(voci, now);
@@ -68,7 +70,7 @@ public class VociService {
     }
 
     /**
-     * Changes the text, part of speech, pronunciation, grammar, translations and example sentences of a word. The
+     * Changes the text, part of speech, pronunciation, grammar, translations, example sentences and tags of a word. The
      * translations are stored in the request's order, so reordering them is an update too. Its level is kept: fixing
      * a typo is not forgetting the word. Renamed to another original, it becomes that word's last sense.
      */
@@ -79,12 +81,13 @@ public class VociService {
         }
         voci.setText(request.original(), request.pos(), request.toTranslations(), request.examples());
         voci.setDictionaryInfo(request.ipa(), Grammar.from(request.grammar()));
+        voci.setTags(request.tags());
         return VociDTO.from(vociRepository.save(voci));
     }
 
     /**
      * Moves some translations of a word to a new sense of it, which is practised on its own: the same original, part
-     * of speech, IPA, grammar and level, the moved translations in their order, no examples and the last sense
+     * of speech, IPA, grammar, tags and level, the moved translations in their order, no examples and the last sense
      * position. Its level is recorded as its first level change.
      *
      * @param positions the translations to move, from 0; repeats count once
@@ -110,6 +113,7 @@ public class VociService {
         Voci created = new Voci(userId, source.getOriginal(), source.getPos(), moved, List.of(), now);
         created.setDictionaryInfo(source.getIpa(),
                 source.getGrammar() == null ? null : Grammar.from(source.getGrammar().toDTO()));
+        created.setTags(source.getTags());
         // the same level, set when the source's was, so both are due for practice alike
         created.setLevel(source.getLevel(), source.getLevelChangedAt());
         created.setSensePosition(vociRepository.nextSensePosition(userId, source.getOriginal()));
@@ -122,10 +126,10 @@ public class VociService {
 
     /**
      * Undoes a split: appends the translations and example sentences of another sense of the same word that the word
-     * lacks, and deletes the other sense with its level history. The word keeps its level.
+     * lacks, adds its tags, and deletes the other sense with its level history. The word keeps its level.
      *
      * @throws ResponseStatusException 404 if the user lacks one of the words, 400 if they are the same word, have
-     *         different originals or together have too many translations or examples
+     *         different originals or together have too many translations, examples or tags
      */
     public VociDTO merge(String userId, String id, String otherId) {
         if (id.equals(otherId)) {
@@ -148,11 +152,16 @@ public class VociService {
                 .forEach(translations::add);
         List<String> examples = new ArrayList<>(voci.getExamples());
         other.getExamples().stream().filter(example -> !examples.contains(example)).forEach(examples::add);
-        if (translations.size() > VociRequest.MAX_TRANSLATIONS || examples.size() > VociRequest.MAX_EXAMPLES) {
+        Set<String> tags = new HashSet<>(voci.getTags());
+        tags.addAll(other.getTags());
+        if (translations.size() > VociRequest.MAX_TRANSLATIONS || examples.size() > VociRequest.MAX_EXAMPLES
+                || tags.size() > Tags.MAX_TAGS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Together the senses have more than "
-                    + VociRequest.MAX_TRANSLATIONS + " translations or " + VociRequest.MAX_EXAMPLES + " examples");
+                    + VociRequest.MAX_TRANSLATIONS + " translations, " + VociRequest.MAX_EXAMPLES + " examples or "
+                    + Tags.MAX_TAGS + " tags");
         }
         voci.setText(voci.getOriginal(), voci.getPos(), translations, examples);
+        voci.setTags(tags);
         vociRepository.delete(other);
         return VociDTO.from(vociRepository.save(voci));
     }

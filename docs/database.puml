@@ -101,6 +101,20 @@ entity "phrase_line" as phrase_line {
     check length(trim(translation)) > 0
 }
 
+entity "voci_tag" as voci_tag {
+  * voci_id : varchar(255) <<PK, FK>>
+  * tag : varchar(30) <<PK>>
+    check tag = lower(tag)
+    and length(trim(tag)) > 0
+}
+
+entity "phrase_tag" as phrase_tag {
+  * phrase_id : varchar(255) <<PK, FK>>
+  * tag : varchar(30) <<PK>>
+    check tag = lower(tag)
+    and length(trim(tag)) > 0
+}
+
 app_user ||--o{ voci : "user_id\non delete cascade"
 voci ||--|{ voci_translation : "voci_id\non delete cascade"
 voci ||--o{ voci_example : "voci_id\non delete cascade"
@@ -108,6 +122,8 @@ voci ||--o{ level_change : "voci_id\non delete cascade"
 app_user ||--o{ phrase : "user_id\non delete cascade"
 phrase ||--|{ phrase_line : "phrase_id\non delete cascade"
 phrase ||--o{ level_change : "phrase_id\non delete cascade"
+voci ||--o{ voci_tag : "voci_id\non delete cascade"
+phrase ||--o{ phrase_tag : "phrase_id\non delete cascade"
 
 note right of voci
   Senses: the voci rows of one user with the
@@ -142,6 +158,16 @@ note bottom of phrase_line
   speaker; a scene has a title and a speaker on
   every line. Count and all-or-none speakers are
   enforced by the API, not by the schema.
+end note
+
+note bottom of voci_tag
+  Topics such as food or work, for grouping,
+  filtering and practice. The API stores them
+  trimmed, lowercase (Finnish locale) with
+  inner whitespace collapsed; at most 10 per
+  word or phrase and no comma: enforced by
+  the API, not by the schema. phrase_tag
+  follows the same rules.
 end note
 
 legend right
