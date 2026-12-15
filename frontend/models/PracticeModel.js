@@ -11,6 +11,7 @@ import {
 } from "./dictionary.js";
 import { createSavedWordForms } from "./FormsModel.js";
 import { isScene } from "./PhraseListModel.js";
+import { createSceneModel } from "./SceneModel.js";
 import { createWordEditor } from "./WordEditModel.js";
 
 export const LEVELS = [
@@ -72,7 +73,8 @@ export function highlight(sentence, word) {
  * through its items in random order, then see a summary. Every item is tagged with its kind, "word" or
  * "phrase", which says how it is shown and practiced. A word card shows either the word or one of its example
  * sentences; revealed, it shows the main translation and, on request, the other ones. A phrase card shows the
- * lines of a phrase or scene; revealed, their translations.
+ * lines of a phrase; revealed, their translations. A scene card is a role play with its own SceneModel; after its
+ * last turn the card counts as revealed, and the answer sets the level of the whole scene.
  * @param {{
  *   getVocis: () => Promise<object[]>,
  *   practiceVoci: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
@@ -111,6 +113,7 @@ export function createPracticeModel(
   const error = new State(null);
   const prompt = new State("word"); // what a card shows: "word" | "sentence"; kept between sessions
   const sentencePick = new State(0); // in [0, 1), chooses the sentence of the card; new per card
+  const scene = new State(null); // the role play of the current scene card, see SceneModel.js; null for other cards
   const forms = createSavedWordForms(dictionary);
   const asWord = (voci) => ({ ...voci, kind: "word" });
   const asPhrase = (phrase) => ({ ...phrase, kind: "phrase" });
@@ -150,6 +153,8 @@ export function createPracticeModel(
   const currentLines = () => currentPhrase()?.lines ?? [];
   /** whether the current item is a scene, whose lines have speakers */
   const currentIsScene = () => (currentPhrase() ? isScene(currentPhrase()) : false);
+  /** the role play of the current scene card, null for a word or plain phrase */
+  const currentScene = () => scene.subscribe();
   /** all senses of the current word, the current one included, in their order */
   const currentSenses = () => (currentWord() ? sensesOf(words.subscribe(), currentWord().original) : []);
   /** "sense 2 of 2" before the reveal, so the user knows which meaning is asked; "" for a word with one sense */
@@ -259,6 +264,12 @@ export function createPracticeModel(
   /** the current item, read without subscribing */
   const peekCurrent = () => queue.peek()[index.peek()] ?? null;
 
+  /** a new role play when the current card is a scene; its end reveals the card, so the answers follow */
+  function playScene() {
+    const item = peekCurrent();
+    scene.update(item?.kind === "phrase" && isScene(item) ? createSceneModel(item, { onDone: reveal }) : null);
+  }
+
   /** shows the forms of the current word; resolves once they are loaded */
   async function showForms() {
     const word = peekCurrent();
@@ -303,6 +314,7 @@ export function createPracticeModel(
     allTranslations.update(false);
     results.update(NO_RESULTS);
     error.update(null);
+    playScene();
     level.update(lvl);
   }
 
@@ -325,6 +337,7 @@ export function createPracticeModel(
       allTranslations.update(false);
       sentencePick.update(random());
       index.update(index.peek() + 1);
+      playScene();
     } catch (e) {
       error.update(e.message);
     } finally {
@@ -339,6 +352,7 @@ export function createPracticeModel(
     index.update(0);
     revealed.update(false);
     allTranslations.update(false);
+    scene.update(null);
     error.update(null);
   }
 
@@ -375,6 +389,7 @@ export function createPracticeModel(
     currentPhrase,
     currentLines,
     currentIsScene,
+    currentScene,
     currentExamples,
     prompt,
     cardSentence,
