@@ -66,6 +66,42 @@ function SearchResult({ entry }) {
   );
 }
 
+/** one English sense with its Finnish words; picking a word looks it up */
+function TranslationGroup({ group }) {
+  const model = SearchContext.use();
+
+  return h(
+    "li",
+    { class: "translation-group" },
+    h(
+      "p",
+      { class: "translation-group__head" },
+      h("span", { class: "translation-group__pos" }, model.posOf(group)),
+      group.sense && h("span", { class: "translation-group__sense" }, group.sense),
+    ),
+    h(
+      "ul",
+      { class: "translation-group__words" },
+      group.words.map((word) =>
+        h(
+          "li",
+          {},
+          h(
+            "button",
+            {
+              type: "button",
+              class: "translation-group__word",
+              "aria-label": `Look up ${word}`,
+              onClick: () => model.lookUp(word),
+            },
+            word,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 export function SearchPage() {
   const model = SearchContext.use();
 
@@ -76,9 +112,12 @@ export function SearchPage() {
     h("h1", {}, "Results for ", h("em", {}, model.term)),
     () => model.error.subscribe() && h("p", { class: "search-page__error" }, model.error),
     () => model.loading.subscribe() && h("p", { class: "search-page__status" }, "Searching…"),
-    () => model.noResults() && h("p", { class: "search-page__status" }, "No results."),
+    () => model.noResults() && h("p", { class: "search-page__status" }, model.emptyMessage),
     h("ul", { class: "search-page__results" }, () =>
       model.results.subscribe().map((entry) => h(SearchResult, { entry })),
+    ),
+    h("ul", { class: "search-page__translations" }, () =>
+      model.translationGroups.subscribe().map((group) => h(TranslationGroup, { group })),
     ),
     h(
       "p",

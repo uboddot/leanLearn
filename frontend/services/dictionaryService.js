@@ -16,6 +16,11 @@
  * @typedef {{word: string, pos: string, forms: WordForm[]}} WordForms
  */
 
+/**
+ * @typedef {{pos: string, sense: string | null, words: string[]}} TranslationGroup one sense of a word with its
+ *   translations; sense is in the word's language and null if unknown
+ */
+
 async function get(url) {
   const response = await fetch(url);
   if (!response.ok) {
@@ -42,4 +47,17 @@ export function lookup(lang, word) {
  */
 export function forms(lang, word) {
   return get(`/api/dictionary/${encodeURIComponent(lang)}/${encodeURIComponent(word)}/forms`);
+}
+
+/**
+ * The translations of a word into another language, e.g. ("en", "fi", "house") gives talo.
+ * @param {string} source language of the word
+ * @param {string} target language of the translations
+ * @param {string} word
+ * @returns {Promise<TranslationGroup[]>} one group per part of speech and sense; empty if none are known
+ */
+export function translations(source, target, word) {
+  return get(
+    `/api/dictionary/${encodeURIComponent(source)}/${encodeURIComponent(word)}/translations/${encodeURIComponent(target)}`,
+  );
 }

@@ -111,3 +111,54 @@
   font: inherit;
   cursor: pointer;
 }
+
+/* English → Finnish: one English sense per card, its Finnish words as buttons to look them up */
+.translation-group {
+  margin-bottom: var(--space-s);
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  background-color: var(--color-primary);
+}
+
+.translation-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-s);
+  margin: 0;
+}
+
+.translation-group__pos {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.translation-group__sense {
+  color: var(--color-text-muted);
+}
+
+.search-page .translation-group__words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  margin-top: var(--space-s);
+}
+
+.translation-group__word {
+  min-height: var(--tap);
+  padding: 0 var(--space-m);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 1.1em;
+  cursor: pointer;
+}
+
+.translation-group__word:hover,
+.translation-group__word:focus-visible {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}

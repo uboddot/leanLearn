@@ -274,3 +274,180 @@ test("clear resets the search and ignores a running lookup", async () => {
   assert.deepEqual(model.results.peek(), []);
   assert.equal(model.loading.peek(), false);
 });
+
+const house = [
+  { pos: "noun", sense: "human abode", words: ["talo"] },
+  { pos: "noun", sense: "home for animal", words: ["koppi", "navetta"] },
+];
+
+test("English search asks for the Finnish translations of the trimmed word", async () => {
+  let asked;
+  const model = createSearchModel(
+    {
+      lookup: async () => assert.fail("no Finnish lookup"),
+      translations: async (...args) => {
+        asked = args;
+        return house;
+      },
+    },
+    vocabulary(),
+  );
+  model.setDirection("en");
+  model.query.update("  house ");
+
+  await model.search();
+
+  assert.deepEqual(asked, ["en", "fi", "house"]);
+  assert.equal(model.term.peek(), "house");
+  assert.equal(model.open.peek(), true);
+  assert.deepEqual(model.translationGroups.peek(), house);
+  assert.deepEqual(model.results.peek(), []);
+  assert.equal(model.noResults(), false);
+});
+
+test("Finnish search is the default and does not ask for translations", async () => {
+  let looked = false;
+  const model = createSearchModel(
+    {
+      lookup: async () => {
+        looked = true;
+        return [taloon];
+      },
+      translations: async () => assert.fail("no translations"),
+    },
+    vocabulary(),
+  );
+  model.query.update("taloon");
+
+  await model.search();
+
+  assert.equal(model.direction.peek(), "fi");
+  assert.equal(looked, true);
+});
+
+test("searching in the other direction clears the other results", async () => {
+  const model = createSearchModel(
+    { lookup: async () => [taloon], translations: async () => house },
+    vocabulary(),
+  );
+  model.query.update("taloon");
+  await model.search();
+
+  model.setDirection("en");
+  model.query.update("house");
+  await model.search();
+  assert.deepEqual(model.results.peek(), []);
+  assert.deepEqual(model.translationGroups.peek(), house);
+
+  model.setDirection("fi");
+  model.query.update("taloon");
+  await model.search();
+  assert.deepEqual(model.translationGroups.peek(), []);
+  assert.deepEqual(model.results.peek(), [taloon]);
+});
+
+test("an older English search does not overwrite a newer one", async () => {
+  const pending = {};
+  const model = createSearchModel(
+    { translations: (source, target, word) => new Promise((resolve) => (pending[word] = resolve)) },
+    vocabulary(),
+  );
+  model.setDirection("en");
+  model.query.update("home");
+  const first = model.search();
+  model.query.update("house");
+  const second = model.search();
+
+  pending.house(house);
+  await second;
+  pending.home([{ pos: "noun", sense: "dwelling", words: ["koti"] }]);
+  await first;
+
+  assert.equal(model.term.peek(), "house");
+  assert.deepEqual(model.translationGroups.peek(), house);
+});
+
+test("English search sets error when the service fails", async () => {
+  const model = createSearchModel({ translations: failing }, vocabulary());
+  model.setDirection("en");
+  model.query.update("house");
+
+  await model.search();
+
+  assert.equal(model.error.peek(), "offline");
+  assert.equal(model.loading.peek(), false);
+  assert.equal(model.noResults(), false);
+});
+
+test("an English word without Finnish translations says so", async () => {
+  const model = createSearchModel({ translations: async () => [] }, vocabulary());
+  model.setDirection("en");
+  model.query.update("asdfgh");
+
+  await model.search();
+
+  assert.equal(model.noResults(), true);
+  assert.equal(model.emptyMessage(), "No Finnish translations found for “asdfgh”.");
+});
+
+test("the empty message belongs to the search, not to a later toggle", async () => {
+  const model = createSearchModel({ lookup: async () => [] }, vocabulary());
+  model.query.update("xyzzy");
+  await model.search();
+
+  model.setDirection("en");
+
+  assert.equal(model.emptyMessage(), "No results.");
+});
+
+test("lookUp switches to Finnish and looks the word up", async () => {
+  let asked;
+  const model = createSearchModel(
+    {
+      lookup: async (...args) => {
+        asked = args;
+        return [taloon];
+      },
+      translations: async () => house,
+    },
+    vocabulary(),
+  );
+  model.setDirection("en");
+  model.query.update("house");
+  await model.search();
+
+  await model.lookUp("talo");
+
+  assert.deepEqual(asked, ["fi", "talo"]);
+  assert.equal(model.direction.peek(), "fi");
+  assert.equal(model.query.peek(), "talo");
+  assert.equal(model.term.peek(), "talo");
+  assert.deepEqual(model.translationGroups.peek(), []);
+  assert.deepEqual(model.results.peek(), [taloon]);
+});
+
+test("the search bar's label and placeholder follow the direction", () => {
+  const model = createSearchModel({}, vocabulary());
+  assert.equal(model.label(), "Look up a Finnish word");
+  assert.equal(model.placeholder(), "Look up a Finnish word, e.g. taloon");
+  assert.equal(model.placeholder(true), "e.g. kirja, juosta, talo…");
+
+  model.setDirection("en");
+  assert.equal(model.label(), "Look up an English word");
+  assert.equal(model.placeholder(), "Look up an English word, e.g. house");
+
+  model.setDirection("sv"); // not a direction
+  assert.equal(model.direction.peek(), "en");
+});
+
+test("clear resets the translations", async () => {
+  const model = createSearchModel({ translations: async () => house }, vocabulary());
+  model.setDirection("en");
+  model.query.update("house");
+  await model.search();
+
+  model.clear();
+
+  assert.deepEqual(model.translationGroups.peek(), []);
+  assert.equal(model.open.peek(), false);
+});
