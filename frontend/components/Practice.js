@@ -1,31 +1,55 @@
 import { h } from "../laf/index.js";
 import { PracticeContext, SentenceContext } from "../contexts.js";
-import { LEVELS } from "../models/PracticeModel.js";
+import { LEVELS, SOURCES } from "../models/PracticeModel.js";
 import { EditDialog } from "./EditDialog.js";
 import { FormsDialog } from "./FormsDialog.js";
+import { PhraseCard } from "./PhraseCard.js";
+import { PracticeAnswers } from "./PracticeAnswers.js";
 import { SentencePractice, SentenceStart } from "./SentencePractice.js";
 import { GrammarLine, TranslationText } from "./TranslationText.js";
 import { linkCSS, modal } from "./util.js";
 
 linkCSS("Practice.css");
 
-// on a phone they stack the other way round, so "Knew it" comes first
-const ANSWERS = [
-  { result: "RESET", label: "Didn't know", hint: "back to level 1" },
-  { result: "STAY", label: "Almost", hint: "level stays" },
-  { result: "KNOWN", label: "Knew it", hint: "next level" },
-];
-
 const PROMPTS = [
   { mode: "word", label: "Word" },
   { mode: "sentence", label: "Sentence" },
 ];
 
+/** a group of buttons of which one is pressed, like Word / Sentence */
+const Toggle = ({ label, options, pressed, onPick }) =>
+  h(
+    "div",
+    { class: "practice__prompt", role: "group", "aria-label": label },
+    options.map(({ value, label: text }) =>
+      h(
+        "button",
+        {
+          type: "button",
+          class: "practice__toggle",
+          "aria-pressed": () => String(pressed() === value),
+          onClick: () => onPick(value),
+        },
+        text,
+      ),
+    ),
+  );
+
 function ChooseLevel({ model }) {
   return h(
     "div",
     { class: "practice__choose" },
-    h("p", { class: "practice__lead" }, "Which level do you want to practice?"),
+    h(
+      "div",
+      { class: "practice__choose-head" },
+      h("p", { class: "practice__lead" }, "Which level do you want to practice?"),
+      h(Toggle, {
+        label: "What to practice",
+        options: SOURCES.map(({ source, label }) => ({ value: source, label })),
+        pressed: () => model.source.subscribe(),
+        onPick: model.setSource,
+      }),
+    ),
     h(
       "ul",
       { class: "practice__levels" },
@@ -43,7 +67,7 @@ function ChooseLevel({ model }) {
             },
             h("span", { class: "level-badge", "data-level": level }, level),
             h("span", { class: "practice__level-name" }, label),
-            h("span", { class: "practice__count" }, () => `${model.countAt(level)} words`),
+            h("span", { class: "practice__count" }, () => model.countLabel(level)),
           ),
         ),
       ),
@@ -102,27 +126,12 @@ function revealed(model) {
       { type: "button", class: "button button--outline practice__edit", onClick: model.editCurrent },
       "Edit word",
     ),
-    h(
-      "div",
-      { class: "practice__answers" },
-      ANSWERS.map(({ result, label, hint }) =>
-        h(
-          "button",
-          {
-            type: "button",
-            class: `practice__answer practice__answer--${result.toLowerCase()}`,
-            disabled: model.busy,
-            onClick: () => model.answer(result),
-          },
-          h("span", {}, label),
-          h("small", {}, hint),
-        ),
-      ),
-    ),
+    h(PracticeAnswers, { model }),
   ];
 }
 
-function Card({ model }) {
+/** a session: head, progress and the card of the current word or phrase */
+function Session({ model }) {
   return h(
     "div",
     { class: "practice__session" },
@@ -130,22 +139,15 @@ function Card({ model }) {
       "div",
       { class: "practice__head" },
       h("span", { class: "practice__level-label" }, model.levelLabel),
-      h(
-        "div",
-        { class: "practice__prompt", role: "group", "aria-label": "Show on the card" },
-        PROMPTS.map(({ mode, label }) =>
-          h(
-            "button",
-            {
-              type: "button",
-              class: "practice__toggle",
-              "aria-pressed": () => String(model.prompt.subscribe() === mode),
-              onClick: () => model.setPrompt(mode),
-            },
-            label,
-          ),
-        ),
-      ),
+      // Word / Sentence only changes word cards
+      () =>
+        model.practicesWords() &&
+        h(Toggle, {
+          label: "Show on the card",
+          options: PROMPTS.map(({ mode, label }) => ({ value: mode, label })),
+          pressed: () => model.prompt.subscribe(),
+          onPick: model.setPrompt,
+        }),
       h("button", { type: "button", class: "button button--outline", onClick: model.back }, "Stop"),
     ),
     h(
@@ -154,59 +156,64 @@ function Card({ model }) {
       h("progress", { max: model.cardCount, value: model.cardNumber, "aria-label": "Cards done" }),
       h("span", {}, model.progress),
     ),
+    () => (model.currentKind() === "phrase" ? h(PhraseCard, { model }) : h(WordCard, { model })),
+  );
+}
+
+/** the card of a word: the word or one of its sentences; revealed, its translations */
+function WordCard({ model }) {
+  return h(
+    "div",
+    { class: "practice__card" },
+    () => {
+      const parts = model.cardSentence();
+      return parts
+        ? h(
+            "p",
+            { class: "practice__sentence", lang: "fi" },
+            parts.map(({ text, bold }) => (bold ? h("strong", {}, text) : text)),
+          )
+        : h("p", { class: "practice__word", lang: "fi" }, () => model.current()?.original);
+    },
+    // the pronunciation and part of speech help before the reveal; the grammar would give too much away
+    h("p", { class: "practice__word-info" }, () => [
+      model.current()?.ipa && h("span", { class: "practice__ipa" }, model.current().ipa),
+      model.currentPos() && h("em", { class: "practice__pos" }, model.currentPos()),
+      // which meaning is asked, when the word has more than one and the sense no example to say it
+      !model.currentSenseExample() &&
+        model.currentSenseLabel() &&
+        h("span", { class: "practice__sense" }, model.currentSenseLabel()),
+    ]),
+    h("p", { class: "practice__sense-example" }, () => {
+      const parts = model.currentSenseExample();
+      return (
+        parts && [
+          "as in “",
+          h(
+            "span",
+            { lang: "fi" },
+            parts.map(({ text, bold }) => (bold ? h("strong", {}, text) : text)),
+          ),
+          "”",
+        ]
+      );
+    }),
+    () =>
+      model.noSentence() &&
+      h("p", { class: "practice__hint" }, "No example sentence yet, add one with Edit word."),
     h(
-      "div",
-      { class: "practice__card" },
-      () => {
-        const parts = model.cardSentence();
-        return parts
-          ? h(
-              "p",
-              { class: "practice__sentence", lang: "fi" },
-              parts.map(({ text, bold }) => (bold ? h("strong", {}, text) : text)),
-            )
-          : h("p", { class: "practice__word", lang: "fi" }, () => model.current()?.original);
-      },
-      // the pronunciation and part of speech help before the reveal; the grammar would give too much away
-      h("p", { class: "practice__word-info" }, () => [
-        model.current()?.ipa && h("span", { class: "practice__ipa" }, model.current().ipa),
-        model.currentPos() && h("em", { class: "practice__pos" }, model.currentPos()),
-        // which meaning is asked, when the word has more than one and the sense no example to say it
-        !model.currentSenseExample() &&
-          model.currentSenseLabel() &&
-          h("span", { class: "practice__sense" }, model.currentSenseLabel()),
-      ]),
-      h("p", { class: "practice__sense-example" }, () => {
-        const parts = model.currentSenseExample();
-        return (
-          parts && [
-            "as in “",
-            h(
-              "span",
-              { lang: "fi" },
-              parts.map(({ text, bold }) => (bold ? h("strong", {}, text) : text)),
-            ),
-            "”",
-          ]
-        );
-      }),
-      () =>
-        model.noSentence() &&
-        h("p", { class: "practice__hint" }, "No example sentence yet, add one with Edit word."),
-      h(
-        "button",
-        { type: "button", class: "button button--quiet practice__forms", onClick: model.showForms },
-        "Show forms",
-      ),
-      () =>
-        model.revealed.subscribe()
-          ? revealed(model)
-          : h(
-              "button",
-              { type: "button", class: "button button--accent practice__reveal", onClick: model.reveal },
-              "Show translation",
-            ),
+      "button",
+      { type: "button", class: "button button--quiet practice__forms", onClick: model.showForms },
+      "Show forms",
     ),
+    () =>
+      model.revealed.subscribe()
+        ? revealed(model)
+        : h(
+            "button",
+            { type: "button", class: "button button--accent practice__reveal", onClick: model.reveal },
+            "Show translation",
+          ),
   );
 }
 
@@ -232,7 +239,7 @@ export function Practice() {
   const model = PracticeContext.use();
   const sentences = SentenceContext.use();
 
-  const views = { choose: ChooseLevel, practice: Card, done: Summary };
+  const views = { choose: ChooseLevel, practice: Session, done: Summary };
   // the title shows on the level choice; in a session the level label takes its place
   const titleShown = () => model.phase() === "choose" && !sentences.open.subscribe();
 

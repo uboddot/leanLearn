@@ -31,6 +31,15 @@
   gap: 1.25rem;
 }
 
+/* the question and the Words / Phrases / Both toggle */
+.practice__choose-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem var(--space-m);
+}
+
 .practice__levels {
   margin: 0;
   padding: 0;
@@ -301,60 +310,6 @@
   display: none;
 }
 
-.practice__answers {
-  width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.625rem;
-}
-
-.practice__answer {
-  flex: 1 1 10rem;
-  min-height: 4.25rem;
-  border: 1px solid transparent;
-  border-radius: 0.75rem;
-  color: var(--color-text);
-  font: inherit;
-  font-size: 1.05rem;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.125rem;
-}
-
-.practice__answer small {
-  color: var(--color-text-muted);
-  font-size: 0.8rem;
-  font-weight: 400;
-}
-
-.practice__answer:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.practice__answer--reset {
-  border-color: var(--color-border-strong);
-  background-color: var(--color-surface);
-}
-
-.practice__answer--stay {
-  background-color: var(--color-secondary);
-}
-
-.practice__answer--known {
-  background-color: var(--color-accent);
-  color: var(--color-on-accent);
-  font-weight: 700;
-}
-
-.practice__answer--known small {
-  color: inherit;
-}
-
 /* summary */
 .practice__summary {
   min-height: 0;
@@ -417,7 +372,7 @@
   padding: 0 1.75rem;
 }
 
-/* phone: smaller type, answers full width with "Knew it" first */
+/* phone: smaller type */
 @media (max-width: 40rem) {
   .practice {
     gap: 0.875rem;
@@ -465,19 +420,6 @@
 
   .practice__translation {
     font-size: 1.6rem;
-  }
-
-  .practice__answers {
-    flex-direction: column-reverse;
-    gap: var(--space-s);
-  }
-
-  .practice__answer {
-    flex-basis: auto;
-    min-height: 3.5rem;
-    padding: 0 1.25rem;
-    flex-direction: row;
-    justify-content: space-between;
   }
 
   .practice__summary-title {

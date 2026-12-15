@@ -1,0 +1,81 @@
+/* the practice card of a phrase or scene; the frame comes from .practice__card */
+.practice-phrase__title {
+  color: var(--color-text-muted);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.practice-phrase__title:empty {
+  display: none;
+}
+
+.practice-phrase__lines {
+  width: 100%;
+  max-width: 35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.practice-phrase__line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.practice-phrase__text {
+  font-size: 2rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.practice-phrase__translation {
+  color: var(--color-accent);
+  font-size: 1.25rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* the comment anchor LAF leaves inside doesn't count against :empty */
+.practice-phrase__translation:empty {
+  display: none;
+}
+
+/* a scene reads like a dialogue: left-aligned lines, each under its speaker */
+.practice-phrase--scene .practice-phrase__lines {
+  text-align: left;
+}
+
+.practice-phrase--scene .practice-phrase__line {
+  padding-left: var(--space-m);
+  border-left: 3px solid var(--color-border-strong);
+}
+
+.practice-phrase--scene .practice-phrase__text {
+  font-size: 1.375rem;
+}
+
+.practice-phrase--scene .practice-phrase__translation {
+  font-size: 1.05rem;
+}
+
+.practice-phrase__speaker {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 40rem) {
+  .practice-phrase__text {
+    font-size: 1.6rem;
+  }
+
+  .practice-phrase--scene .practice-phrase__text {
+    font-size: 1.15rem;
+  }
+}
