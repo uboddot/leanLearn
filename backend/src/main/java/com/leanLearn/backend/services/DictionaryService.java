@@ -3,6 +3,7 @@ package com.leanLearn.backend.services;
 import java.util.List;
 
 import com.leanLearn.backend.model.DictionaryEntryDTO;
+import com.leanLearn.backend.model.TranslationGroupDTO;
 import com.leanLearn.backend.model.WordFormsDTO;
 
 /** Looks up words in a dictionary. Implementations may be backed by any dictionary source. */
@@ -28,4 +29,15 @@ public interface DictionaryService {
      * @return one entry per part of speech that has an inflection table; empty if the word is unknown
      */
     List<WordFormsDTO> forms(String lang, String word);
+
+    /**
+     * The translations of a word into another language, e.g. English "house" into Finnish "talo".
+     *
+     * @param source language code of the word, e.g. {@code en}
+     * @param target language code of the translations, e.g. {@code fi}
+     * @param word the dictionary form of the word
+     * @return one group per part of speech and sense, in dictionary order; empty if the word or its translations
+     *         are unknown
+     */
+    List<TranslationGroupDTO> translations(String source, String target, String word);
 }

@@ -27,6 +27,7 @@ package controller {
   class DictionaryController <<RestController /api/dictionary>> {
     +lookup(userId, lang, word) : List<DictionaryEntryDTO>
     +forms(lang, word) : List<WordFormsDTO>
+    +translations(source, word, target) : List<TranslationGroupDTO>
   }
   class SentenceController <<RestController /api/sentences>> {
     +generate(userId, SentenceRequest) : SentenceDTO
@@ -58,10 +59,12 @@ package services {
   interface DictionaryService {
     +lookup(lang, word, guessingUserId) : List<DictionaryEntryDTO>
     +forms(lang, word) : List<WordFormsDTO>
+    +translations(source, target, word) : List<TranslationGroupDTO>
   }
   class WiktapiDictionaryService <<Service, @Cacheable>> {
     +lookup(lang, word, guessingUserId) : List<DictionaryEntryDTO>
     +forms(lang, word) : List<WordFormsDTO>
+    +translations(source, target, word) : List<TranslationGroupDTO>
   }
   class LemmaGuesser <<Service>> {
     +guess(userId, lang, word) : List<String>
@@ -172,7 +175,7 @@ package model {
   enum PracticeResult
 
   package "model (DTOs and requests)" as dtos {
-    class "AuthRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nSentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO" as DtoList <<records>>
+    class "AuthRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO" as DtoList <<records>>
   }
 }
 

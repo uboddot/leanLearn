@@ -171,6 +171,31 @@ class WiktapiDictionaryServiceCacheTest {
     }
 
     @Test
+    void translationsAreCachedPerTargetLanguage() {
+        server.expect(times(2), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/house/translations?lang=en"))
+                .andRespond(withSuccess(WiktapiDictionaryServiceTest.HOUSE_TRANSLATIONS, MediaType.APPLICATION_JSON));
+
+        var first = dictionaryService.translations("en", "fi", "house");
+        var second = dictionaryService.translations("en", "fi", "house");
+        var swedish = dictionaryService.translations("en", "sv", "house");
+
+        assertThat(second).isEqualTo(first).isNotEmpty();
+        assertThat(swedish).isNotEqualTo(first).isNotEmpty();
+        server.verify();
+    }
+
+    @Test
+    void emptyTranslationsAreNotCached() {
+        server.expect(times(2), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/xyzzy/translations?lang=en"))
+                .andRespond(withResourceNotFound());
+
+        dictionaryService.translations("en", "fi", "xyzzy");
+        dictionaryService.translations("en", "fi", "xyzzy");
+
+        server.verify();
+    }
+
+    @Test
     void upstreamErrorsAreNotCached() {
         server.expect(times(2), requestTo(WiktapiDictionaryServiceTest.BASE + "/v1/en/word/vika?lang=fi"))
                 .andRespond(withServerError());
