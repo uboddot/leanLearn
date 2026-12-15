@@ -10,7 +10,7 @@ public record LevelChangeDTO(
         @Schema(description = "The new level", minimum = "1", maximum = "4") int level,
         @Schema(description = "When the word got this level") Instant changedAt) {
 
-    public static LevelChangeDTO from(VociLevelChange change) {
+    public static LevelChangeDTO from(LevelChange change) {
         return new LevelChangeDTO(change.getVociId(), change.getLevel(), change.getChangedAt());
     }
 }

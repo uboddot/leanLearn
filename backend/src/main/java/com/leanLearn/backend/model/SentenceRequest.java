@@ -16,5 +16,5 @@ public record SentenceRequest(
         @NotNull @Pattern(regexp = "[a-z]{2,3}") String lang,
         @ArraySchema(arraySchema = @Schema(description = "Levels of the words to use, 1 (unknown) to 4 (well practiced)",
                 example = "[1, 2, 3, 4]"))
-        @NotEmpty Set<@NotNull @Min(Voci.MIN_LEVEL) @Max(Voci.MAX_LEVEL) Integer> levels) {
+        @NotEmpty Set<@NotNull @Min(Practicable.MIN_LEVEL) @Max(Practicable.MAX_LEVEL) Integer> levels) {
 }

@@ -20,9 +20,8 @@ import com.leanLearn.backend.model.SplitDTO;
 import com.leanLearn.backend.model.Translation;
 import com.leanLearn.backend.model.Voci;
 import com.leanLearn.backend.model.VociDTO;
-import com.leanLearn.backend.model.VociLevelChange;
 import com.leanLearn.backend.model.VociRequest;
-import com.leanLearn.backend.repository.VociLevelChangeRepository;
+import com.leanLearn.backend.repository.LevelChangeRepository;
 import com.leanLearn.backend.repository.VociRepository;
 
 /**
@@ -34,11 +33,14 @@ import com.leanLearn.backend.repository.VociRepository;
 public class VociService {
 
     private final VociRepository vociRepository;
-    private final VociLevelChangeRepository levelChangeRepository;
+    private final LevelChangeRepository levelChangeRepository;
+    private final LevelService levelService;
 
-    public VociService(VociRepository vociRepository, VociLevelChangeRepository levelChangeRepository) {
+    public VociService(VociRepository vociRepository, LevelChangeRepository levelChangeRepository,
+            LevelService levelService) {
         this.vociRepository = vociRepository;
         this.levelChangeRepository = levelChangeRepository;
+        this.levelService = levelService;
     }
 
     public List<VociDTO> getAll(String userId) {
@@ -47,7 +49,7 @@ public class VociService {
 
     /** Every level the user's words got, oldest first. Deleted words take their history with them. */
     public List<LevelChangeDTO> getLevelChanges(String userId) {
-        return levelChangeRepository.findByUserId(userId).stream().map(LevelChangeDTO::from).toList();
+        return levelChangeRepository.findVociChangesByUserId(userId).stream().map(LevelChangeDTO::from).toList();
     }
 
     /**
@@ -61,7 +63,7 @@ public class VociService {
         voci.setDictionaryInfo(request.ipa(), Grammar.from(request.grammar()));
         voci.setSensePosition(vociRepository.nextSensePosition(userId, request.original()));
         voci = vociRepository.save(voci);
-        levelChangeRepository.save(new VociLevelChange(voci.getId(), voci.getLevel(), now));
+        levelService.recordFirst(voci, now);
         return VociDTO.from(voci);
     }
 
@@ -112,7 +114,7 @@ public class VociService {
         created.setLevel(source.getLevel(), source.getLevelChangedAt());
         created.setSensePosition(vociRepository.nextSensePosition(userId, source.getOriginal()));
         created = vociRepository.save(created);
-        levelChangeRepository.save(new VociLevelChange(created.getId(), created.getLevel(), now));
+        levelService.recordFirst(created, now);
 
         source.setText(source.getOriginal(), source.getPos(), kept, List.copyOf(source.getExamples()));
         return new SplitDTO(VociDTO.from(vociRepository.save(source)), VociDTO.from(created));
@@ -184,27 +186,10 @@ public class VociService {
         vociRepository.delete(find(userId, id));
     }
 
-    /**
-     * Applies a practice answer: {@code KNOWN} moves the word up one level, {@code RESET} puts it back to the
-     * first level and both stamp the time the level was set. {@code STAY} changes nothing. Only a level that
-     * really changes is recorded in the level history, so {@code KNOWN} at the top level records nothing.
-     */
+    /** Applies a practice answer to the word, see {@link LevelService#practice}. */
     public VociDTO practice(String userId, String id, PracticeResult result) {
         Voci voci = find(userId, id);
-        int level = switch (result) {
-            case KNOWN -> Math.min(voci.getLevel() + 1, Voci.MAX_LEVEL);
-            case RESET -> Voci.MIN_LEVEL;
-            case STAY -> voci.getLevel();
-        };
-        if (result == PracticeResult.STAY) {
-            return VociDTO.from(voci);
-        }
-        Instant now = Instant.now();
-        if (level != voci.getLevel()) {
-            levelChangeRepository.save(new VociLevelChange(voci.getId(), level, now));
-        }
-        voci.setLevel(level, now);
-        return VociDTO.from(vociRepository.save(voci));
+        return VociDTO.from(levelService.practice(voci, result) ? vociRepository.save(voci) : voci);
     }
 
     /** Like {@link #find}, but locks the word until the transaction ends, for changes built from what it has. */

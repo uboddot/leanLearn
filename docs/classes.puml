@@ -24,6 +24,11 @@ package controller {
     +addExample(userId, id, NewExampleRequest) : VociDTO
     +practice(userId, id, PracticeRequest) : VociDTO
   }
+  class PhraseController <<RestController /api/phrases>> {
+    +getAll(userId) : List<PhraseDTO>
+    +create / update / delete
+    +practice(userId, id, PracticeRequest) : PhraseDTO
+  }
   class DictionaryController <<RestController /api/dictionary>> {
     +lookup(userId, lang, word) : List<DictionaryEntryDTO>
     +forms(lang, word) : List<WordFormsDTO>
@@ -55,6 +60,15 @@ package services {
     +merge(userId, id, otherId) : VociDTO
     +addExample(userId, id, sentence) : VociDTO
     +practice(userId, id, PracticeResult) : VociDTO
+  }
+  class PhraseService <<Service>> {
+    +getAll(userId) : List<PhraseDTO>
+    +create / update / delete
+    +practice(userId, id, PracticeResult) : PhraseDTO
+  }
+  class LevelService <<Service>> {
+    +recordFirst(Practicable, at)
+    +practice(Practicable, PracticeResult) : boolean
   }
   interface DictionaryService {
     +lookup(lang, word, guessingUserId) : List<DictionaryEntryDTO>
@@ -115,8 +129,12 @@ package repository {
     +nextSensePosition(userId, original) : int
     +findByUserIdAndLevelIn(userId, levels)
   }
-  interface VociLevelChangeRepository <<JpaRepository<VociLevelChange, String>>> {
-    +findByUserId(userId)
+  interface PhraseRepository <<JpaRepository<Phrase, String>>> {
+    +findByUserIdOrderByCreatedAtDesc(userId)
+    +findByIdAndUserId(id, userId)
+  }
+  interface LevelChangeRepository <<JpaRepository<LevelChange, String>>> {
+    +findVociChangesByUserId(userId)
   }
 }
 
@@ -128,22 +146,37 @@ package model {
     -createdAt : Instant
     -usesAiFeatures : boolean
   }
-  class Voci <<Entity voci>> {
+  abstract class Practicable <<MappedSuperclass>> {
+    +{static} MIN_LEVEL = 1
+    +{static} MAX_LEVEL = 4
     -id : String
     -userId : String
+    -level : int
+    -levelChangedAt : Instant
+    -createdAt : Instant
+    +setLevel(level, now)
+    +{abstract} levelChange(changedAt) : LevelChange
+  }
+  class Voci <<Entity voci>> {
     -original : String
     -pos : String
     -ipa : String
     -sensePosition : int
-    -level : int
-    -levelChangedAt : Instant
-    -createdAt : Instant
     -examples : List<String>
     -translations : List<Translation>
     -grammar : Grammar
     +setText(original, pos, translations, examples)
     +setDictionaryInfo(ipa, grammar)
-    +setLevel(level, now)
+  }
+  class Phrase <<Entity phrase>> {
+    -title : String
+    -lines : List<PhraseLine>
+    +setContent(title, lines)
+  }
+  class PhraseLine <<Embeddable phrase_line>> {
+    -speaker : String
+    -text : String
+    -translation : String
   }
   class Translation <<Embeddable voci_translation>> {
     -text : String
@@ -162,20 +195,28 @@ package model {
     +{static} from(GrammarDTO) : Grammar
     +toDTO() : GrammarDTO
   }
-  class VociLevelChange <<Entity voci_level_change>> {
+  class LevelChange <<Entity level_change>> {
     -id : String
     -vociId : String
+    -phraseId : String
     -level : int
     -changedAt : Instant
+    +{static} forVoci(vociId, level, changedAt)
+    +{static} forPhrase(phraseId, level, changedAt)
   }
   class "example sentence" as Example <<ElementCollection voci_example>> {
     position : int
     sentence : String
   }
-  enum PracticeResult
+  enum PracticeResult {
+    KNOWN
+    STAY
+    RESET
+    +nextLevel(level) : int
+  }
 
   package "model (DTOs and requests)" as dtos {
-    class "AuthRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO" as DtoList <<records>>
+    class "AuthRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO" as DtoList <<records>>
   }
 }
 
@@ -207,12 +248,18 @@ Voci "*" --> "1" AppUser : userId
 Voci *-- "1..*" Translation : translations\n(ordered, 0 = main)
 Voci *-- "0..*" Example : examples (List<String>,\nordered)
 Voci *-- "0..1" Grammar : grammar
-VociLevelChange "*" --> "1" Voci : vociId
+LevelChange "*" --> "0..1" Voci : vociId
+LevelChange "*" --> "0..1" Phrase : phraseId
+Phrase "*" --> "1" AppUser : userId
+Phrase *-- "1..30" PhraseLine : lines\n(ordered)
+Voci --|> Practicable
+Phrase --|> Practicable
 
 ' controller -> services
 AuthController --> AuthService
 AuthController --> AuthCookie
 VociController --> VociService
+PhraseController --> PhraseService
 DictionaryController --> DictionaryService
 DictionaryController --> AuthService : usesAiFeatures?
 SentenceController --> SentenceService
@@ -221,7 +268,11 @@ SentenceController --> SentenceService
 AuthService --> AppUserRepository
 AuthService --> JwtService
 VociService --> VociRepository
-VociService --> VociLevelChangeRepository
+VociService --> LevelChangeRepository
+VociService --> LevelService
+PhraseService --> PhraseRepository
+PhraseService --> LevelService
+LevelService --> LevelChangeRepository
 WiktapiDictionaryService ..|> DictionaryService
 WiktapiDictionaryService --> LemmaGuesser
 WiktapiDictionaryService ..> Glosses
@@ -248,7 +299,8 @@ CacheConfig ..> WiktapiDictionaryService : caches dictionary, forms
 ' repositories -> entities
 AppUserRepository ..> AppUser
 VociRepository ..> Voci
-VociLevelChangeRepository ..> VociLevelChange
+LevelChangeRepository ..> LevelChange
+PhraseRepository ..> Phrase
 
 note bottom of config
   Left out: CorsConfig (app.cors.allowed-origins)
