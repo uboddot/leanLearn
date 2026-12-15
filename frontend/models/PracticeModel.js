@@ -10,6 +10,7 @@ import {
   sensesOf,
 } from "./dictionary.js";
 import { createSavedWordForms } from "./FormsModel.js";
+import { isScene } from "./PhraseListModel.js";
 import { createWordEditor } from "./WordEditModel.js";
 
 export const LEVELS = [
@@ -20,6 +21,16 @@ export const LEVELS = [
 ];
 
 const NO_RESULTS = { KNOWN: 0, STAY: 0, RESET: 0 };
+
+/** what a session practices; kept between sessions */
+export const SOURCES = [
+  { source: "words", label: "Words" },
+  { source: "phrases", label: "Phrases" },
+  { source: "both", label: "Both" },
+];
+
+/** "1 word", "3 phrases" */
+const countOf = (count, kind) => `${count} ${kind}${count === 1 ? "" : "s"}`;
 
 /** Fisher-Yates shuffle into a new array. */
 function shuffleCopy(items) {
@@ -57,9 +68,11 @@ export function highlight(sentence, word) {
 }
 
 /**
- * Presentation model of the practice page: choose a level, go through its words
- * in random order, then see a summary. A card shows either the word or one of its example sentences;
- * revealed, it shows the main translation and, on request, the other ones.
+ * Presentation model of the practice page: choose a level and what to practice (words, phrases or both), go
+ * through its items in random order, then see a summary. Every item is tagged with its kind, "word" or
+ * "phrase", which says how it is shown and practiced. A word card shows either the word or one of its example
+ * sentences; revealed, it shows the main translation and, on request, the other ones. A phrase card shows the
+ * lines of a phrase or scene; revealed, their translations.
  * @param {{
  *   getVocis: () => Promise<object[]>,
  *   practiceVoci: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
@@ -72,11 +85,24 @@ export function highlight(sentence, word) {
  * @param {(items: object[]) => object[]} shuffle injectable for tests
  * @param {() => number} random in [0, 1), picks the sentence of a card; injectable for tests
  * @param {import("./WordEditModel.js").ExampleAi} [ai] for example sentences the AI suggests in the editor
+ * @param {{
+ *   getPhrases: () => Promise<object[]>,
+ *   practicePhrase: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
+ * }} [phraseService] for the phrases; without it only words are practiced
  */
-export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, random = Math.random, ai) {
-  const words = new State([]); // all words of the user, for the counts per level and the other senses
+export function createPracticeModel(
+  service,
+  dictionary,
+  shuffle = shuffleCopy,
+  random = Math.random,
+  ai,
+  phraseService,
+) {
+  const words = new State([]); // all words of the user, kind "word", for the counts per level and the other senses
+  const phrases = new State([]); // all phrases and scenes of the user, kind "phrase"
+  const source = new State("words"); // what a session practices: "words" | "phrases" | "both"; kept between sessions
   const level = new State(null); // the level being practiced, null while choosing
-  const queue = new State([]); // the words of the running session
+  const queue = new State([]); // the items of the running session, words and phrases mixed
   const index = new State(0);
   const revealed = new State(false);
   const allTranslations = new State(false); // whether the revealed card shows all translations; new per card
@@ -86,11 +112,20 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
   const prompt = new State("word"); // what a card shows: "word" | "sentence"; kept between sessions
   const sentencePick = new State(0); // in [0, 1), chooses the sentence of the card; new per card
   const forms = createSavedWordForms(dictionary);
-  const replace = (list, updated) => list.map((w) => (w.id === updated.id ? updated : w));
+  const asWord = (voci) => ({ ...voci, kind: "word" });
+  const asPhrase = (phrase) => ({ ...phrase, kind: "phrase" });
+  /** per kind: the State with its items, how an item from the service is tagged, and how it is practiced */
+  const kinds = {
+    word: { list: words, tag: asWord, practice: (id, result) => service.practiceVoci(id, result) },
+    phrase: { list: phrases, tag: asPhrase, practice: (id, result) => phraseService.practicePhrase(id, result) },
+  };
+  const replace = (list, updated) =>
+    list.map((item) => (item.kind === updated.kind && item.id === updated.id ? updated : item));
   // the session goes on with the edited word; its level is unchanged
   const edit = createWordEditor(
     service,
-    (updated) => {
+    (saved) => {
+      const updated = asWord(saved);
       words.update(replace(words.peek(), updated));
       queue.update(replace(queue.peek(), updated));
     },
@@ -105,12 +140,22 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     return index.subscribe() < queue.subscribe().length ? "practice" : "done";
   };
   const current = () => queue.subscribe()[index.subscribe()] ?? null;
+  /** "word" | "phrase": which card the view shows for the current item; null without one */
+  const currentKind = () => current()?.kind ?? null;
+  /** the current item if it is a word, else null; the word-only derivations below build on it */
+  const currentWord = () => (currentKind() === "word" ? current() : null);
+  /** the current item if it is a phrase or scene, else null */
+  const currentPhrase = () => (currentKind() === "phrase" ? current() : null);
+  /** the lines of the current phrase or scene in their order, with speakers in a scene; [] for a word */
+  const currentLines = () => currentPhrase()?.lines ?? [];
+  /** whether the current item is a scene, whose lines have speakers */
+  const currentIsScene = () => (currentPhrase() ? isScene(currentPhrase()) : false);
   /** all senses of the current word, the current one included, in their order */
-  const currentSenses = () => (current() ? sensesOf(words.subscribe(), current().original) : []);
+  const currentSenses = () => (currentWord() ? sensesOf(words.subscribe(), currentWord().original) : []);
   /** "sense 2 of 2" before the reveal, so the user knows which meaning is asked; "" for a word with one sense */
   const currentSenseLabel = () => {
     const count = currentSenses().length;
-    return count > 1 ? `sense ${senseNumber(words.subscribe(), current())} of ${count}` : "";
+    return count > 1 ? `sense ${senseNumber(words.subscribe(), currentWord())} of ${count}` : "";
   };
   /**
    * Which meaning a card of a word with several senses asks for, as the sense's first example sentence with
@@ -121,16 +166,16 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
   const currentSenseExample = () => {
     const example = currentExamples()[0];
     if (currentSenses().length < 2 || !example || cardSentence()) return null;
-    return highlight(example, current().original);
+    return highlight(example, currentWord().original);
   };
   /** the main translations of the word's other senses, shown after the reveal so the answer is clear */
   const currentOtherSenses = () =>
     currentSenses()
-      .filter((sense) => sense.id !== current().id)
+      .filter((sense) => sense.id !== currentWord().id)
       .map(mainTranslation)
       .filter(Boolean);
   /** example sentences of the current word; the view shows them with the translation */
-  const currentExamples = () => current()?.examples ?? [];
+  const currentExamples = () => currentWord()?.examples ?? [];
   /**
    * The sentence shown instead of the word, split into parts with the word in bold; null when the card
    * shows the word, also for a word without sentences. Stays the same for a card, also after an edit.
@@ -140,24 +185,26 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     const examples = currentExamples();
     if (prompt.subscribe() !== "sentence" || examples.length === 0) return null;
     const sentence = examples[Math.floor(sentencePick.subscribe() * examples.length)];
-    return highlight(sentence, current().original);
+    return highlight(sentence, currentWord().original);
   };
   /** in sentence mode, the current word has no sentence to show */
-  const noSentence = () => prompt.subscribe() === "sentence" && currentExamples().length === 0;
+  const noSentence = () =>
+    currentWord() !== null && prompt.subscribe() === "sentence" && currentExamples().length === 0;
 
   /** the first translation of the current word, shown large once revealed */
-  const currentTranslation = () => mainTranslation(current());
+  const currentTranslation = () => (currentWord() ? mainTranslation(currentWord()) : "");
   /** the main translation of the current word with its note and labels, null if there is none */
-  const currentFirstTranslation = () => firstTranslation(current());
+  const currentFirstTranslation = () => (currentWord() ? firstTranslation(currentWord()) : null);
   /** the part of speech of the current word, spelled out; shown before the reveal */
-  const currentPos = () => (current()?.pos ? posLabel(current().pos) : "");
+  const currentPos = () => (currentWord()?.pos ? posLabel(currentWord().pos) : "");
   /** the grammar of the current word, shown after the reveal; the pos is shown already */
-  const currentGrammar = () => grammarLine(current(), { withPos: false });
+  const currentGrammar = () => (currentWord() ? grammarLine(currentWord(), { withPos: false }) : []);
   /** the current word's other translations with their notes and labels, in their order */
-  const currentOtherTranslations = () => otherTranslations(current());
+  const currentOtherTranslations = () => (currentWord() ? otherTranslations(currentWord()) : []);
   const hasMoreTranslations = () => currentOtherTranslations().length > 0;
   /** "+2 more" or "Show less" */
-  const moreTranslationsLabel = () => moreLabel(current(), allTranslations.subscribe());
+  const moreTranslationsLabel = () =>
+    currentWord() ? moreLabel(currentWord(), allTranslations.subscribe()) : "";
 
   /** shows or hides the other translations of the current card */
   function toggleAllTranslations() {
@@ -168,7 +215,29 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
   function setPrompt(mode) {
     prompt.update(mode);
   }
-  const countAt = (lvl) => words.subscribe().filter((w) => w.level === lvl).length;
+  /** @param {"words" | "phrases" | "both"} chosen */
+  function setSource(chosen) {
+    source.update(chosen);
+  }
+  /** the items of a source; "both" mixes words and phrases. read is "peek" or "subscribe" */
+  const itemsOf = (chosen, read) => {
+    if (chosen === "words") return words[read]();
+    if (chosen === "phrases") return phrases[read]();
+    return [...words[read](), ...phrases[read]()];
+  };
+  const atLevel = (items, lvl) => items.filter((item) => item.level === lvl);
+  /** how many items of the chosen source are at a level */
+  const countAt = (lvl) => atLevel(itemsOf(source.subscribe(), "subscribe"), lvl).length;
+  /** "12 words", "3 phrases" or "12 words · 3 phrases", after the chosen source */
+  const countLabel = (lvl) => {
+    const chosen = source.subscribe();
+    const parts = [];
+    if (chosen !== "phrases") parts.push(countOf(atLevel(words.subscribe(), lvl).length, "word"));
+    if (chosen !== "words") parts.push(countOf(atLevel(phrases.subscribe(), lvl).length, "phrase"));
+    return parts.join(" · ");
+  };
+  /** whether a session can hold word cards; the Word / Sentence toggle only matters for them */
+  const practicesWords = () => source.subscribe() !== "phrases";
   /** 1-based number of the current card, for the progress bar */
   const cardNumber = () => Math.min(index.subscribe() + 1, queue.subscribe().length);
   const cardCount = () => queue.subscribe().length;
@@ -187,16 +256,21 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     return { ...shown, translation: revealed.subscribe() ? mainTranslation(shown.voci) : null };
   };
 
+  /** the current item, read without subscribing */
+  const peekCurrent = () => queue.peek()[index.peek()] ?? null;
+
   /** shows the forms of the current word; resolves once they are loaded */
   async function showForms() {
-    const word = queue.peek()[index.peek()];
-    if (word) await forms.show(word);
+    const word = peekCurrent();
+    if (word?.kind === "word") await forms.show(word);
   }
 
-  /** Loads the words; starts the level asked for with request(), if any. */
+  /** Loads the words and phrases; starts the level asked for with request(), if any. */
   async function load() {
     try {
-      words.update(await service.getVocis());
+      const [vocis, saved] = await Promise.all([service.getVocis(), phraseService?.getPhrases() ?? []]);
+      words.update(vocis.map(asWord));
+      phrases.update(saved.map(asPhrase));
       error.update(null);
     } catch (e) {
       error.update(e.message);
@@ -211,7 +285,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
   }
 
   /**
-   * Asks to practice a level as soon as the words are loaded, e.g. from the home page before the
+   * Asks to practice a level of the chosen source as soon as the items are loaded, e.g. from the home page before the
    * practice page opens and loads them.
    * @param {number} lvl
    */
@@ -220,7 +294,7 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
   }
 
   function start(lvl) {
-    const selected = words.peek().filter((w) => w.level === lvl);
+    const selected = atLevel(itemsOf(source.peek(), "peek"), lvl);
     if (selected.length === 0) return;
     queue.update(shuffle(selected));
     sentencePick.update(random());
@@ -238,12 +312,13 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
 
   /** @param {"KNOWN" | "STAY" | "RESET"} result */
   async function answer(result) {
-    const word = queue.peek()[index.peek()];
-    if (!word || !revealed.peek() || busy.peek()) return;
+    const item = peekCurrent();
+    if (!item || !revealed.peek() || busy.peek()) return;
     busy.update(true);
     try {
-      const updated = await service.practiceVoci(word.id, result);
-      words.update(replace(words.peek(), updated));
+      const { list, tag, practice } = kinds[item.kind];
+      const updated = tag(await practice(item.id, result));
+      list.update(replace(list.peek(), updated));
       results.update({ ...results.peek(), [result]: results.peek()[result] + 1 });
       error.update(null);
       revealed.update(false);
@@ -269,8 +344,8 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
 
   /** opens the editor for the current word */
   function editCurrent() {
-    const word = queue.peek()[index.peek()];
-    if (word) edit.open(word);
+    const word = peekCurrent();
+    if (word?.kind === "word") edit.open(word);
   }
 
   function clear() {
@@ -279,12 +354,16 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     edit.close();
     back();
     words.update([]);
+    phrases.update([]);
     results.update(NO_RESULTS);
     prompt.update("word");
+    source.update("words");
   }
 
   return {
     words,
+    phrases,
+    source,
     level,
     revealed,
     busy,
@@ -292,6 +371,10 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     error,
     phase,
     current,
+    currentKind,
+    currentPhrase,
+    currentLines,
+    currentIsScene,
     currentExamples,
     prompt,
     cardSentence,
@@ -309,7 +392,10 @@ export function createPracticeModel(service, dictionary, shuffle = shuffleCopy, 
     moreTranslationsLabel,
     toggleAllTranslations,
     setPrompt,
+    setSource,
+    practicesWords,
     countAt,
+    countLabel,
     cardNumber,
     cardCount,
     progress,

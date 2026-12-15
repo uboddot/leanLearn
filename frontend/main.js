@@ -39,7 +39,7 @@ const usesAi = () => auth.user.subscribe()?.usesAiFeatures === true;
 // example sentences the AI suggests in the word editor
 const exampleAi = { available: usesAi, suggestExample: sentenceService.suggestExample };
 const vociList = createVociListModel(vociService, dictionaryService, () => new Date(), exampleAi);
-const practice = createPracticeModel(vociService, dictionaryService, undefined, undefined, exampleAi);
+const practice = createPracticeModel(vociService, dictionaryService, undefined, undefined, exampleAi, phraseService);
 const search = createSearchModel(dictionaryService, vociList);
 const phrases = createPhraseListModel(phraseService);
 const verbGroups = createVerbGroupsModel(nav);
@@ -63,7 +63,7 @@ new Effect(() => {
   if (search.open.subscribe()) location.hash = SEARCH_HASH;
 });
 
-// words are only available to logged in users; (re)load them when a page is opened
+// words and phrases are only available to logged in users; (re)load them when a page is opened
 new Effect(() => {
   if (!auth.user.subscribe()) {
     vociList.clear();
