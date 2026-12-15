@@ -29,6 +29,9 @@ package controller {
     +create / update / delete
     +practice(userId, id, PracticeRequest) : PhraseDTO
   }
+  class TagController <<RestController /api/tags>> {
+    +getAll(userId) : List<TagDTO>
+  }
   class DictionaryController <<RestController /api/dictionary>> {
     +lookup(userId, lang, word) : List<DictionaryEntryDTO>
     +forms(lang, word) : List<WordFormsDTO>
@@ -65,6 +68,9 @@ package services {
     +getAll(userId) : List<PhraseDTO>
     +create / update / delete
     +practice(userId, id, PracticeResult) : PhraseDTO
+  }
+  class TagService <<Service>> {
+    +getAll(userId) : List<TagDTO>
   }
   class LevelService <<Service>> {
     +recordFirst(Practicable, at)
@@ -128,9 +134,11 @@ package repository {
     +findTop3ByUserIdAndOriginalAndIdNotOrderBySensePositionAsc(...)
     +nextSensePosition(userId, original) : int
     +findByUserIdAndLevelIn(userId, levels)
+    +countTagsByUserId(userId) : List<TagCount>
   }
   interface PhraseRepository <<JpaRepository<Phrase, String>>> {
     +findByUserIdOrderByCreatedAtDesc(userId)
+    +countTagsByUserId(userId) : List<TagCount>
     +findByIdAndUserId(id, userId)
   }
   interface LevelChangeRepository <<JpaRepository<LevelChange, String>>> {
@@ -165,13 +173,17 @@ package model {
     -examples : List<String>
     -translations : List<Translation>
     -grammar : Grammar
+    -tags : Set<String>
     +setText(original, pos, translations, examples)
     +setDictionaryInfo(ipa, grammar)
+    +setTags(tags)
   }
   class Phrase <<Entity phrase>> {
     -title : String
     -lines : List<PhraseLine>
+    -tags : Set<String>
     +setContent(title, lines)
+    +setTags(tags)
   }
   class PhraseLine <<Embeddable phrase_line>> {
     -speaker : String
@@ -204,6 +216,19 @@ package model {
     +{static} forVoci(vociId, level, changedAt)
     +{static} forPhrase(phraseId, level, changedAt)
   }
+  class "tag" as VociTag <<ElementCollection voci_tag>> {
+    tag : String
+  }
+  class "tag" as PhraseTag <<ElementCollection phrase_tag>> {
+    tag : String
+  }
+  class Tags <<utility>> {
+    +{static} MAX_TAGS = 10
+    +{static} MAX_LENGTH = 30
+    +{static} normalise(tags) : List<String>
+    +{static} isValid(tags) : boolean
+    +{static} sorted(tags) : List<String>
+  }
   class "example sentence" as Example <<ElementCollection voci_example>> {
     position : int
     sentence : String
@@ -216,7 +241,7 @@ package model {
   }
 
   package "model (DTOs and requests)" as dtos {
-    class "AuthRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO" as DtoList <<records>>
+    class "AuthRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO" as DtoList <<records>>
   }
 }
 
@@ -252,6 +277,8 @@ LevelChange "*" --> "0..1" Voci : vociId
 LevelChange "*" --> "0..1" Phrase : phraseId
 Phrase "*" --> "1" AppUser : userId
 Phrase *-- "1..30" PhraseLine : lines\n(ordered)
+Voci *-- "0..10" VociTag : tags (Set<String>)
+Phrase *-- "0..10" PhraseTag : tags (Set<String>)
 Voci --|> Practicable
 Phrase --|> Practicable
 
@@ -260,6 +287,7 @@ AuthController --> AuthService
 AuthController --> AuthCookie
 VociController --> VociService
 PhraseController --> PhraseService
+TagController --> TagService
 DictionaryController --> DictionaryService
 DictionaryController --> AuthService : usesAiFeatures?
 SentenceController --> SentenceService
@@ -272,11 +300,14 @@ VociService --> LevelChangeRepository
 VociService --> LevelService
 PhraseService --> PhraseRepository
 PhraseService --> LevelService
+TagService --> VociRepository
+TagService --> PhraseRepository
 LevelService --> LevelChangeRepository
 WiktapiDictionaryService ..|> DictionaryService
 WiktapiDictionaryService --> LemmaGuesser
 WiktapiDictionaryService ..> Glosses
 WiktapiDictionaryService ..> FinnishVerbs
+DtoList ..> Tags : VociRequest, PhraseRequest\nnormalise and validate tags
 LemmaGuesser --> LlmClient
 LemmaGuesser --> LlmUsageLimiter
 SentenceService --> AuthService : usesAiFeatures?
