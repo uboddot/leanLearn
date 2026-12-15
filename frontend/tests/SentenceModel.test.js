@@ -137,3 +137,124 @@ test("close keeps the chosen levels, clear resets them", async () => {
   model.clear();
   assert.deepEqual(model.levels.peek(), [1, 2, 3, 4]);
 });
+
+function fakePhrases(saved = [], answer = async (phrase) => ({ id: "p1", ...phrase })) {
+  return {
+    createPhrase: async (phrase) => {
+      saved.push(phrase);
+      return answer(phrase);
+    },
+  };
+}
+
+test("saveAsPhrase saves the sentence and its translation as one line, once", async () => {
+  const saved = [];
+  const model = createSentenceModel(fakeService(), () => true, fakePhrases(saved));
+  await model.start();
+  assert.equal(model.canSave(), true);
+
+  await model.saveAsPhrase();
+
+  assert.deepEqual(saved, [
+    { title: null, lines: [{ speaker: null, text: SENTENCE.sentence, translation: SENTENCE.translation }] },
+  ]);
+  assert.equal(model.saved.peek(), true);
+  assert.equal(model.saving.peek(), false);
+  assert.equal(model.canSave(), false);
+
+  await model.saveAsPhrase();
+  assert.equal(saved.length, 1);
+});
+
+test("saveAsPhrase cannot run without a sentence, while saving, or without a phrase service", async () => {
+  const saved = [];
+  const model = createSentenceModel(fakeService(), () => true, fakePhrases(saved));
+  assert.equal(model.canSave(), false);
+  await model.saveAsPhrase();
+  assert.deepEqual(saved, []);
+
+  let resolve;
+  const slow = createSentenceModel(
+    fakeService(),
+    () => true,
+    fakePhrases(saved, () => new Promise((r) => (resolve = r))),
+  );
+  await slow.start();
+  const saving = slow.saveAsPhrase();
+  assert.equal(slow.saving.peek(), true);
+  assert.equal(slow.canSave(), false);
+  await slow.saveAsPhrase();
+  assert.equal(saved.length, 1);
+  resolve({ id: "p1" });
+  await saving;
+
+  const without = createSentenceModel(fakeService(), () => true);
+  await without.start();
+  assert.equal(without.canSave(), false);
+});
+
+test("the next sentence can be saved again", async () => {
+  const saved = [];
+  const model = createSentenceModel(fakeService(), () => true, fakePhrases(saved));
+  await model.start();
+  await model.saveAsPhrase();
+
+  await model.next();
+  assert.equal(model.saved.peek(), false);
+  assert.equal(model.canSave(), true);
+  await model.saveAsPhrase();
+  assert.equal(saved.length, 2);
+});
+
+test("a failed save shows an error and can be tried again", async () => {
+  let fail = true;
+  const model = createSentenceModel(
+    fakeService(),
+    () => true,
+    fakePhrases([], async () => {
+      if (fail) throw new Error("Request failed: 500 Internal Server Error");
+      return { id: "p1" };
+    }),
+  );
+  await model.start();
+
+  await model.saveAsPhrase();
+  assert.equal(model.error.peek(), "The phrase could not be saved. Request failed: 500 Internal Server Error");
+  assert.equal(model.saved.peek(), false);
+  assert.equal(model.saving.peek(), false);
+  assert.equal(model.canSave(), true);
+
+  fail = false;
+  await model.saveAsPhrase();
+  assert.equal(model.error.peek(), null);
+  assert.equal(model.saved.peek(), true);
+});
+
+test("a save finishing after the next sentence does not mark that one as saved", async () => {
+  let sentences = 0;
+  let resolve;
+  const model = createSentenceModel(
+    fakeService([], async () => ({ ...SENTENCE, sentence: `Lause ${++sentences}.` })),
+    () => true,
+    fakePhrases([], () => new Promise((r) => (resolve = r))),
+  );
+  await model.start();
+  const saving = model.saveAsPhrase();
+
+  await model.next();
+  resolve({ id: "p1" });
+  await saving;
+
+  assert.equal(model.sentence.peek().sentence, "Lause 2.");
+  assert.equal(model.saved.peek(), false);
+  assert.equal(model.canSave(), true);
+});
+
+test("close forgets that the sentence was saved", async () => {
+  const model = createSentenceModel(fakeService(), () => true, fakePhrases());
+  await model.start();
+  await model.saveAsPhrase();
+
+  model.close();
+  assert.equal(model.saved.peek(), false);
+});

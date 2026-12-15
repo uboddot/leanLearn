@@ -80,6 +80,23 @@
   font-size: 1.125rem;
 }
 
+.sentence__save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-m);
+}
+
+.sentence__saved {
+  margin: 0;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.sentence__saved:empty {
+  display: none;
+}
+
 .practice .sentence__next {
   align-self: center;
   min-height: 3.25rem;
