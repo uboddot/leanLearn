@@ -109,10 +109,17 @@
 .voci-list__words {
   max-height: 34rem; /* about ten cards */
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: auto; /* override for touch devices*/
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* touch: keep the swipe inside the list, no pull-to-refresch or bounce */
+@media (pointer: coarse) {
+  .voci-list__words {
+    overscroll-behavior: contain;
+  }
 }
 
 /* one word, like an entry in a dictionary: the headword, then its senses */
