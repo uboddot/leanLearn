@@ -14,22 +14,31 @@ const MESSAGES = {
 
 /**
  * Presentation model of practicing with sentences the LLM writes from the user's words:
- * read the sentence, reveal its translation, get the next one.
+ * read the sentence, reveal its translation, save it as a phrase, get the next one.
  * @param {{generateSentence: (lang: string, levels: number[]) => Promise<object>}} service
  * @param {() => boolean} isAvailable whether the user may use AI features; may subscribe to a State
+ * @param {{createPhrase: (phrase: object) => Promise<object>}} [phraseService] saves a sentence as a phrase
  */
-export function createSentenceModel(service, isAvailable) {
+export function createSentenceModel(service, isAvailable, phraseService) {
   const open = new State(false);
   const levels = new State(ALL_LEVELS); // the levels the words are taken from, sorted
   const sentence = new State(null); // {sentence, translation, words} or null
   const revealed = new State(false);
   const loading = new State(false);
   const error = new State(null);
+  const saving = new State(false);
+  const saved = new State(false); // whether the shown sentence was saved as a phrase
   let latest = 0; // only the newest request may write its sentence
 
   const available = () => isAvailable();
   const isSelected = (level) => levels.subscribe().includes(level);
   const canGenerate = () => levels.subscribe().length > 0 && !loading.subscribe();
+  const canSave = () =>
+    phraseService !== undefined &&
+    sentence.subscribe() !== null &&
+    !loading.subscribe() &&
+    !saving.subscribe() &&
+    !saved.subscribe();
 
   function toggleLevel(level) {
     const current = levels.peek();
@@ -46,6 +55,7 @@ export function createSentenceModel(service, isAvailable) {
     loading.update(true);
     error.update(null);
     revealed.update(false);
+    saved.update(false);
     try {
       const written = await service.generateSentence(LANG, levels.peek());
       if (request === latest) sentence.update(written);
@@ -67,6 +77,26 @@ export function createSentenceModel(service, isAvailable) {
     revealed.update(true);
   }
 
+  /** Saves the shown sentence with its translation as a plain phrase, once. */
+  async function saveAsPhrase() {
+    if (!canSave()) return;
+    const shown = sentence.peek();
+    saving.update(true);
+    error.update(null);
+    try {
+      await phraseService.createPhrase({
+        title: null,
+        lines: [{ speaker: null, text: shown.sentence, translation: shown.translation }],
+      });
+      // the practice may have moved on to another sentence meanwhile
+      if (sentence.peek() === shown) saved.update(true);
+    } catch (e) {
+      if (sentence.peek() === shown) error.update(`The phrase could not be saved. ${e.message}`);
+    } finally {
+      saving.update(false);
+    }
+  }
+
   /** Back to choosing a level; the chosen levels stay. */
   function close() {
     latest++;
@@ -75,6 +105,7 @@ export function createSentenceModel(service, isAvailable) {
     revealed.update(false);
     loading.update(false);
     error.update(null);
+    saved.update(false);
   }
 
   function clear() {
@@ -89,13 +120,17 @@ export function createSentenceModel(service, isAvailable) {
     revealed,
     loading,
     error,
+    saving,
+    saved,
     available,
     isSelected,
     canGenerate,
+    canSave,
     toggleLevel,
     start,
     next,
     reveal,
+    saveAsPhrase,
     close,
     clear,
   };

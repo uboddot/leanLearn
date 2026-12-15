@@ -43,7 +43,7 @@ const practice = createPracticeModel(vociService, dictionaryService, undefined, 
 const search = createSearchModel(dictionaryService, vociList);
 const phrases = createPhraseListModel(phraseService);
 const verbGroups = createVerbGroupsModel(nav);
-const sentences = createSentenceModel(sentenceService, usesAi);
+const sentences = createSentenceModel(sentenceService, usesAi, phraseService);
 const home = createHomeModel({
   vociList,
   practice,
