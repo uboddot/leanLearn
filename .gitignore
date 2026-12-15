@@ -15,3 +15,6 @@ test-results/
 # docs: rendered diagrams are not committed
 docs/*.svg
 docs/*.png
+
+# seed generator: CEFR-J source and wiktapi responses
+scripts/seed/cefrj/.cache/
