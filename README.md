@@ -34,7 +34,7 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 | Service       | Purpose                                                            | Where configured |
 |---------------|--------------------------------------------------------------------|------------------|
 | PostgreSQL 17 | App data, schema via Flyway                                        | `docker-compose.dev.yml` (`db`), `spring.datasource.*`, `backend/src/main/resources/db/migration/` |
-| wiktapi.dev   | Dictionary lookup and word forms (Wiktionary data), cached in memory until restart | `app.dictionary.wiktapi.*` in `application.yml`, `config/WiktapiConfig.java` |
+| wiktapi.dev   | Dictionary lookup, word forms and English → Finnish translations (Wiktionary data), cached in memory until restart | `app.dictionary.wiktapi.*` in `application.yml`, `config/WiktapiConfig.java` |
 | Google Gemini | LLM features (optional), behind the provider-neutral `services/llm/LlmClient`. Today: guessing the lemma of words without a dictionary entry (e.g. `hassulta` → `hassu`), checked against the lemma's forms, writing practice sentences from a random pick of the user's words, and suggesting an example sentence for one sense of a word, in contrast to its other senses. Only for users with `app_user.uses_ai_features` (true for users created before it existed, false for new ones) | `app.llm.*` in `application.yml`, `config/LlmConfig.java` |
 | nginx         | Serves `frontend/`, proxies `/api/` to the backend (dev)           | `frontend/nginx.conf`, `docker-compose.dev.yml` (`frontend`) |
 
