@@ -82,6 +82,23 @@ export function SentencePractice() {
               h("p", { class: "sentence__translation" }, current().translation),
               current().words.length > 0 &&
                 h("p", { class: "sentence__words" }, `Your words: ${current().words.join(", ")}`),
+              h(
+                "div",
+                { class: "sentence__save" },
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    class: "button button--outline",
+                    disabled: () => !model.canSave(),
+                    onClick: model.saveAsPhrase,
+                  },
+                  () => (model.saving.subscribe() ? "Saving…" : "Save as phrase"),
+                ),
+                h("p", { class: "sentence__saved", role: "status" }, () =>
+                  model.saved.subscribe() ? "Saved to your phrases." : "",
+                ),
+              ),
             ]
           : h(
               "button",
