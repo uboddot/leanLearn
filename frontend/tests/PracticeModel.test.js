@@ -811,3 +811,89 @@ test("a requested level starts with the chosen source", async () => {
   assert.equal(model.phase(), "practice");
   assert.equal(model.current().id, "p1");
 });
+
+/** plays the current scene card to its end; the user's own turns are revealed first */
+function playThrough(scene) {
+  scene.begin();
+  while (scene.phase() === "play") {
+    scene.revealTurn();
+    scene.next();
+  }
+}
+
+test("a scene card is a role play; a word or plain phrase card has none", async () => {
+  const model = await withPhrases();
+  model.setSource("both");
+
+  model.start(1);
+  assert.equal(model.currentKind(), "word");
+  assert.equal(model.currentScene(), null);
+
+  model.start(2);
+  assert.equal(model.currentKind(), "phrase");
+  assert.equal(model.currentIsScene(), true);
+  const scene = model.currentScene();
+  assert.deepEqual(scene.roles(), ["Anna", "Myyjä"]);
+  assert.equal(scene.role.peek(), "Myyjä");
+  assert.equal(scene.phase(), "role");
+});
+
+test("a scene card is revealed only after its last turn, then the answer sets the level of the scene", async () => {
+  const phraseCalls = [];
+  const model = await withPhrases({ phraseCalls });
+  model.setSource("phrases");
+  model.start(2);
+  const scene = model.currentScene();
+
+  scene.begin();
+  await model.answer("KNOWN"); // the scene is not played yet
+  assert.deepEqual(phraseCalls, []);
+  assert.equal(model.revealed.peek(), false);
+
+  playThrough(scene);
+  assert.equal(model.revealed.peek(), true);
+
+  await model.answer("KNOWN");
+  assert.deepEqual(phraseCalls, [["p2", "KNOWN"]]);
+  assert.equal(model.phrases.peek().find((p) => p.id === "p2").level, 3);
+  assert.equal(model.phase(), "done");
+  assert.equal(model.currentScene(), null);
+});
+
+test("every scene card gets its own role play, also after an earlier one was played", async () => {
+  const scenes = [
+    { id: "s1", title: "One", lines: [{ speaker: "A", text: "a", translation: "a" }, { speaker: "B", text: "b", translation: "b" }], level: 1 },
+    { id: "s2", title: "Two", lines: [{ speaker: "C", text: "c", translation: "c" }, { speaker: "D", text: "d", translation: "d" }], level: 1 },
+  ];
+  const service = {
+    getPhrases: async () => scenes,
+    practicePhrase: async (id) => ({ ...scenes.find((s) => s.id === id), level: 2 }),
+  };
+  const model = createPracticeModel(fakeService(), {}, keepOrder, () => 0, undefined, service);
+  await model.load();
+  model.setSource("phrases");
+  model.start(1);
+
+  const first = model.currentScene();
+  assert.equal(first.title, "One");
+  playThrough(first);
+  await model.answer("STAY");
+
+  const second = model.currentScene();
+  assert.notEqual(second, first);
+  assert.equal(second.title, "Two");
+  assert.equal(second.phase(), "role");
+  assert.equal(model.revealed.peek(), false);
+});
+
+test("back and clear drop the scene of the running card", async () => {
+  const model = await withPhrases();
+  model.setSource("phrases");
+  model.start(2);
+  model.back();
+  assert.equal(model.currentScene(), null);
+
+  model.start(2);
+  model.clear();
+  assert.equal(model.currentScene(), null);
+});
