@@ -63,19 +63,51 @@ entity "voci_example" as voci_example {
     check length(trim(sentence)) > 0
 }
 
-entity "voci_level_change" as voci_level_change {
+entity "level_change" as level_change {
   * id : varchar(255) <<PK>>
   --
-  * voci_id : varchar(255) <<FK>> <<index>>
+  voci_id : varchar(255) <<FK>> <<index>>
+  phrase_id : varchar(255) <<FK>> <<index>>
   * level : integer
     check level 1..4
   * changed_at : timestamptz
+  --
+  check num_nonnulls(voci_id, phrase_id) = 1
+}
+
+entity "phrase" as phrase {
+  * id : varchar(255) <<PK>>
+  --
+  * user_id : varchar(255) <<FK>> <<index>>
+  title : varchar(255)
+    check null or length(trim(title)) > 0
+  .. practice ..
+  * level : integer = 1
+    check level 1..4
+  * level_changed_at : timestamptz = now()
+  * created_at : timestamptz = now()
+}
+
+entity "phrase_line" as phrase_line {
+  * phrase_id : varchar(255) <<PK, FK>>
+  * position : integer <<PK>>
+    check position >= 0
+  --
+  speaker : varchar(50)
+    check null or length(trim(speaker)) > 0
+  * text : varchar(500)
+    check length(trim(text)) > 0
+  * translation : varchar(500)
+    check length(trim(translation)) > 0
 }
 
 app_user ||--o{ voci : "user_id\non delete cascade"
 voci ||--|{ voci_translation : "voci_id\non delete cascade"
 voci ||--o{ voci_example : "voci_id\non delete cascade"
-voci ||--o{ voci_level_change : "voci_id\non delete cascade"
+voci ||--o{ level_change : "voci_id\non delete cascade"
+app_user ||--o{ phrase : "user_id\non delete cascade"
+phrase ||--|{ phrase_line : "phrase_id\non delete cascade"
+phrase ||--o{ level_change : "phrase_id\non delete cascade"
 
 note right of voci
   Senses: the voci rows of one user with the
@@ -97,9 +129,19 @@ note bottom of voci_example
   wrote them; a word may have none.
 end note
 
-note bottom of voci_level_change
-  Every level a word got: level 1 when it is
-  added, then each change from practising.
+note bottom of level_change
+  Every level a word or phrase got: level 1
+  when it is added, then each change from
+  practising. Each row belongs to exactly one
+  word (voci_id) or one phrase (phrase_id).
+end note
+
+note bottom of phrase_line
+  Lines in the order they are said, 1..30 per
+  phrase. A plain phrase has one line without
+  speaker; a scene has a title and a speaker on
+  every line. Count and all-or-none speakers are
+  enforced by the API, not by the schema.
 end note
 
 legend right
