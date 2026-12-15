@@ -1,0 +1,127 @@
+.phrase-list {
+  width: min(100% - 2 * var(--space-m), var(--width-narrow));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  font-family: var(--font);
+}
+
+.phrase-list__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s) var(--space-m);
+}
+
+.phrase-list__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-s);
+  margin: 0;
+}
+
+.phrase-list__count {
+  color: var(--color-text-muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.phrase-list__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+
+.phrase-list__error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.phrase-list__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.phrase-list__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* one phrase or scene: its text on the left, level and actions on the right */
+.phrase-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--space-s);
+  align-items: start;
+  padding: var(--space-s) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.phrase-card__body {
+  min-width: 0;
+}
+
+.phrase-card__body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.phrase-card__text,
+.phrase-card__title {
+  font-size: var(--text-main-translation);
+  font-weight: 600;
+}
+
+.phrase-card__translation,
+.phrase-card__meta {
+  margin-top: var(--space-xs);
+  color: var(--color-text-muted);
+}
+
+.phrase-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.phrase-card__action {
+  min-height: var(--tap);
+  padding: 0 var(--space-s);
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.phrase-card__action--delete {
+  color: var(--color-text-muted);
+}
+
+.phrase-card__action--delete:hover {
+  color: var(--color-danger);
+}
+
+@media (max-width: 40rem) {
+  .phrase-list__add {
+    flex: 1 1 100%;
+  }
+
+  .phrase-list__add .button {
+    flex: 1;
+  }
+
+  .phrase-card {
+    grid-template-columns: 1fr;
+  }
+
+  .phrase-card__actions {
+    justify-content: flex-start;
+    margin-left: calc(-1 * var(--space-s));
+  }
+}

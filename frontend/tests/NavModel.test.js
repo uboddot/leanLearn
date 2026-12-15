@@ -9,6 +9,7 @@ test("starts on the home page without a hash", () => {
 test("starts on the page in the hash", () => {
   assert.equal(createNavModel("#/practice").page.peek(), "practice");
   assert.equal(createNavModel("#/words").page.peek(), "words");
+  assert.equal(createNavModel("#/phrases").page.peek(), "phrases");
 });
 
 test("sync follows the hash and falls back to home for unknown pages", () => {
@@ -65,12 +66,14 @@ test("the More menu toggles, closes, and closes when navigating", () => {
   assert.equal(nav.menuOpen.peek(), false);
 });
 
-test("More is active on the vocabulary and grammar pages", () => {
+test("More is active on the vocabulary, phrases and grammar pages", () => {
   const nav = createNavModel("#/home");
   assert.equal(nav.inMenu(), false);
   nav.sync("#/practice");
   assert.equal(nav.inMenu(), false);
   nav.sync("#/words");
+  assert.equal(nav.inMenu(), true);
+  nav.sync("#/phrases");
   assert.equal(nav.inMenu(), true);
   nav.sync("#/grammar/verbs");
   assert.equal(nav.inMenu(), true);

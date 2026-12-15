@@ -13,7 +13,7 @@ const LINKS = [
 
 const current = (active) => () => (active() ? "page" : false);
 
-/** The pages behind More: the vocabulary and the grammar pages. */
+/** The pages behind More: the vocabulary, the phrases and the grammar pages. */
 function Menu({ model }) {
   return h(
     null,
@@ -32,6 +32,16 @@ function Menu({ model }) {
           onClick: model.closeMenu,
         },
         "Vocabulary",
+      ),
+      h(
+        "a",
+        {
+          href: "#/phrases",
+          class: "nav__menu-link",
+          "aria-current": current(() => model.isActive("phrases")),
+          onClick: model.closeMenu,
+        },
+        "Phrases",
       ),
       h("p", { id: "nav-grammar", class: "nav__menu-heading" }, "Grammar"),
       h(
