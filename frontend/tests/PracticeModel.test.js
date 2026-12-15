@@ -582,3 +582,232 @@ test("a sense with an example asks for its meaning with the sentence, the word i
   assert.equal(model.currentSenseExample(), null);
   assert.equal(model.currentSenseLabel(), "sense 2 of 2");
 });
+
+const phrases = [
+  {
+    id: "p1",
+    title: null,
+    lines: [{ speaker: null, text: "Hyvää huomenta!", translation: "Good morning!" }],
+    level: 1,
+  },
+  {
+    id: "p2",
+    title: "At the café",
+    lines: [
+      { speaker: "Anna", text: "Yksi kahvi, kiitos.", translation: "One coffee, please." },
+      { speaker: "Myyjä", text: "Ole hyvä.", translation: "Here you are." },
+    ],
+    level: 2,
+  },
+];
+
+/** A phrase service whose practicePhrase applies the level rules like the backend. */
+function fakePhraseService(calls = []) {
+  return {
+    getPhrases: async () => phrases,
+    practicePhrase: async (id, result) => {
+      calls.push([id, result]);
+      const phrase = phrases.find((p) => p.id === id);
+      const level = { KNOWN: Math.min(phrase.level + 1, 4), STAY: phrase.level, RESET: 1 }[result];
+      return { ...phrase, level };
+    },
+  };
+}
+
+async function withPhrases({ wordCalls = [], phraseCalls = [], shuffle = keepOrder } = {}) {
+  const model = createPracticeModel(
+    fakeService(wordCalls),
+    {},
+    shuffle,
+    () => 0,
+    undefined,
+    fakePhraseService(phraseCalls),
+  );
+  await model.load();
+  return model;
+}
+
+test("load tags words and phrases with their kind", async () => {
+  const model = await withPhrases();
+  assert.deepEqual(model.words.peek().map((w) => w.kind), ["word", "word", "word"]);
+  assert.deepEqual(model.phrases.peek().map((p) => [p.id, p.kind]), [["p1", "phrase"], ["p2", "phrase"]]);
+});
+
+test("load sets error when the phrases fail to load", async () => {
+  const model = createPracticeModel(fakeService(), {}, keepOrder, () => 0, undefined, { getPhrases: failing });
+  await model.load();
+  assert.equal(model.error.peek(), "offline");
+});
+
+test("the source starts at words, so phrases are only practiced once chosen", async () => {
+  const model = await withPhrases();
+  assert.equal(model.source.peek(), "words");
+  assert.equal(model.practicesWords(), true);
+
+  model.start(1);
+  assert.equal(model.cardCount(), 2);
+  assert.equal(model.currentKind(), "word");
+});
+
+test("countAt and countLabel count the items of the chosen source", async () => {
+  const model = await withPhrases();
+  assert.equal(model.countAt(1), 2);
+  assert.equal(model.countLabel(1), "2 words");
+  assert.equal(model.countLabel(3), "1 word");
+
+  model.setSource("phrases");
+  assert.equal(model.countAt(1), 1);
+  assert.equal(model.countAt(3), 0);
+  assert.equal(model.countLabel(1), "1 phrase");
+  assert.equal(model.countLabel(4), "0 phrases");
+  assert.equal(model.practicesWords(), false);
+
+  model.setSource("both");
+  assert.equal(model.countAt(1), 3);
+  assert.equal(model.countAt(2), 1);
+  assert.equal(model.countLabel(1), "2 words · 1 phrase");
+  assert.equal(model.countLabel(2), "0 words · 1 phrase");
+  assert.equal(model.practicesWords(), true);
+});
+
+test("start with the phrases source practices only phrases of the level", async () => {
+  const model = await withPhrases();
+  model.setSource("phrases");
+
+  model.start(2);
+
+  assert.equal(model.phase(), "practice");
+  assert.equal(model.cardCount(), 1);
+  assert.equal(model.currentKind(), "phrase");
+  assert.equal(model.currentPhrase().id, "p2");
+  assert.deepEqual(model.currentLines().map((l) => l.speaker), ["Anna", "Myyjä"]);
+  assert.equal(model.currentIsScene(), true);
+
+  model.back();
+  model.start(3); // only a word is at level 3
+  assert.equal(model.phase(), "choose");
+});
+
+test("the both source mixes words and phrases in one shuffled queue", async () => {
+  let shuffled;
+  const model = await withPhrases({
+    shuffle: (items) => {
+      shuffled = items;
+      return [items[2], items[0], items[1]];
+    },
+  });
+  model.setSource("both");
+
+  model.start(1);
+
+  assert.deepEqual(shuffled.map((i) => [i.kind, i.id]), [["word", "1"], ["word", "2"], ["phrase", "p1"]]);
+  assert.equal(model.cardCount(), 3);
+  assert.equal(model.currentKind(), "phrase");
+  assert.equal(model.currentIsScene(), false);
+});
+
+test("answer practices a word or a phrase by its kind and updates it in its own list", async () => {
+  const wordCalls = [];
+  const phraseCalls = [];
+  const model = await withPhrases({ wordCalls, phraseCalls, shuffle: (items) => [items[2], items[0], items[1]] });
+  model.setSource("both");
+  model.start(1);
+
+  model.reveal();
+  await model.answer("KNOWN"); // the phrase p1
+  assert.deepEqual(phraseCalls, [["p1", "KNOWN"]]);
+  assert.deepEqual(wordCalls, []);
+  assert.deepEqual(
+    model.phrases.peek().map((p) => [p.id, p.level, p.kind]),
+    [["p1", 2, "phrase"], ["p2", 2, "phrase"]],
+  );
+  assert.equal(model.words.peek().length, 3, "the words are left alone");
+
+  model.reveal();
+  await model.answer("RESET"); // the word 1
+  assert.deepEqual(wordCalls, [["1", "RESET"]]);
+  assert.deepEqual(phraseCalls, [["p1", "KNOWN"]]);
+  assert.equal(model.words.peek().find((w) => w.id === "1").kind, "word");
+
+  assert.equal(model.countAt(1), 2); // the words 1 and 2; p1 moved on to level 2
+  assert.equal(model.countLabel(2), "0 words · 2 phrases");
+  assert.deepEqual(model.results.peek(), { KNOWN: 1, STAY: 0, RESET: 1 });
+});
+
+test("a phrase card has no word derivations: no senses, sentence, grammar, forms or editor", async () => {
+  const model = await withPhrases();
+  model.setSource("phrases");
+  model.setPrompt("sentence");
+  model.start(2);
+  model.reveal();
+
+  assert.deepEqual(model.currentExamples(), []);
+  assert.equal(model.cardSentence(), null);
+  assert.equal(model.noSentence(), false);
+  assert.equal(model.currentSenseLabel(), "");
+  assert.equal(model.currentSenseExample(), null);
+  assert.deepEqual(model.currentOtherSenses(), []);
+  assert.equal(model.currentTranslation(), "");
+  assert.equal(model.currentFirstTranslation(), null);
+  assert.equal(model.currentPos(), "");
+  assert.deepEqual(model.currentGrammar(), []);
+  assert.deepEqual(model.currentOtherTranslations(), []);
+  assert.equal(model.hasMoreTranslations(), false);
+  assert.equal(model.moreTranslationsLabel(), "");
+
+  await model.showForms();
+  assert.equal(model.shownForms(), null);
+  model.editCurrent();
+  assert.equal(model.edit.editing.peek(), null);
+});
+
+test("a word card has no phrase lines", async () => {
+  const model = await withPhrases();
+  model.start(1);
+  assert.equal(model.currentPhrase(), null);
+  assert.deepEqual(model.currentLines(), []);
+  assert.equal(model.currentIsScene(), false);
+});
+
+test("an edited word keeps its kind in the running session", async () => {
+  const service = {
+    ...fakeService(),
+    updateVoci: async (id, voci) => ({ ...words.find((w) => w.id === id), ...voci }),
+  };
+  const model = createPracticeModel(service, {}, keepOrder, () => 0, undefined, fakePhraseService());
+  await model.load();
+  model.setSource("both");
+  model.start(1);
+
+  model.editCurrent();
+  model.edit.translations.peek()[0].text.update("kiitos paljon");
+  await model.edit.save();
+
+  assert.equal(model.currentKind(), "word");
+  assert.equal(model.currentTranslation(), "kiitos paljon");
+  assert.equal(model.words.peek().find((w) => w.id === "1").kind, "word");
+  assert.equal(model.countAt(1), 3);
+});
+
+test("the source stays for the next session, clear resets it and drops the phrases", async () => {
+  const model = await withPhrases();
+  model.setSource("phrases");
+  model.start(1);
+  model.back();
+  assert.equal(model.source.peek(), "phrases");
+
+  model.clear();
+  assert.equal(model.source.peek(), "words");
+  assert.deepEqual(model.phrases.peek(), []);
+});
+
+test("a requested level starts with the chosen source", async () => {
+  const model = createPracticeModel(fakeService(), {}, keepOrder, () => 0, undefined, fakePhraseService());
+  model.setSource("phrases");
+  model.request(1);
+
+  await model.load();
+
+  assert.equal(model.phase(), "practice");
+  assert.equal(model.current().id, "p1");
+});
