@@ -27,6 +27,7 @@ import com.leanLearn.backend.config.SecurityConfig;
 import com.leanLearn.backend.model.DictionaryEntryDTO;
 import com.leanLearn.backend.model.GrammarDTO;
 import com.leanLearn.backend.model.SenseDTO;
+import com.leanLearn.backend.model.TranslationGroupDTO;
 import com.leanLearn.backend.model.UserDTO;
 import com.leanLearn.backend.model.VerbInfoDTO;
 import com.leanLearn.backend.model.WordFormDTO;
@@ -144,6 +145,57 @@ class DictionaryControllerTest {
         mockMvc.perform(get("/api/dictionary/fi/talo/forms")).andExpect(status().isUnauthorized());
 
         verify(dictionaryService, never()).forms(any(), any());
+    }
+
+    @Test
+    void translationsReturnsGroups() throws Exception {
+        when(dictionaryService.translations("en", "fi", "house")).thenReturn(List.of(
+                new TranslationGroupDTO("noun", "human abode", List.of("talo")),
+                new TranslationGroupDTO("noun", "home for animal", List.of("koppi", "navetta"))));
+
+        mockMvc.perform(get("/api/dictionary/en/{word}/translations/fi", " house ").cookie(loginCookie()))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        [{"pos":"noun","sense":"human abode","words":["talo"]},
+                        {"pos":"noun","sense":"home for animal","words":["koppi","navetta"]}]
+                        """));
+    }
+
+    @Test
+    void translationsDecodeNonAsciiWords() throws Exception {
+        when(dictionaryService.translations("en", "fi", "café")).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/dictionary/en/{word}/translations/fi", "café").cookie(loginCookie()))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+    }
+
+    @Test
+    void translationsRejectInvalidLanguages() throws Exception {
+        mockMvc.perform(get("/api/dictionary/EN/house/translations/fi").cookie(loginCookie()))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/dictionary/en/house/translations/finnish").cookie(loginCookie()))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/dictionary/en/house/translations/sv").cookie(loginCookie()))
+                .andExpect(status().isBadRequest()); // only into Finnish
+
+        verify(dictionaryService, never()).translations(any(), any(), any());
+    }
+
+    @Test
+    void translationsPassUpstreamErrorOn() throws Exception {
+        when(dictionaryService.translations("en", "fi", "house"))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY));
+
+        mockMvc.perform(get("/api/dictionary/en/house/translations/fi").cookie(loginCookie()))
+                .andExpect(status().isBadGateway());
+    }
+
+    @Test
+    void translationsWithoutLoginIsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/dictionary/en/house/translations/fi")).andExpect(status().isUnauthorized());
+
+        verify(dictionaryService, never()).translations(any(), any(), any());
     }
 
     @Test

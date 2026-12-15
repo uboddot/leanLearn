@@ -28,7 +28,9 @@ import com.leanLearn.backend.config.CacheConfig;
 import com.leanLearn.backend.model.DictionaryEntryDTO;
 import com.leanLearn.backend.model.GrammarDTO;
 import com.leanLearn.backend.model.SenseDTO;
+import com.leanLearn.backend.model.TranslationGroupDTO;
 import com.leanLearn.backend.model.VerbInfoDTO;
+import com.leanLearn.backend.model.VociRequest;
 import com.leanLearn.backend.model.WordFormDTO;
 import com.leanLearn.backend.model.WordFormsDTO;
 
@@ -41,7 +43,8 @@ import com.leanLearn.backend.model.WordFormsDTO;
  * entry has none, the lookup still works. Forms come from the declension and conjugation tables of a lemma's entry;
  * for Finnish verbs they also give the group, stem and past participle ({@link FinnishVerbs}). Many inflected forms
  * have no entry of their own; for those an LLM may guess the lemma ({@link LemmaGuesser}), which counts only if its
- * forms contain the word. Results are cached; empty results and upstream errors are not.
+ * forms contain the word. Translations come from the "Translations" tables of a word's entry, e.g. English "house"
+ * into Finnish. Results are cached; empty results and upstream errors are not.
  */
 @Service
 public class WiktapiDictionaryService implements DictionaryService {
@@ -64,6 +67,11 @@ public class WiktapiDictionaryService implements DictionaryService {
     /** a word is rarely a form of more lemmas; each costs up to three upstream requests */
     private static final int MAX_LEMMAS = 3;
     private static final int MAX_IPA_LENGTH = 100;
+    /** a common word has dozens of senses; more groups or words than these are no use in a search result */
+    private static final int MAX_TRANSLATION_GROUPS = 30;
+    private static final int MAX_TRANSLATIONS_PER_GROUP = 10;
+    /** as long as a word the lookup accepts */
+    private static final int MAX_TRANSLATION_LENGTH = 100;
     private static final Set<String> DOT_SEGMENTS = Set.of(".", "..");
     /** Empty results are not cached, so unknown words cannot fill the cache; it only grows with real words. */
     private static final String UNLESS_EMPTY = "#result.isEmpty()";
@@ -158,6 +166,47 @@ public class WiktapiDictionaryService implements DictionaryService {
     @Cacheable(cacheNames = CacheConfig.FORMS, unless = UNLESS_EMPTY)
     public List<WordFormsDTO> forms(String lang, String word) {
         return wordForms(lang, word, fetchForms(lang, word));
+    }
+
+    @Override
+    @Cacheable(cacheNames = CacheConfig.TRANSLATIONS, key = "{#source, #target, #word}", unless = UNLESS_EMPTY)
+    public List<TranslationGroupDTO> translations(String source, String target, String word) {
+        List<TranslationTable> tables =
+                fetch(TranslationsResponse.class, "/v1/{edition}/word/{word}/translations?lang={lang}", word, source)
+                        .map(TranslationsResponse::translations)
+                        .orElse(null);
+        Map<GroupKey, Set<String>> wordsByGroup = new LinkedHashMap<>();
+        for (TranslationTable table : orEmpty(tables)) {
+            if (table.pos() != null && table.pos().length() > VociRequest.MAX_POS_LENGTH) {
+                continue; // could not be saved as a word
+            }
+            for (TranslationItem item : orEmpty(table.translations())) {
+                if (!target.equals(item.languageCode()) || item.word() == null || item.word().isBlank()
+                        || item.word().strip().length() > MAX_TRANSLATION_LENGTH) {
+                    continue; // a longer word could not be looked up
+                }
+                String sense = item.sense() == null || item.sense().isBlank() ? null : item.sense().strip();
+                if (sense != null && sense.length() > Glosses.MAX_LENGTH) {
+                    sense = sense.substring(0, Glosses.MAX_LENGTH);
+                }
+                GroupKey key = new GroupKey(table.pos(), sense);
+                Set<String> words = wordsByGroup.get(key);
+                if (words == null) {
+                    if (wordsByGroup.size() == MAX_TRANSLATION_GROUPS) {
+                        continue;
+                    }
+                    words = new LinkedHashSet<>();
+                    wordsByGroup.put(key, words);
+                }
+                if (words.size() < MAX_TRANSLATIONS_PER_GROUP) {
+                    words.add(item.word().strip());
+                }
+            }
+        }
+        return wordsByGroup.entrySet().stream()
+                .map(group -> new TranslationGroupDTO(group.getKey().pos(), group.getKey().sense(),
+                        List.copyOf(group.getValue())))
+                .toList();
     }
 
     /** The raw table rows of a word per part of speech; empty if it has none. Throws on upstream errors. */
@@ -435,6 +484,28 @@ public class WiktapiDictionaryService implements DictionaryService {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record PosDefinitions(String pos, List<Sense> senses) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record TranslationsResponse(List<TranslationTable> translations) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record TranslationTable(String pos, List<TranslationItem> translations) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record TranslationItem(String code, @JsonProperty("lang_code") String langCode, String sense,
+                                   String word) {
+
+        /** The language of the translation: Wiktionary gives it in {@code code}, some items only in lang_code. */
+        String languageCode() {
+            return code != null ? code : langCode;
+        }
+    }
+
+    /** A part of speech and sense; translations sharing both form one group. */
+    private record GroupKey(String pos, String sense) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

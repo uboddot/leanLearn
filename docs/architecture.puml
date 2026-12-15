@@ -31,7 +31,7 @@ node "Spring Boot backend (compose service backend)\nport 8080 (host BACKEND_POR
   component "JwtAuthFilter + SecurityConfig\n(stateless, all /api except register/login/logout\nneed the cookie)" as security
   component "controllers /api/auth, /api/voci,\n/api/dictionary, /api/sentences" as controllers
   component "services" as bsvc
-  component "WiktapiDictionaryService\n+ in-memory cache (dictionary, forms)\nuntil restart" as dict
+  component "WiktapiDictionaryService\n+ in-memory caches (dictionary, forms,\ntranslations) until restart" as dict
   component "LlmClient\n(GeminiLlmClient or DisabledLlmClient)" as llm <<optional>>
   component "LlmUsageLimiter\napp.llm.daily-limit-per-user (100)\nper user and UTC day, in memory" as limiter
   component "repositories (Spring Data JPA)\nddl-auto: validate" as repos

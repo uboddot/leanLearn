@@ -13,9 +13,10 @@ public class CacheConfig {
 
     public static final String DICTIONARY = "dictionary";
     public static final String FORMS = "forms";
+    public static final String TRANSLATIONS = "translations";
 
     @Bean
     public CacheManager cacheManager() {
-        return new ConcurrentMapCacheManager(DICTIONARY, FORMS);
+        return new ConcurrentMapCacheManager(DICTIONARY, FORMS, TRANSLATIONS);
     }
 }

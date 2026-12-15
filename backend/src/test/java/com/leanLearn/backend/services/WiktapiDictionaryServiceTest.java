@@ -27,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.leanLearn.backend.model.DictionaryEntryDTO;
 import com.leanLearn.backend.model.GrammarDTO;
 import com.leanLearn.backend.model.SenseDTO;
+import com.leanLearn.backend.model.TranslationGroupDTO;
 import com.leanLearn.backend.model.VerbInfoDTO;
 import com.leanLearn.backend.model.WordFormDTO;
 import com.leanLearn.backend.model.WordFormsDTO;
@@ -632,5 +633,101 @@ class WiktapiDictionaryServiceTest {
 
         assertThat(service.lookup("fi", "x", null)).extracting(DictionaryEntryDTO::lemma).containsExactly("a", "b", "c");
         server.verify(); // nothing is asked about d
+    }
+
+    // trimmed real response of api.wiktapi.dev
+    static final String HOUSE_TRANSLATIONS = """
+            {"word":"house","edition":"en","translations":[{"pos":"noun","lang_code":"en","translations":[
+            {"lang":"Estonian","code":"et","lang_code":"et","sense":"human abode","word":"maja"},
+            {"lang":"Finnish","code":"fi","lang_code":"fi","sense":"human abode","word":"talo"},
+            {"lang":"Finnish","code":"fi","lang_code":"fi","sense":"home for animal","english":"dog","word":"koppi"},
+            {"lang":"Finnish","code":"fi","lang_code":"fi","sense":"home for animal","word":"navetta"},
+            {"lang":"Finnish","code":"fi","lang_code":"fi","sense":"human abode","word":"talo"},
+            {"lang":"Swedish","code":"sv","lang_code":"sv","sense":"home for animal","word":"bur"}]},
+            {"pos":"verb","lang_code":"en","translations":[
+            {"lang":"Finnish","code":"fi","lang_code":"fi","sense":"human abode","word":"majoittaa"},
+            {"lang":"Finnish","lang_code":"fi","sense":"to keep within a structure","word":"säilyttää"}]}]}
+            """;
+
+    @Test
+    void translationsKeepOnlyTheTargetLanguageGroupedByPosAndSense() {
+        respond("/v1/en/word/house/translations?lang=en", HOUSE_TRANSLATIONS);
+
+        assertThat(service.translations("en", "fi", "house")).containsExactly(
+                new TranslationGroupDTO("noun", "human abode", List.of("talo")), // the duplicate is dropped
+                new TranslationGroupDTO("noun", "home for animal", List.of("koppi", "navetta")),
+                new TranslationGroupDTO("verb", "human abode", List.of("majoittaa")),
+                new TranslationGroupDTO("verb", "to keep within a structure", List.of("säilyttää")));
+    }
+
+    @Test
+    void translationsDropBlankWordsAndKeepGroupsWithoutSense() {
+        respond("/v1/en/word/so/translations?lang=en", """
+                {"translations":[{"pos":"adv","translations":[
+                {"code":"fi","sense":"","word":"niin"},
+                {"code":"fi","word":" "},
+                {"code":"fi","sense":"very","word":null}]}]}
+                """);
+
+        assertThat(service.translations("en", "fi", "so"))
+                .containsExactly(new TranslationGroupDTO("adv", null, List.of("niin")));
+    }
+
+    @Test
+    void translationsDropOverlongWordsAndPosAndCutOverlongSenses() {
+        String longSense = "s".repeat(300);
+        respond("/v1/en/word/long/translations?lang=en", """
+                {"translations":[
+                {"pos":"%s","translations":[{"code":"fi","sense":"x","word":"pitkä"}]},
+                {"pos":"adj","translations":[
+                {"code":"fi","sense":"%s","word":"pitkä"},
+                {"code":"fi","sense":"%s","word":"%s"}]}]}
+                """.formatted("p".repeat(21), longSense, longSense, "w".repeat(101)));
+
+        assertThat(service.translations("en", "fi", "long"))
+                .containsExactly(new TranslationGroupDTO("adj", "s".repeat(255), List.of("pitkä")));
+    }
+
+    @Test
+    void translationsOfAnUnknownWordAreEmpty() {
+        notFound("/v1/en/word/xyzzy/translations?lang=en");
+        respond("/v1/en/word/apple/translations?lang=en", """
+                {"translations":[{"pos":"noun","translations":[{"code":"sv","sense":"fruit","word":"äpple"}]}]}
+                """);
+
+        assertThat(service.translations("en", "fi", "xyzzy")).isEmpty();
+        assertThat(service.translations("en", "fi", "apple")).isEmpty(); // no Finnish translation
+        assertThat(service.translations("en", "fi", "..")).isEmpty(); // no upstream request
+        server.verify();
+    }
+
+    @Test
+    void translationsUpstreamErrorIsBadGateway() {
+        server.expect(requestTo(BASE + "/v1/en/word/house/translations?lang=en")).andRespond(withServerError());
+
+        assertThatThrownBy(() -> service.translations("en", "fi", "house"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY));
+    }
+
+    @Test
+    void translationsAreCappedAtThirtyGroupsOfTenWords() {
+        StringBuilder items = new StringBuilder();
+        for (int sense = 0; sense < 35; sense++) {
+            for (int word = 0; word < 12; word++) {
+                items.append(items.isEmpty() ? "" : ",")
+                        .append("{\"code\":\"fi\",\"sense\":\"s").append(sense).append("\",\"word\":\"w")
+                        .append(word).append("\"}");
+            }
+        }
+        respond("/v1/en/word/set/translations?lang=en",
+                "{\"translations\":[{\"pos\":\"noun\",\"translations\":[" + items + "]}]}");
+
+        List<TranslationGroupDTO> groups = service.translations("en", "fi", "set");
+
+        assertThat(groups).hasSize(30);
+        assertThat(groups.getLast().sense()).isEqualTo("s29");
+        assertThat(groups).allSatisfy(group -> assertThat(group.words())
+                .containsExactly("w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9"));
     }
 }
