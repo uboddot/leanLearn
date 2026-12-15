@@ -5,6 +5,7 @@ import { EditDialog } from "./EditDialog.js";
 import { FormsDialog } from "./FormsDialog.js";
 import { PhraseCard } from "./PhraseCard.js";
 import { PracticeAnswers } from "./PracticeAnswers.js";
+import { SceneCard } from "./SceneCard.js";
 import { SentencePractice, SentenceStart } from "./SentencePractice.js";
 import { GrammarLine, TranslationText } from "./TranslationText.js";
 import { linkCSS, modal } from "./util.js";
@@ -156,7 +157,10 @@ function Session({ model }) {
       h("progress", { max: model.cardCount, value: model.cardNumber, "aria-label": "Cards done" }),
       h("span", {}, model.progress),
     ),
-    () => (model.currentKind() === "phrase" ? h(PhraseCard, { model }) : h(WordCard, { model })),
+    () => {
+      if (model.currentKind() === "word") return h(WordCard, { model });
+      return model.currentIsScene() ? h(SceneCard, { model }) : h(PhraseCard, { model });
+    },
   );
 }
 
