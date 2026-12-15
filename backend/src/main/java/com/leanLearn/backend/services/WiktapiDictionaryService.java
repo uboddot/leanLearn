@@ -30,6 +30,7 @@ import com.leanLearn.backend.model.GrammarDTO;
 import com.leanLearn.backend.model.SenseDTO;
 import com.leanLearn.backend.model.TranslationGroupDTO;
 import com.leanLearn.backend.model.VerbInfoDTO;
+import com.leanLearn.backend.model.VociRequest;
 import com.leanLearn.backend.model.WordFormDTO;
 import com.leanLearn.backend.model.WordFormsDTO;
 
@@ -69,6 +70,8 @@ public class WiktapiDictionaryService implements DictionaryService {
     /** a common word has dozens of senses; more groups or words than these are no use in a search result */
     private static final int MAX_TRANSLATION_GROUPS = 30;
     private static final int MAX_TRANSLATIONS_PER_GROUP = 10;
+    /** as long as a word the lookup accepts */
+    private static final int MAX_TRANSLATION_LENGTH = 100;
     private static final Set<String> DOT_SEGMENTS = Set.of(".", "..");
     /** Empty results are not cached, so unknown words cannot fill the cache; it only grows with real words. */
     private static final String UNLESS_EMPTY = "#result.isEmpty()";
@@ -174,11 +177,18 @@ public class WiktapiDictionaryService implements DictionaryService {
                         .orElse(null);
         Map<GroupKey, Set<String>> wordsByGroup = new LinkedHashMap<>();
         for (TranslationTable table : orEmpty(tables)) {
+            if (table.pos() != null && table.pos().length() > VociRequest.MAX_POS_LENGTH) {
+                continue; // could not be saved as a word
+            }
             for (TranslationItem item : orEmpty(table.translations())) {
-                if (!target.equals(item.languageCode()) || item.word() == null || item.word().isBlank()) {
-                    continue;
+                if (!target.equals(item.languageCode()) || item.word() == null || item.word().isBlank()
+                        || item.word().strip().length() > MAX_TRANSLATION_LENGTH) {
+                    continue; // a longer word could not be looked up
                 }
                 String sense = item.sense() == null || item.sense().isBlank() ? null : item.sense().strip();
+                if (sense != null && sense.length() > Glosses.MAX_LENGTH) {
+                    sense = sense.substring(0, Glosses.MAX_LENGTH);
+                }
                 GroupKey key = new GroupKey(table.pos(), sense);
                 Set<String> words = wordsByGroup.get(key);
                 if (words == null) {

@@ -89,7 +89,8 @@ public class DictionaryController {
     @Operation(summary = "Translate a word",
             description = "Returns the translations of a word into another language from its Wiktionary entry, "
                     + "grouped by part of speech and sense, e.g. en/house/translations/fi gives talo for the sense "
-                    + "\"human abode\". Look up a translation to get its meanings and forms. Results are cached.")
+                    + "\"human abode\". Look up a translation to get its meanings and forms. The translations are "
+                    + "only into Finnish, the language the app teaches. Results are cached.")
     @ApiResponse(responseCode = "200",
             description = "One group per part of speech and sense; empty if the word or its translations are unknown",
             content = @Content(mediaType = "application/json",
@@ -102,8 +103,9 @@ public class DictionaryController {
             @PathVariable @Pattern(regexp = "[a-z]{2,3}") String source,
             @Parameter(description = "The dictionary form of the word", example = "house")
             @PathVariable @NotBlank @Size(max = 100) String word,
-            @Parameter(description = "Language code of the translations", example = "fi")
-            @PathVariable @Pattern(regexp = "[a-z]{2,3}") String target) {
+            // one target only, so a word cannot fill the cache once per language of its translation table
+            @Parameter(description = "Language code of the translations; only fi", example = "fi")
+            @PathVariable @Pattern(regexp = "fi") String target) {
         return dictionaryService.translations(source, target, word.strip());
     }
 }

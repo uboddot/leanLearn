@@ -176,6 +176,8 @@ class DictionaryControllerTest {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/api/dictionary/en/house/translations/finnish").cookie(loginCookie()))
                 .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/dictionary/en/house/translations/sv").cookie(loginCookie()))
+                .andExpect(status().isBadRequest()); // only into Finnish
 
         verify(dictionaryService, never()).translations(any(), any(), any());
     }

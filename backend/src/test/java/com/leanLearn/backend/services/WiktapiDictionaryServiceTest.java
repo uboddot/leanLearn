@@ -674,6 +674,21 @@ class WiktapiDictionaryServiceTest {
     }
 
     @Test
+    void translationsDropOverlongWordsAndPosAndCutOverlongSenses() {
+        String longSense = "s".repeat(300);
+        respond("/v1/en/word/long/translations?lang=en", """
+                {"translations":[
+                {"pos":"%s","translations":[{"code":"fi","sense":"x","word":"pitkä"}]},
+                {"pos":"adj","translations":[
+                {"code":"fi","sense":"%s","word":"pitkä"},
+                {"code":"fi","sense":"%s","word":"%s"}]}]}
+                """.formatted("p".repeat(21), longSense, longSense, "w".repeat(101)));
+
+        assertThat(service.translations("en", "fi", "long"))
+                .containsExactly(new TranslationGroupDTO("adj", "s".repeat(255), List.of("pitkä")));
+    }
+
+    @Test
     void translationsOfAnUnknownWordAreEmpty() {
         notFound("/v1/en/word/xyzzy/translations?lang=en");
         respond("/v1/en/word/apple/translations?lang=en", """
