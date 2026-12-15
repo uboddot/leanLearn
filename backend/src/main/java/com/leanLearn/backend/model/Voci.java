@@ -9,24 +9,14 @@ import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "voci")
-public class Voci {
+public class Voci extends Practicable {
 
-    public static final int MIN_LEVEL = 1;
-    public static final int MAX_LEVEL = 4;
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private String id;
-    private String userId;
     private String original;
     @Column(length = 20)
     private String pos;
@@ -36,9 +26,6 @@ public class Voci {
     private Grammar grammar;
     /** The order of this sense among the user's words with the same original, from 0. */
     private int sensePosition;
-    private int level;
-    private Instant levelChangedAt;
-    private Instant createdAt;
 
     @ElementCollection
     @CollectionTable(name = "voci_example", joinColumns = @JoinColumn(name = "voci_id"))
@@ -57,19 +44,13 @@ public class Voci {
 
     public Voci(String userId, String original, String pos, List<Translation> translations, List<String> examples,
             Instant now) {
-        this.userId = userId;
+        super(userId, now);
         setText(original, pos, translations, examples);
-        this.level = MIN_LEVEL;
-        this.levelChangedAt = now;
-        this.createdAt = now;
     }
 
-    public String getId() {
-        return id;
-    }
-
-    public String getUserId() {
-        return userId;
+    @Override
+    public LevelChange levelChange(Instant changedAt) {
+        return LevelChange.forVoci(getId(), getLevel(), changedAt);
     }
 
     public String getOriginal() {
@@ -85,24 +66,12 @@ public class Voci {
         return translations;
     }
 
-    public int getLevel() {
-        return level;
-    }
-
     public int getSensePosition() {
         return sensePosition;
     }
 
     public void setSensePosition(int sensePosition) {
         this.sensePosition = sensePosition;
-    }
-
-    public Instant getLevelChangedAt() {
-        return levelChangedAt;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 
     public List<String> getExamples() {
@@ -137,10 +106,5 @@ public class Voci {
         this.translations.addAll(translations);
         this.examples.clear();
         this.examples.addAll(examples);
-    }
-
-    public void setLevel(int level, Instant now) {
-        this.level = level;
-        this.levelChangedAt = now;
     }
 }
