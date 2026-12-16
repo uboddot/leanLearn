@@ -17,8 +17,11 @@ import jakarta.persistence.LockModeType;
 
 public interface VociRepository extends JpaRepository<Voci, String> {
 
-    /** Loads the translations, examples and tags in the same query, not three queries per word. */
-    @EntityGraph(attributePaths = {"translations", "examples", "tags"})
+    /**
+     * Loads the translations and examples in the same query, not two queries per word. The tags come in batches,
+     * see {@link Voci#getTags}.
+     */
+    @EntityGraph(attributePaths = {"translations", "examples"})
     List<Voci> findByUserIdOrderByOriginalAsc(String userId);
 
     /** Each tag of the user's words with how many words have it. */

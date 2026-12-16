@@ -7,6 +7,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.hibernate.annotations.BatchSize;
+
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -42,7 +44,11 @@ public class Voci extends Practicable {
     @OrderColumn(name = "position")
     private List<Translation> translations = new ArrayList<>();
 
-    /** Normalised, see {@link Tags}. */
+    /**
+     * Normalised, see {@link Tags}. Loaded for up to 100 words in one query: joined into the word list's fetch
+     * with the translations and examples, the rows would multiply (20 x 20 x 10 per word).
+     */
+    @BatchSize(size = 100)
     @ElementCollection
     @CollectionTable(name = "voci_tag", joinColumns = @JoinColumn(name = "voci_id"))
     @Column(name = "tag", length = Tags.MAX_LENGTH)
@@ -108,6 +114,7 @@ public class Voci extends Practicable {
         this.grammar = grammar;
     }
 
+    /** Loaded in batches of 100 words, not joined: see the field. */
     public Set<String> getTags() {
         return tags;
     }
