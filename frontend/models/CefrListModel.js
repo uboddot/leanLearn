@@ -1,5 +1,6 @@
 import { State } from "../laf/index.js";
-import { grammarLine } from "./dictionary.js";
+import { firstTranslation, headwordsOf, moreLabel, otherTranslations } from "./dictionary.js";
+import { groupByLetter, withHeadwords } from "./VociListModel.js";
 
 /**
  * @typedef {import("../services/cefrListService.js").CefrLevel} CefrLevel
@@ -15,14 +16,17 @@ export const SOURCE =
 
 /** the most words one import may add, as the backend allows */
 export const MAX_BATCH = 200;
+/** how the list is grouped: in the list's order, the default, or by first letter like the user's words */
+export const SORTS = [
+  { sort: "list", label: "List order" },
+  { sort: "letter", label: "A–Z" },
+];
+
+/** how many words of the list's order go into one group */
+export const LIST_GROUP_SIZE = 100;
+
 /** how many words an import adds unless the user asks for another number */
 export const DEFAULT_BATCH = 20;
-
-/** "big, large" */
-export const translationsText = (word) => word.translations.map((t) => t.text).join(", ");
-
-/** the part of speech and grammar of a word, like a saved word: ["noun", "talon, taloa, taloja", "Kotus 1"] */
-export const grammarOf = (word) => grammarLine(word);
 
 /** whether a word's Finnish original or one of its translations contains the query; case is ignored */
 const matches = (word, query) =>
@@ -49,8 +53,10 @@ function resultMessage({ added, updated }, level) {
 }
 
 /**
- * Presentation model of the word lists page: the shared CEFR word lists, one level at a time, with a filter. The
- * words the user already has are marked, and the next batch of the others can be added to their words.
+ * Presentation model of the word lists page: the shared CEFR word lists, one level at a time, shown like the
+ * user's words: grouped in the list's order or by letter, words with the same original under one headword, with
+ * a filter. The words the user already has are marked, and the next batch of the others can be added to their
+ * words.
  * @param {{
  *   getLevels: () => Promise<CefrLevel[]>,
  *   getWords: (level: string) => Promise<CefrWord[]>,
@@ -66,6 +72,9 @@ export function createCefrListModel(service, myWords) {
   const query = new State("");
   const loading = new State(false);
   const error = new State(null);
+  const sort = new State(SORTS[0].sort);
+  /** ids of the words whose other translations are shown */
+  const expanded = new State(new Set());
   /** how many words the next import adds */
   const batchSize = new State(DEFAULT_BATCH);
   const importing = new State(false);
@@ -120,6 +129,47 @@ export function createCefrListModel(service, myWords) {
     const q = normalizedQuery();
     return q ? words.subscribe().filter((word) => matches(word, q)) : words.subscribe();
   };
+
+  /** the shown words in groups of {@link LIST_GROUP_SIZE} by their place in the list: "1–100", "101–200", … */
+  function groupByList(shown) {
+    const all = words.subscribe();
+    const place = new Map(all.map((word, i) => [word.id, i]));
+    const groups = new Map();
+    for (const word of shown) {
+      const start = Math.floor(place.get(word.id) / LIST_GROUP_SIZE) * LIST_GROUP_SIZE;
+      if (!groups.has(start)) {
+        const label = `${start + 1}–${Math.min(start + LIST_GROUP_SIZE, all.length)}`;
+        groups.set(start, { key: `list-${start + 1}`, label, vocis: [] });
+      }
+      groups.get(start).vocis.push(word);
+    }
+    return [...groups.values()];
+  }
+
+  /**
+   * @returns {import("./VociListModel.js").HeadwordGroup[]} the words that match the filter in groups of the
+   *   selected sort; words with the same original in a group under one headword
+   */
+  const groups = () => {
+    const shown = visible();
+    return (sort.subscribe() === "letter" ? groupByLetter(shown) : groupByList(shown)).map(withHeadwords);
+  };
+
+  /** numbered senses, pronunciation and grammar of a headword, like the user's words */
+  const headwords = headwordsOf(() => words.subscribe());
+
+  /** whether the user has every sense of a headword */
+  const isHeadwordOwned = (headword) => headword.senses.every(isOwned);
+
+  /** whether the other translations of a word are shown */
+  const isExpanded = (id) => expanded.subscribe().has(id);
+
+  /** shows or hides the other translations of a word */
+  function toggleTranslations(id) {
+    const ids = new Set(expanded.peek());
+    if (!ids.delete(id)) ids.add(id);
+    expanded.update(ids);
+  }
 
   /** "1029 words", or "12 of 1029 words" while filtering */
   const countLabel = () => {
@@ -214,6 +264,8 @@ export function createCefrListModel(service, myWords) {
     batchSize.update(DEFAULT_BATCH);
     importing.update(false);
     importResult.update(null);
+    sort.update(SORTS[0].sort);
+    expanded.update(new Set());
     cache.clear();
   }
 
@@ -236,8 +288,22 @@ export function createCefrListModel(service, myWords) {
     maxBatch,
     showImport,
     canImport,
-    translationsText,
-    grammarOf,
+    sorts: SORTS,
+    isSort: (s) => sort.subscribe() === s,
+    selectSort: (s) => sort.update(s),
+    groups,
+    isHeadwordOwned,
+    isNumbered: headwords.isNumbered,
+    senseNumber: headwords.senseNumber,
+    headwordIpa: headwords.headwordIpa,
+    headwordGrammar: headwords.headwordGrammar,
+    senseGrammar: headwords.senseGrammar,
+    firstTranslation,
+    otherTranslations,
+    hasMoreTranslations: (word) => otherTranslations(word).length > 0,
+    moreLabel: (word) => moreLabel(word, isExpanded(word.id)),
+    isExpanded,
+    toggleTranslations,
     setBatchSize,
     select,
     importBatch,

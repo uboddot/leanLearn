@@ -11,8 +11,11 @@ import { linkCSS, modal } from "./util.js";
 
 linkCSS("VociList.css");
 
-/** the main translation, and the other ones behind a toggle */
-function Translations({ model, voci }) {
+/**
+ * the main translation, and the other ones behind a toggle; the model knows which are shown, see
+ * VociListModel.js or CefrListModel.js
+ */
+export function Translations({ model, voci }) {
   const others = model.otherTranslations(voci);
   const id = `word-card-more-${voci.id}`;
   return h(
@@ -172,8 +175,11 @@ function WordCard({ model, headword }) {
   );
 }
 
-/** a heading and its words, in a box that scrolls once it holds more than about ten */
-function Group({ model, group }) {
+/**
+ * a heading and its words, in a box that scrolls once it holds more than about ten; Card shows one headword,
+ * a word card of the user's words by default
+ */
+export function Group({ model, group, Card = WordCard }) {
   const id = `voci-group-${group.key}`;
   return h(
     "section",
@@ -187,21 +193,21 @@ function Group({ model, group }) {
     h(
       "ul",
       { class: "voci-list__words" },
-      group.headwords.map((headword) => h(WordCard, { model, headword })),
+      group.headwords.map((headword) => h(Card, { model, headword })),
     ),
   );
 }
 
-/** search and the choice of grouping */
-function Toolbar({ model }) {
+/** search and the choice of grouping, see SORTS in VociListModel.js or CefrListModel.js */
+export function Toolbar({ model, placeholder = "Search your words" }) {
   return h(
     "div",
     { class: "voci-list__toolbar" },
     h("input", {
       type: "search",
       class: "voci-list__search",
-      placeholder: "Search your words",
-      "aria-label": "Search your words",
+      placeholder,
+      "aria-label": placeholder,
       value: model.query,
       onInput: (e) => model.query.update(e.target.value),
     }),

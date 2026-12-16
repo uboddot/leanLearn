@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { State } from "../laf/index.js";
-import { createCefrListModel, grammarOf, MAX_BATCH, translationsText } from "../models/CefrListModel.js";
+import { createCefrListModel, LIST_GROUP_SIZE, MAX_BATCH } from "../models/CefrListModel.js";
 
 const word = (original, ...texts) => ({
   id: original,
@@ -155,24 +155,6 @@ test("clear forgets everything, so the next load fetches again", async () => {
   assert.deepEqual(service.calls, ["A1", "A1"]);
 });
 
-test("translationsText joins the translations", () => {
-  assert.equal(translationsText(iso), "big, large");
-});
-
-test("grammarOf shows the part of speech and the grammar like a saved word", () => {
-  const grammar = {
-    kotusType: 1,
-    verbGroup: null,
-    stem: null,
-    pastParticiple: null,
-    genitive: "talon",
-    partitive: "taloa",
-    pluralPartitive: "taloja",
-  };
-  assert.deepEqual(grammarOf({ ...talo, grammar }), ["noun", "talon, taloa, taloja", "Kotus 1"]);
-  assert.deepEqual(grammarOf({ ...iso, grammar: null }), ["adjective"]);
-});
-
 test("load loads the user's words too, and the words they have are marked", async () => {
   const words = myWords([mine(" ISO ", "adj"), mine("talo", "verb")]);
   const model = createCefrListModel(stub(), words);
@@ -308,4 +290,85 @@ test("clear resets the import", async () => {
   assert.equal(model.batchSize.peek(), 20);
   assert.equal(model.importResult.peek(), null);
   assert.equal(model.showImport(), false);
+});
+
+/** the originals of each group's headwords, by group label */
+const shape = (groups) => Object.fromEntries(groups.map((g) => [g.label, g.headwords.map((hw) => hw.original)]));
+
+test("the words are grouped in the list's order by default, a hundred to a group", async () => {
+  const model = createCefrListModel(stub({ getWords: async () => nouns(LIST_GROUP_SIZE + 5) }), myWords());
+  await model.load();
+  const groups = model.groups();
+  assert.deepEqual(
+    groups.map((g) => [g.label, g.headwords.length]),
+    [
+      ["1–100", 100],
+      ["101–105", 5],
+    ],
+  );
+  assert.equal(groups[0].headwords[0].original, "sana0");
+  model.query.update("word 102");
+  assert.deepEqual(shape(model.groups()), { "101–105": ["sana102"] }); // a group keeps its place in the list
+});
+
+test("A–Z groups the words by first letter like the user's words", async () => {
+  const model = createCefrListModel(stub(), myWords());
+  await model.load();
+  assert.deepEqual(model.sorts.map((s) => s.sort), ["list", "letter"]);
+  assert.equal(model.isSort("list"), true);
+  assert.deepEqual(shape(model.groups()), { "1–2": ["iso", "talo"] });
+  model.selectSort("letter");
+  assert.equal(model.isSort("letter"), true);
+  assert.deepEqual(shape(model.groups()), { I: ["iso"], T: ["talo"] });
+});
+
+test("words with the same original are numbered senses of one headword", async () => {
+  const grammar = { kotusType: 27, verbGroup: null, stem: null, pastParticiple: null, genitive: "kuuden" };
+  const six = { ...word("kuusi", "six"), id: "six", pos: "num", ipa: "/ˈkuːsi/", grammar };
+  const spruce = { ...word("kuusi", "spruce"), id: "spruce", ipa: "/ˈkuːsi/", grammar };
+  const model = createCefrListModel(stub({ getWords: async () => [six, talo, spruce] }), myWords());
+  await model.load();
+  const [headword] = model.groups()[0].headwords;
+  assert.deepEqual(
+    headword.senses.map((s) => s.id),
+    ["six", "spruce"],
+  );
+  assert.equal(model.isNumbered(six), true);
+  assert.equal(model.senseNumber(spruce), 2);
+  assert.equal(model.isNumbered(talo), false);
+  assert.equal(model.headwordIpa(headword), "/ˈkuːsi/");
+  assert.deepEqual(model.headwordGrammar(headword), []); // the parts of speech differ
+  assert.deepEqual(model.senseGrammar(six), ["numeral", "kuuden", "Kotus 27"]);
+});
+
+test("a headword is owned when the user has all its senses", async () => {
+  const six = { ...word("kuusi", "six"), id: "six", pos: "num" };
+  const spruce = { ...word("kuusi", "spruce"), id: "spruce" };
+  const words = myWords([mine("kuusi", "num")]);
+  const model = createCefrListModel(stub({ getWords: async () => [six, spruce] }), words);
+  await model.load();
+  const [headword] = model.groups()[0].headwords;
+  assert.equal(model.isOwned(six), true);
+  assert.equal(model.isOwned(spruce), false);
+  assert.equal(model.isHeadwordOwned(headword), false);
+  words.vocis.update([mine("kuusi", "num"), mine("kuusi", "noun")]);
+  assert.equal(model.isHeadwordOwned(headword), true);
+});
+
+test("the other translations of a word are shown on request", async () => {
+  const model = createCefrListModel(stub(), myWords());
+  await model.load();
+  assert.equal(model.firstTranslation(iso).text, "big");
+  assert.equal(model.hasMoreTranslations(iso), true);
+  assert.equal(model.hasMoreTranslations(talo), false);
+  assert.equal(model.moreLabel(iso), "+1 more");
+  model.toggleTranslations(iso.id);
+  assert.equal(model.isExpanded(iso.id), true);
+  assert.equal(model.moreLabel(iso), "Show less");
+  assert.deepEqual(
+    model.otherTranslations(iso).map((t) => t.text),
+    ["large"],
+  );
+  model.clear();
+  assert.equal(model.isExpanded(iso.id), false);
 });
