@@ -3,7 +3,7 @@ package com.leanLearn.backend.model;
 import jakarta.persistence.Embeddable;
 
 /**
- * The grammar of a saved word, columns of {@code voci}. Hibernate leaves it null when all columns are null, see
+ * The grammar of a saved word or a list word, columns of {@code voci} and {@code cefr_word}. Hibernate leaves it null when all columns are null, see
  * {@link GrammarDTO}.
  */
 @Embeddable

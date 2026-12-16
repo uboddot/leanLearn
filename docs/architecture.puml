@@ -29,7 +29,7 @@ node "nginx (compose service frontend)\nhost port FRONTEND_PORT (default 5173) -
 
 node "Spring Boot backend (compose service backend)\nport 8080 (host BACKEND_PORT)" as backend {
   component "JwtAuthFilter + SecurityConfig\n(stateless, all /api except register/login/logout\nneed the cookie)" as security
-  component "controllers /api/auth, /api/voci,\n/api/phrases, /api/tags, /api/dictionary,\n/api/sentences" as controllers
+  component "controllers /api/auth, /api/voci,\n/api/phrases, /api/tags, /api/cefr-lists,\n/api/dictionary, /api/sentences" as controllers
   component "services" as bsvc
   component "WiktapiDictionaryService\n+ in-memory caches (dictionary, forms,\ntranslations) until restart" as dict
   component "LlmClient\n(GeminiLlmClient or DisabledLlmClient)" as llm <<optional>>

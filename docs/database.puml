@@ -122,6 +122,42 @@ entity "phrase_tag" as phrase_tag {
   * tag_id : varchar(255) <<PK, FK>> <<index>>
 }
 
+entity "cefr_word" as cefr_word {
+  * id : varchar(255) <<PK>>
+  --
+  * level : varchar(10)
+    check level in ('A1','A2.1','A2.2','A2','B1','B1.2','B2')
+  * position : integer
+    check position >= 0
+  * original : varchar(255)
+    check length(trim(original)) > 0
+  pos : varchar(20)
+  ipa : varchar(100)
+  .. grammar (all optional) ..
+  kotus_type : smallint
+    check kotus_type 1..99
+  verb_group : smallint
+    check verb_group 1..6
+  stem : varchar(100)
+  past_participle : varchar(100)
+  genitive : varchar(100)
+  partitive : varchar(100)
+  plural_partitive : varchar(100)
+  --
+  unique (level, original, pos)
+}
+
+entity "cefr_word_translation" as cefr_word_translation {
+  * cefr_word_id : varchar(255) <<PK, FK>>
+  * position : integer <<PK>>
+    check position >= 0
+  --
+  * text : varchar(255)
+    check length(trim(text)) > 0
+  note : varchar(255)
+  labels : varchar(255)
+}
+
 app_user ||--o{ voci : "user_id\non delete cascade"
 voci ||--|{ voci_translation : "voci_id\non delete cascade"
 voci ||--o{ voci_example : "voci_id\non delete cascade"
@@ -134,6 +170,7 @@ phrase ||--o{ phrase_tag : "phrase_id\non delete cascade"
 app_user ||--o{ tag : "user_id\non delete cascade"
 tag ||--o{ voci_tag : "tag_id\non delete cascade"
 tag ||--o{ phrase_tag : "tag_id\non delete cascade"
+cefr_word ||--|{ cefr_word_translation : "cefr_word_id\non delete cascade"
 
 note right of voci
   Senses: the voci rows of one user with the
@@ -180,6 +217,23 @@ note bottom of tag
   most 10 per word or phrase and no comma, and
   deletes a tag once no word or phrase has it:
   enforced by the API, not by the schema.
+end note
+
+note bottom of cefr_word
+  Shared word lists by CEFR level, owned by no
+  user; position is the order within a level.
+  A1/A2 are seeded from the CEFR-J Wordlist 1.5
+  (Yukio Tono, Tokyo University of Foreign
+  Studies; free for commercial use if cited),
+  translated with wiktapi.dev and reviewed.
+  ipa and grammar: the same columns as voci,
+  looked up once when the list is generated.
+  Generator: scripts/seed/cefrj/.
+end note
+
+note bottom of cefr_word_translation
+  English translations, position 0 the main one.
+  Same columns as voci_translation.
 end note
 
 legend right

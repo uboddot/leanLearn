@@ -32,6 +32,10 @@ package controller {
   class TagController <<RestController /api/tags>> {
     +getAll(userId) : List<TagDTO>
   }
+  class CefrListController <<RestController /api/cefr-lists>> {
+    +levels() : List<CefrLevelDTO>
+    +words(level) : List<CefrWordDTO>
+  }
   class DictionaryController <<RestController /api/dictionary>> {
     +lookup(userId, lang, word) : List<DictionaryEntryDTO>
     +forms(lang, word) : List<WordFormsDTO>
@@ -44,6 +48,10 @@ package controller {
 }
 
 package services {
+  class CefrWordService <<Service>> {
+    +levels() : List<CefrLevelDTO>
+    +words(level) : List<CefrWordDTO>
+  }
   class AuthService <<Service>> {
     +register(AuthRequest) : UserDTO
     +login(AuthRequest) : UserDTO
@@ -147,6 +155,10 @@ package repository {
     +findByUserIdAndNameIn(userId, names)
     +deleteUnusedByUserId(userId) : int
   }
+  interface CefrWordRepository <<JpaRepository<CefrWord, String>>> {
+    +countByLevel() : List<CefrLevelDTO>
+    +findByLevelOrderByPosition(level)
+  }
   interface LevelChangeRepository <<JpaRepository<LevelChange, String>>> {
     +findVociChangesByUserId(userId)
   }
@@ -196,13 +208,23 @@ package model {
     -text : String
     -translation : String
   }
-  class Translation <<Embeddable voci_translation>> {
+  class CefrWord <<Entity cefr_word, @Immutable>> {
+    -id : String
+    -level : String
+    -position : int
+    -original : String
+    -pos : String
+    -ipa : String
+    -grammar : Grammar
+    -translations : List<Translation>
+  }
+  class Translation <<Embeddable voci_translation, cefr_word_translation>> {
     -text : String
     -note : String
     -labels : String
     +getLabels() : List<String>
   }
-  class Grammar <<Embeddable, columns of voci>> {
+  class Grammar <<Embeddable, columns of voci and cefr_word>> {
     -kotusType : Short
     -verbGroup : Short
     -stem : String
@@ -247,7 +269,7 @@ package model {
   }
 
   package "model (DTOs and requests)" as dtos {
-    class "AuthRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO" as DtoList <<records>>
+    class "AuthRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO" as DtoList <<records>>
   }
 }
 
@@ -286,6 +308,8 @@ Phrase *-- "1..30" PhraseLine : lines\n(ordered)
 Voci "*" --> "0..10" Tag : tags (ManyToMany\nvoci_tag)
 Tag "*" --> "1" AppUser : userId
 Phrase "*" --> "0..10" Tag : tags (ManyToMany\nphrase_tag)
+CefrWord *-- "0..1" Grammar : grammar
+CefrWord *-- "1..*" Translation : translations\n(ordered, 0 = main)
 Voci --|> Practicable
 Phrase --|> Practicable
 
@@ -295,6 +319,7 @@ AuthController --> AuthCookie
 VociController --> VociService
 PhraseController --> PhraseService
 TagController --> TagService
+CefrListController --> CefrWordService
 DictionaryController --> DictionaryService
 DictionaryController --> AuthService : usesAiFeatures?
 SentenceController --> SentenceService
@@ -312,6 +337,7 @@ TagService --> PhraseRepository
 TagService --> TagRepository
 VociService --> TagService : resolve, deleteUnused
 PhraseService --> TagService : resolve, deleteUnused
+CefrWordService --> CefrWordRepository
 LevelService --> LevelChangeRepository
 WiktapiDictionaryService ..|> DictionaryService
 WiktapiDictionaryService --> LemmaGuesser
@@ -343,6 +369,7 @@ VociRepository ..> Voci
 LevelChangeRepository ..> LevelChange
 PhraseRepository ..> Phrase
 TagRepository ..> Tag
+CefrWordRepository ..> CefrWord
 
 note bottom of config
   Left out: CorsConfig (app.cors.allowed-origins)

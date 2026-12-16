@@ -9,3 +9,4 @@ export const SearchContext = new Context(null);
 export const SentenceContext = new Context(null);
 export const VerbGroupsContext = new Context(null);
 export const PhraseListContext = new Context(null);
+export const CefrListContext = new Context(null);

@@ -6,7 +6,7 @@ import java.util.List;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
-/** One translation of a word, a row of {@code voci_translation}. */
+/** One translation of a word, a row of {@code voci_translation} or {@code cefr_word_translation}. */
 @Embeddable
 public class Translation {
 
