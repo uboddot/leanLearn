@@ -1,0 +1,101 @@
+/* the tags in an editor: chips and the input share a box that looks like one input */
+.tag-input {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.tag-input__label,
+.tag-input__hint {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.tag-input__hint {
+  margin: 0;
+  font-size: var(--text-small);
+}
+
+.tag-input__box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+}
+
+.tag-input__box:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.tag-input__chips {
+  display: contents;
+}
+
+.tag-input__chips .tag-chip {
+  color: var(--color-text);
+  padding-right: 0.2rem;
+}
+
+/* the box draws the border; the input itself is plain */
+.tag-input .tag-input__field {
+  flex: 1 1 6rem;
+  min-width: 6rem;
+  padding: 0.35rem 0.25rem;
+  border: none;
+  background: none;
+  outline: none;
+}
+
+.tag-input__remove {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tag-input__remove:hover,
+.tag-input__remove:focus-visible {
+  background-color: var(--color-secondary);
+  color: var(--color-text);
+}
+
+.tag-input__suggestions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+}
+
+.tag-input__suggestions:not(:empty) {
+  border: 1px solid var(--color-border-strong);
+}
+
+.tag-input__suggestion {
+  padding: var(--space-s) 0.875rem;
+  cursor: pointer;
+}
+
+.tag-input__suggestion:hover,
+.tag-input__suggestion[aria-selected="true"] {
+  background-color: var(--color-secondary);
+}
+
+.tag-input__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-small);
+}

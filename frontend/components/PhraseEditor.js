@@ -4,6 +4,7 @@ import {
   MAX_TEXT_LENGTH,
   MAX_TITLE_LENGTH,
 } from "../models/PhraseListModel.js";
+import { TagInput } from "./TagInput.js";
 import { linkCSS } from "./util.js";
 
 // the dialog, its inputs, icon buttons and actions look like the word editor's
@@ -125,6 +126,7 @@ export function PhraseEditor({ draft }) {
           "+ Add line",
         ),
       ),
+      h(TagInput, { model: draft.tags }),
       h(
         "div",
         { class: "edit-dialog__actions" },

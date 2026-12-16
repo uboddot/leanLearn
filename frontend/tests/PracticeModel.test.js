@@ -988,3 +988,14 @@ test("the tag stays for the next session and clear resets it", async () => {
   model.clear();
   assert.equal(model.tag.peek(), null);
 });
+
+test("tagOptions is empty without tags and keeps a chosen tag no item has any more", async () => {
+  const model = await loaded();
+  assert.deepEqual(model.tagOptions(), []);
+
+  model.setTag("gone");
+  assert.deepEqual(
+    model.tagOptions().map((o) => o.tag),
+    [null, "gone"],
+  );
+});

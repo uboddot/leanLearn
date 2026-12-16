@@ -6,6 +6,7 @@ import { FormsDialog } from "./FormsDialog.js";
 import { PhraseCard } from "./PhraseCard.js";
 import { PracticeAnswers } from "./PracticeAnswers.js";
 import { SceneCard } from "./SceneCard.js";
+import { TagFilter } from "./TagChips.js";
 import { SentencePractice, SentenceStart } from "./SentencePractice.js";
 import { GrammarLine, TranslationText } from "./TranslationText.js";
 import { linkCSS, modal } from "./util.js";
@@ -51,6 +52,13 @@ function ChooseLevel({ model }) {
         onPick: model.setSource,
       }),
     ),
+    // only once the user has tags; "All" practises every item
+    h(TagFilter, {
+      label: "Tag to practise",
+      options: () => model.tagOptions().map(({ tag, label }) => ({ value: tag, label })),
+      isSelected: model.isTag,
+      onToggle: model.setTag,
+    }),
     h(
       "ul",
       { class: "practice__levels" },

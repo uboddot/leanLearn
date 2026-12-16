@@ -1,4 +1,5 @@
 import { h } from "../laf/index.js";
+import { TagInput } from "./TagInput.js";
 import { GrammarLine } from "./TranslationText.js";
 import { linkCSS } from "./util.js";
 
@@ -244,6 +245,7 @@ export function EditDialog({ editor }) {
           );
         },
       ),
+      h(TagInput, { model: editor.tags }),
       h(
         "div",
         { class: "edit-dialog__actions" },

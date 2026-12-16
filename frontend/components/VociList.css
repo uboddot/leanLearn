@@ -308,3 +308,8 @@
     max-height: 70dvh;
   }
 }
+
+/* the tags of a sense, under its translations and example */
+.word-card__tags {
+  margin-top: var(--space-xs);
+}

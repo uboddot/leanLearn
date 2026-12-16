@@ -231,11 +231,16 @@ export function createPracticeModel(
   function setTag(chosen) {
     tag.update(chosen);
   }
-  /** the tags to choose from: "All" (null) and every tag of the words and phrases, sorted */
-  const tagOptions = () => [
-    { tag: null, label: "All" },
-    ...tagsOf([...words.subscribe(), ...phrases.subscribe()]).map((name) => ({ tag: name, label: name })),
-  ];
+  /**
+   * The tags to choose from: "All" (null) and every tag of the words and phrases, sorted, with the chosen one
+   * even if no item has it any more. None while the user has no tags, so there is nothing to choose.
+   */
+  const tagOptions = () => {
+    const chosen = tag.subscribe();
+    const names = tagsOf([...words.subscribe(), ...phrases.subscribe(), { tags: chosen === null ? [] : [chosen] }]);
+    if (names.length === 0) return [];
+    return [{ tag: null, label: "All" }, ...names.map((name) => ({ tag: name, label: name }))];
+  };
   const isTag = (chosen) => tag.subscribe() === chosen;
   /** the items with the chosen tag; all of them without one. read is "peek" or "subscribe" */
   const withTag = (items, read) => {

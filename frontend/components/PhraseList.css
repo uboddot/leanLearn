@@ -125,3 +125,8 @@
     margin-left: calc(-1 * var(--space-s));
   }
 }
+
+/* the tags of a phrase, under its text */
+.phrase-card__tags {
+  margin-top: var(--space-xs);
+}
