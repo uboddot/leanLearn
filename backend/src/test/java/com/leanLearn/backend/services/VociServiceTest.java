@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -30,6 +32,7 @@ import com.leanLearn.backend.model.LevelChange;
 import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.SplitDTO;
+import com.leanLearn.backend.model.Tag;
 import com.leanLearn.backend.model.Tags;
 import com.leanLearn.backend.model.Translation;
 import com.leanLearn.backend.model.TranslationDTO;
@@ -38,6 +41,8 @@ import com.leanLearn.backend.model.Voci;
 import com.leanLearn.backend.model.VociDTO;
 import com.leanLearn.backend.model.VociRequest;
 import com.leanLearn.backend.repository.LevelChangeRepository;
+import com.leanLearn.backend.repository.PhraseRepository;
+import com.leanLearn.backend.repository.TagRepository;
 import com.leanLearn.backend.repository.VociRepository;
 
 class VociServiceTest {
@@ -46,12 +51,20 @@ class VociServiceTest {
 
     private final VociRepository vociRepository = mock(VociRepository.class);
     private final LevelChangeRepository levelChangeRepository = mock(LevelChangeRepository.class);
+    private final TagRepository tagRepository = mock(TagRepository.class);
     private final VociService vociService =
-            new VociService(vociRepository, levelChangeRepository, new LevelService(levelChangeRepository));
+            new VociService(vociRepository, levelChangeRepository, new LevelService(levelChangeRepository),
+                    new TagService(tagRepository, vociRepository, mock(PhraseRepository.class)));
 
     @BeforeEach
     void saveReturnsArgument() {
         when(vociRepository.save(any(Voci.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(tagRepository.save(any(Tag.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    /** tags of u1 with these names, equal to those the service makes, see Tag */
+    private static Set<Tag> tags(String... names) {
+        return Stream.of(names).map(name -> new Tag("u1", name)).collect(Collectors.toSet());
     }
 
     private static Voci danke() {
@@ -423,7 +436,7 @@ class VociServiceTest {
                 List.of(new TranslationRequest("house")), List.of(), null, null, List.of(" Home", "BUILDING", "home ")));
 
         assertEquals(List.of("building", "home"), created.tags());
-        verify(vociRepository).save(argThat(v -> v.getTags().equals(Set.of("building", "home"))));
+        verify(vociRepository).save(argThat(v -> v.getTags().equals(tags("building", "home"))));
     }
 
     @Test
@@ -434,19 +447,42 @@ class VociServiceTest {
     @Test
     void updateReplacesTheTags() {
         Voci voci = wordAtLevel(2);
-        voci.setTags(Set.of("old", "work"));
+        voci.setTags(tags("old", "work"));
 
         VociDTO updated = vociService.update("u1", "1", new VociRequest("danke", null,
                 List.of(new TranslationRequest("kiitos")), List.of(), null, null, List.of("work", "food")));
 
         assertEquals(List.of("food", "work"), updated.tags());
-        assertEquals(Set.of("food", "work"), voci.getTags());
+        assertEquals(tags("food", "work"), voci.getTags());
+    }
+
+    @Test
+    void createReusesTheUsersExistingTagAndCreatesOnlyTheMissingOne() {
+        Tag food = new Tag("u1", "food");
+        when(tagRepository.findByUserIdAndNameIn("u1", List.of("food", "bakery"))).thenReturn(List.of(food));
+
+        vociService.create("u1", new VociRequest("leipä", null, List.of(new TranslationRequest("bread")), List.of(),
+                null, null, List.of("Food", "bakery")));
+
+        verify(tagRepository).save(new Tag("u1", "bakery"));
+        verify(tagRepository, never()).save(food);
+        verify(vociRepository).save(argThat(v -> v.getTags().stream().anyMatch(tag -> tag == food)));
+    }
+
+    @Test
+    void updateAndDeleteDeleteTheTagsNoWordOrPhraseHasAnyMore() {
+        wordAtLevel(1).setTags(tags("old"));
+
+        vociService.update("u1", "1", new VociRequest("danke", "kiitos"));
+        vociService.delete("u1", "1");
+
+        verify(tagRepository, times(2)).deleteUnusedByUserId("u1");
     }
 
     @Test
     void updateWithoutTagsRemovesThem() {
         Voci voci = wordAtLevel(1);
-        voci.setTags(Set.of("work"));
+        voci.setTags(tags("work"));
 
         VociDTO updated = vociService.update("u1", "1", new VociRequest("danke", "kiitos"));
 
@@ -457,7 +493,7 @@ class VociServiceTest {
     @Test
     void splitKeepsTheTagsOnBothSenses() {
         Voci source = abc();
-        source.setTags(Set.of("home", "work"));
+        source.setTags(tags("home", "work"));
 
         SplitDTO result = vociService.split("u1", "1", List.of(1));
 
@@ -468,20 +504,20 @@ class VociServiceTest {
     @Test
     void mergeUnionsTheTags() {
         Voci voci = abc();
-        voci.setTags(Set.of("home", "work"));
-        secondSense("abc").setTags(Set.of("work", "food"));
+        voci.setTags(tags("home", "work"));
+        secondSense("abc").setTags(tags("work", "food"));
 
         VociDTO merged = vociService.merge("u1", "1", "2");
 
         assertEquals(List.of("food", "home", "work"), merged.tags());
-        assertEquals(Set.of("food", "home", "work"), voci.getTags());
+        assertEquals(tags("food", "home", "work"), voci.getTags());
     }
 
     @Test
     void mergeRejectsMoreTagsThanAWordMayHave() {
         Voci voci = abc();
-        voci.setTags(IntStream.range(0, Tags.MAX_TAGS).mapToObj(i -> "a" + i).toList());
-        secondSense("abc").setTags(Set.of("b"));
+        voci.setTags(IntStream.range(0, Tags.MAX_TAGS).mapToObj(i -> new Tag("u1", "a" + i)).toList());
+        secondSense("abc").setTags(tags("b"));
 
         ResponseStatusException e = assertThrows(ResponseStatusException.class,
                 () -> vociService.merge("u1", "1", "2"));

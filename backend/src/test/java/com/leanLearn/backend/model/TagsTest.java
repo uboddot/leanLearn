@@ -78,7 +78,8 @@ class TagsTest {
     }
 
     @Test
-    void sortedIsAlphabetical() {
-        assertEquals(List.of("food", "home", "work"), Tags.sorted(List.of("work", "food", "home")));
+    void namesAreSortedAlphabetically() {
+        assertEquals(List.of("food", "home", "work"),
+                Tags.names(List.of(new Tag("u1", "work"), new Tag("u1", "food"), new Tag("u1", "home"))));
     }
 }

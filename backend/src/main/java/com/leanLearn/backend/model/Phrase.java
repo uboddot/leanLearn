@@ -8,10 +8,12 @@ import java.util.List;
 import java.util.Set;
 
 import jakarta.persistence.CollectionTable;
-import jakarta.persistence.Column;
+
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 
@@ -31,11 +33,11 @@ public class Phrase extends Practicable {
     @OrderColumn(name = "position")
     private List<PhraseLine> lines = new ArrayList<>();
 
-    /** Normalised, see {@link Tags}. */
-    @ElementCollection
-    @CollectionTable(name = "phrase_tag", joinColumns = @JoinColumn(name = "phrase_id"))
-    @Column(name = "tag", length = Tags.MAX_LENGTH)
-    private Set<String> tags = new HashSet<>();
+    /** The user's tags it has, see {@link Tag}. */
+    @ManyToMany
+    @JoinTable(name = "phrase_tag", joinColumns = @JoinColumn(name = "phrase_id"),
+            inverseJoinColumns = @JoinColumn(name = "tag_id"))
+    private Set<Tag> tags = new HashSet<>();
 
     protected Phrase() {
     }
@@ -59,12 +61,12 @@ public class Phrase extends Practicable {
         return lines;
     }
 
-    public Set<String> getTags() {
+    public Set<Tag> getTags() {
         return tags;
     }
 
-    /** Replaces the tags; they are normalised already, see {@link Tags}. */
-    public void setTags(Collection<String> tags) {
+    /** Replaces the tags; they are tags of the same user, see TagService.resolve. */
+    public void setTags(Collection<Tag> tags) {
         this.tags.clear();
         this.tags.addAll(tags);
     }

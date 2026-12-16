@@ -3,7 +3,6 @@ package com.leanLearn.backend.model;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
@@ -61,8 +60,8 @@ public final class Tags {
         return length >= 1 && length <= MAX_LENGTH && tag.indexOf(',') < 0;
     }
 
-    /** The tags in alphabetical order, as the API returns them. */
-    public static List<String> sorted(Collection<String> tags) {
-        return tags.stream().filter(Objects::nonNull).sorted().toList();
+    /** The names of the tags in alphabetical order, as the API returns them. */
+    public static List<String> names(Collection<Tag> tags) {
+        return tags.stream().map(Tag::getName).sorted().toList();
     }
 }

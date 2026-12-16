@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +17,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,9 +32,12 @@ import com.leanLearn.backend.model.PhraseLineDTO;
 import com.leanLearn.backend.model.PhraseLineRequest;
 import com.leanLearn.backend.model.PhraseRequest;
 import com.leanLearn.backend.model.Practicable;
+import com.leanLearn.backend.model.Tag;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.repository.LevelChangeRepository;
 import com.leanLearn.backend.repository.PhraseRepository;
+import com.leanLearn.backend.repository.TagRepository;
+import com.leanLearn.backend.repository.VociRepository;
 
 class PhraseServiceTest {
 
@@ -39,12 +45,20 @@ class PhraseServiceTest {
 
     private final PhraseRepository phraseRepository = mock(PhraseRepository.class);
     private final LevelChangeRepository levelChangeRepository = mock(LevelChangeRepository.class);
+    private final TagRepository tagRepository = mock(TagRepository.class);
     private final PhraseService phraseService =
-            new PhraseService(phraseRepository, new LevelService(levelChangeRepository));
+            new PhraseService(phraseRepository, new LevelService(levelChangeRepository),
+                    new TagService(tagRepository, mock(VociRepository.class), phraseRepository));
 
     @BeforeEach
     void saveReturnsArgument() {
         when(phraseRepository.save(any(Phrase.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(tagRepository.save(any(Tag.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    /** tags of u1 with these names, equal to those the service makes, see Tag */
+    private static Set<Tag> tags(String... names) {
+        return Stream.of(names).map(name -> new Tag("u1", name)).collect(Collectors.toSet());
     }
 
     /** "Kiitos!" at the given level, found as phrase "1" of u1 */
@@ -130,22 +144,44 @@ class PhraseServiceTest {
                 List.of("Food ", "café", "FOOD")));
 
         assertEquals(List.of("café", "food"), created.tags());
-        verify(phraseRepository).save(argThat(phrase -> phrase.getTags().equals(Set.of("café", "food"))));
+        verify(phraseRepository).save(argThat(phrase -> phrase.getTags().equals(tags("café", "food"))));
     }
 
     @Test
     void updateReplacesTheTagsAndWithoutTagsRemovesThem() {
         Phrase phrase = phraseAtLevel(1);
-        phrase.setTags(Set.of("old"));
+        phrase.setTags(tags("old"));
 
         PhraseDTO updated = phraseService.update("u1", "1",
                 new PhraseRequest(null, List.of(new PhraseLineRequest("Kiitos!", "Thanks!")), List.of("manners")));
 
         assertEquals(List.of("manners"), updated.tags());
-        assertEquals(Set.of("manners"), phrase.getTags());
+        assertEquals(tags("manners"), phrase.getTags());
 
         assertEquals(List.of(), phraseService.update("u1", "1", new PhraseRequest("Kiitos!", "Thanks!")).tags());
         assertTrue(phrase.getTags().isEmpty());
+    }
+
+    @Test
+    void updateAndDeleteDeleteTheTagsNoWordOrPhraseHasAnyMore() {
+        phraseAtLevel(1).setTags(tags("old"));
+
+        phraseService.update("u1", "1", new PhraseRequest("Kiitos!", "Thanks!"));
+        phraseService.delete("u1", "1");
+
+        verify(tagRepository, times(2)).deleteUnusedByUserId("u1");
+    }
+
+    @Test
+    void createSharesTheUsersExistingTag() {
+        Tag food = new Tag("u1", "food");
+        when(tagRepository.findByUserIdAndNameIn("u1", List.of("food"))).thenReturn(List.of(food));
+
+        phraseService.create("u1", new PhraseRequest(null, List.of(new PhraseLineRequest("Hei", "Hi")),
+                List.of("food")));
+
+        verify(tagRepository, never()).save(any(Tag.class));
+        verify(phraseRepository).save(argThat(phrase -> phrase.getTags().iterator().next() == food));
     }
 
     @Test
