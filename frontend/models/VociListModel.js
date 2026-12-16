@@ -14,6 +14,7 @@ import {
 import { LEVELS } from "./PracticeModel.js";
 import { createExampleDraft } from "./ExampleDraftModel.js";
 import { createSplitModel } from "./SplitModel.js";
+import { hasAllTags, tagsOf } from "./TagInputModel.js";
 import { createWordEditor } from "./WordEditModel.js";
 
 /** how the word list is grouped; "letter" is the default, like a dictionary */
@@ -161,7 +162,7 @@ const shareGrammar = (senses) =>
 /** @typedef {import("./WordEditModel.js").VociText} VociText */
 
 /**
- * Presentation model of the word list: the words grouped by letter, date added or level, a search,
+ * Presentation model of the word list: the words grouped by letter, date added or level, a search, a tag filter,
  * adding, editing and deleting words, and the other translations of a word shown on request. Words with
  * the same original are numbered senses of one headword; a sense can be split in two and merged back.
  * @param {{
@@ -173,6 +174,7 @@ const shareGrammar = (senses) =>
  *   mergeVoci?: (id: string, otherId: string) => Promise<object>,
  *   addExample?: (id: string, sentence: string) => Promise<object>,
  *   getLevelChanges?: () => Promise<object[]>,
+ *   getTags?: () => Promise<{name: string}[]>,
  * }} service
  * @param {{
  *   forms: (lang: string, word: string) => Promise<object[]>,
@@ -186,6 +188,7 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
   const error = new State(null);
   const sort = new State(SORTS[0].sort);
   const query = new State("");
+  const selectedTags = new State([]); // the filter: only words with all of these tags are shown
   const expanded = new State(new Set()); // ids of the words whose other translations are shown
   const forms = createSavedWordForms(dictionary);
   const timeline = createLevelTimelineModel(service, now);
@@ -201,7 +204,19 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
   );
 
   const count = () => vocis.subscribe().length;
-  const matches = () => search(vocis.subscribe(), query.subscribe());
+  /** the words that match the search and have all selected tags */
+  const matches = () => {
+    const selected = selectedTags.subscribe();
+    return search(vocis.subscribe(), query.subscribe()).filter((voci) => hasAllTags(voci, selected));
+  };
+  /** the tags to filter by: those of the words, and a chosen one that no word has any more, to unselect it */
+  const filterTags = () => tagsOf([...vocis.subscribe(), { tags: selectedTags.subscribe() }]);
+  const isTagSelected = (tag) => selectedTags.subscribe().includes(tag);
+  /** shows only words with this tag too, or no longer filters by it */
+  function toggleTag(tag) {
+    const selected = selectedTags.peek();
+    selectedTags.update(selected.includes(tag) ? selected.filter((t) => t !== tag) : [...selected, tag]);
+  }
   /**
    * @returns {HeadwordGroup[]} the matching words in groups of the selected sort, without empty groups;
    *   the senses of a word in a group under one headword
@@ -212,7 +227,9 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
   /** "No words yet" or "No words match", or null while there are words to show */
   const emptyMessage = () => {
     if (count() === 0) return "No words yet. Add one or look one up.";
-    return matches().length === 0 ? "No words match your search." : null;
+    if (matches().length > 0) return null;
+    const tagged = selectedTags.subscribe().length > 0;
+    return tagged ? "No words match your search and tags." : "No words match your search.";
   };
 
   async function load() {
@@ -360,6 +377,7 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
     vocis.update([]);
     error.update(null);
     query.update("");
+    selectedTags.update([]);
     expanded.update(new Set());
     sort.update(SORTS[0].sort);
   }
@@ -369,6 +387,10 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
     error,
     sort,
     query,
+    selectedTags,
+    filterTags,
+    isTagSelected,
+    toggleTag,
     sorts: SORTS,
     count,
     groups,

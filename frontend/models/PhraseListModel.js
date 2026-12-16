@@ -1,4 +1,5 @@
 import { State } from "../laf/index.js";
+import { createTagInputModel, hasAllTags, tagsOf } from "./TagInputModel.js";
 
 /** as much as the backend accepts */
 export const MAX_LINES = 30;
@@ -13,7 +14,7 @@ export const MAX_TEXT_LENGTH = 500;
  */
 
 /** what `editing` holds while a new phrase or scene is added */
-const NEW_PHRASE = Object.freeze({ title: null, lines: [] });
+const NEW_PHRASE = Object.freeze({ title: null, lines: [], tags: [] });
 
 /** whether a phrase is a scene: its lines have speakers, which is all of them or none */
 export const isScene = (phrase) => (phrase.lines ?? []).some((line) => Boolean(line.speaker));
@@ -49,15 +50,17 @@ const textOf = (phrase) =>
   JSON.stringify({
     title: phrase.title ?? null,
     lines: (phrase.lines ?? []).map((l) => ({ speaker: l.speaker ?? null, text: l.text, translation: l.translation })),
+    tags: [...(phrase.tags ?? [])].sort(),
   });
 
 /**
  * Adds a phrase or a scene, or edits a saved one: a title and lines that can be added, removed and moved,
- * each with speaker, text and translation. Plain phrases have no speakers and their title is not edited;
- * scenes have a title and a speaker on every line.
+ * each with speaker, text and translation, and its tags. Plain phrases have no speakers and their title is not
+ * edited; scenes have a title and a speaker on every line.
  * @param {{
  *   createPhrase: (phrase: PhraseText) => Promise<Phrase>,
  *   updatePhrase: (id: string, phrase: PhraseText) => Promise<Phrase>,
+ *   getTags?: () => Promise<{name: string}[]>,
  * }} service
  * @param {(created: Phrase) => void} onCreated puts a new phrase into the list
  * @param {(updated: Phrase) => void} onSaved puts a changed phrase into the list
@@ -69,7 +72,10 @@ export function createPhraseDraft(service, onCreated, onSaved) {
   // one State per input, so typing in one does not re-render the list of lines
   const lines = new State([]);
   const busy = new State(false);
+  // the tags of the phrase, with suggestions from the user's tags; they reload after a save
+  const tags = createTagInputModel(service.getTags && (() => service.getTags()));
   const error = new State(null);
+  const selectedTags = new State([]); // the filter: only phrases with all of these tags are shown
 
   const isNew = () => editing.subscribe() === NEW_PHRASE;
   /** whether the draft is a scene, with a title and speakers */
@@ -115,6 +121,8 @@ export function createPhraseDraft(service, onCreated, onSaved) {
     scene.update(asScene);
     title.update(phrase.title ?? "");
     lines.update(initialLines.map(inputOf));
+    tags.set(phrase.tags ?? []);
+    tags.loadKnownOnce();
     error.update(null);
     editing.update(phrase);
   }
@@ -183,6 +191,7 @@ export function createPhraseDraft(service, onCreated, onSaved) {
         text: line.text.peek().trim(),
         translation: line.translation.peek().trim(),
       })),
+      tags: tags.value(),
     };
     if (!adding && textOf(text) === textOf(phrase)) {
       close();
@@ -192,6 +201,7 @@ export function createPhraseDraft(service, onCreated, onSaved) {
     try {
       if (adding) onCreated(await service.createPhrase(text));
       else onSaved(await service.updatePhrase(phrase.id, text));
+      tags.loadKnown(); // a new tag becomes a suggestion
       close();
     } catch (e) {
       error.update(e.message);
@@ -205,6 +215,7 @@ export function createPhraseDraft(service, onCreated, onSaved) {
     scene,
     title,
     lines,
+    tags, // the tag input, see TagInputModel.js
     busy,
     error,
     isNew,
@@ -226,18 +237,20 @@ export function createPhraseDraft(service, onCreated, onSaved) {
 }
 
 /**
- * Presentation model of the phrases page: the user's phrases and scenes, newest first, adding, editing and
- * deleting them.
+ * Presentation model of the phrases page: the user's phrases and scenes, newest first, filtered by tags, adding,
+ * editing and deleting them.
  * @param {{
  *   getPhrases: () => Promise<Phrase[]>,
  *   createPhrase?: (phrase: PhraseText) => Promise<Phrase>,
  *   updatePhrase?: (id: string, phrase: PhraseText) => Promise<Phrase>,
  *   deletePhrase?: (id: string) => Promise<void>,
+ *   getTags?: () => Promise<{name: string}[]>,
  * }} service
  */
 export function createPhraseListModel(service) {
   const phrases = new State([]);
   const error = new State(null);
+  const selectedTags = new State([]); // the filter: only phrases with all of these tags are shown
   const draft = createPhraseDraft(
     service,
     (created) => phrases.update([created, ...phrases.peek()]),
@@ -246,8 +259,24 @@ export function createPhraseListModel(service) {
 
   const count = () => phrases.subscribe().length;
   const countLabel = () => (count() === 1 ? "1 phrase" : `${count()} phrases`);
-  /** "No phrases yet", or null while there are phrases to show */
-  const emptyMessage = () => (count() === 0 ? "No phrases yet. Add a phrase or a whole scene." : null);
+  /** the phrases with all selected tags, newest first */
+  const shown = () => {
+    const selected = selectedTags.subscribe();
+    return phrases.subscribe().filter((phrase) => hasAllTags(phrase, selected));
+  };
+  /** the tags to filter by: those of the phrases, and a chosen one that no phrase has any more, to unselect it */
+  const filterTags = () => tagsOf([...phrases.subscribe(), { tags: selectedTags.subscribe() }]);
+  const isTagSelected = (tag) => selectedTags.subscribe().includes(tag);
+  /** shows only phrases with this tag too, or no longer filters by it */
+  function toggleTag(tag) {
+    const selected = selectedTags.peek();
+    selectedTags.update(selected.includes(tag) ? selected.filter((t) => t !== tag) : [...selected, tag]);
+  }
+  /** "No phrases yet", "No phrases have these tags", or null while there are phrases to show */
+  const emptyMessage = () => {
+    if (count() === 0) return "No phrases yet. Add a phrase or a whole scene.";
+    return shown().length === 0 ? "No phrases have all the chosen tags." : null;
+  };
 
   async function load() {
     try {
@@ -271,11 +300,17 @@ export function createPhraseListModel(service) {
   function clear() {
     draft.close();
     phrases.update([]);
+    selectedTags.update([]);
     error.update(null);
   }
 
   return {
     phrases,
+    selectedTags,
+    shown,
+    filterTags,
+    isTagSelected,
+    toggleTag,
     error,
     count,
     countLabel,

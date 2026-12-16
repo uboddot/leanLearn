@@ -57,7 +57,7 @@ test("openNew starts empty and save creates the word instead of updating one", a
   assert.deepEqual(calls, [
     [
       "create",
-      { original: "talo", pos: null, ipa: null, grammar: null, translations: [tr("house")], examples: ["Talo on iso."] },
+      { original: "talo", pos: null, ipa: null, grammar: null, translations: [tr("house")], examples: ["Talo on iso."], tags: [] },
     ],
   ]);
   assert.deepEqual(
@@ -108,7 +108,7 @@ test("save sends the trimmed text, hands over the result and closes", async () =
 
   await model.save();
 
-  const sent = { original: "Danke", pos: null, ipa: null, grammar: null, translations: [tr("kiitos paljon")], examples: [] };
+  const sent = { original: "Danke", pos: null, ipa: null, grammar: null, translations: [tr("kiitos paljon")], examples: [], tags: [] };
   assert.deepEqual(calls, [["1", sent]]);
   assert.deepEqual(saved, [
     { ...danke, ...sent },
@@ -291,6 +291,7 @@ test("moveTranslation swaps with the neighbour and save sends the new order", as
       grammar: null,
       translations: [tr("building"), tr("home"), tr("house")],
       examples: [],
+      tags: [],
     },
   ]);
 });
@@ -644,4 +645,68 @@ test("a suggestion that arrives after the editor closed is dropped", async () =>
   await pending;
 
   assert.equal(model.suggestion.peek(), null);
+});
+
+test("open fills the tag input with the word's tags, save sends them and reloads the known tags", async () => {
+  const calls = [];
+  let loads = 0;
+  const model = createWordEditor(
+    {
+      updateVoci: async (id, voci) => {
+        calls.push(voci);
+        return { id, ...voci };
+      },
+      getTags: async () => {
+        loads++;
+        return [{ name: "food" }, { name: "work" }];
+      },
+    },
+    () => {},
+  );
+  model.open({ ...danke, tags: ["work"] });
+  await Promise.resolve();
+  assert.deepEqual(model.tags.tags.peek(), ["work"]);
+  assert.deepEqual(model.tags.known.peek(), ["food", "work"]);
+
+  model.tags.input("fo");
+  assert.deepEqual(model.tags.suggestions(), ["food"]);
+  model.tags.moveActive(1);
+  model.tags.add();
+  await model.save();
+
+  assert.deepEqual(calls[0].tags, ["work", "food"]);
+  assert.equal(loads, 2);
+});
+
+test("a changed tag is a change; the same tags in another order are none", async () => {
+  const calls = [];
+  const model = editor(async (id, voci) => {
+    calls.push(voci);
+    return { id, ...voci };
+  });
+  model.open({ ...danke, tags: ["food", "work"] });
+  model.tags.set(["work", "food"]);
+  await model.save();
+  assert.deepEqual(calls, []);
+
+  model.open({ ...danke, tags: ["food", "work"] });
+  model.tags.remove("food");
+  await model.save();
+  assert.deepEqual(calls.map((voci) => voci.tags), [["work"]]);
+});
+
+test("a tag still typed in the input is saved too; a new word starts without tags", async () => {
+  const created = [];
+  const model = createWordEditor(
+    { createVoci: async (voci) => ({ id: "9", ...voci }), updateVoci: async () => {} },
+    () => {},
+    (word) => created.push(word),
+  );
+  model.openNew();
+  assert.deepEqual(model.tags.tags.peek(), []);
+  model.original.update("leipä");
+  model.translations.peek()[0].text.update("bread");
+  model.tags.input(" Food");
+  await model.save();
+  assert.deepEqual(created[0].tags, ["food"]);
 });
