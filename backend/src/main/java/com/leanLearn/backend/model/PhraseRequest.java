@@ -22,14 +22,29 @@ public record PhraseRequest(
                 + "has a speaker or none has."),
                 minItems = 1, maxItems = PhraseRequest.MAX_LINES)
         @NotEmpty @Size(min = 1, max = PhraseRequest.MAX_LINES)
-        List<@NotNull @Valid PhraseLineRequest> lines) {
+        List<@NotNull @Valid PhraseLineRequest> lines,
+        @ArraySchema(schema = @Schema(description = "A topic, stored lowercase with its whitespace collapsed",
+                example = "food", maxLength = Tags.MAX_LENGTH),
+                arraySchema = @Schema(description = "Tags, optional; repeats count once. Replaces the phrase's "
+                        + "tags."),
+                maxItems = Tags.MAX_TAGS)
+        List<String> tags) {
 
     public static final int MAX_TITLE_LENGTH = 255;
     public static final int MAX_LINES = 30;
 
-    /** Strips the title before it is validated, see {@link VociRequest}; a blank title is none. */
+    /**
+     * Strips the title before it is validated, see {@link VociRequest}; a blank title is none. Missing tags are none;
+     * the tags are normalised, see {@link Tags}.
+     */
     public PhraseRequest {
         title = title == null || title.isBlank() ? null : title.strip();
+        tags = Tags.normalise(tags);
+    }
+
+    /** A phrase without tags. */
+    public PhraseRequest(String title, List<PhraseLineRequest> lines) {
+        this(title, lines, null);
     }
 
     /** A plain phrase: one line without speaker and no title. */
@@ -48,6 +63,13 @@ public record PhraseRequest(
         List<PhraseLineRequest> present = lines.stream().filter(Objects::nonNull).toList();
         return present.stream().allMatch(line -> line.speaker() != null)
                 || present.stream().allMatch(line -> line.speaker() == null);
+    }
+
+    @JsonIgnore
+    @Schema(hidden = true)
+    @AssertTrue(message = Tags.INVALID)
+    public boolean isTagsValid() {
+        return Tags.isValid(tags);
     }
 
     public List<PhraseLine> toLines() {

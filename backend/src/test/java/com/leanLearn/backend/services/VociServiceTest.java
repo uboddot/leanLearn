@@ -15,6 +15,8 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +30,7 @@ import com.leanLearn.backend.model.LevelChange;
 import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.SplitDTO;
+import com.leanLearn.backend.model.Tags;
 import com.leanLearn.backend.model.Translation;
 import com.leanLearn.backend.model.TranslationDTO;
 import com.leanLearn.backend.model.TranslationRequest;
@@ -412,6 +415,80 @@ class VociServiceTest {
         assertEquals("noun", merged.pos());
         assertEquals(4, voci.getTranslations().size());
         verify(vociRepository).delete(other);
+    }
+
+    @Test
+    void createStoresTheNormalisedTagsAndReturnsThemSorted() {
+        VociDTO created = vociService.create("u1", new VociRequest("talo", null,
+                List.of(new TranslationRequest("house")), List.of(), null, null, List.of(" Home", "BUILDING", "home ")));
+
+        assertEquals(List.of("building", "home"), created.tags());
+        verify(vociRepository).save(argThat(v -> v.getTags().equals(Set.of("building", "home"))));
+    }
+
+    @Test
+    void createWithoutTagsHasNone() {
+        assertEquals(List.of(), vociService.create("u1", new VociRequest("danke", "kiitos")).tags());
+    }
+
+    @Test
+    void updateReplacesTheTags() {
+        Voci voci = wordAtLevel(2);
+        voci.setTags(Set.of("old", "work"));
+
+        VociDTO updated = vociService.update("u1", "1", new VociRequest("danke", null,
+                List.of(new TranslationRequest("kiitos")), List.of(), null, null, List.of("work", "food")));
+
+        assertEquals(List.of("food", "work"), updated.tags());
+        assertEquals(Set.of("food", "work"), voci.getTags());
+    }
+
+    @Test
+    void updateWithoutTagsRemovesThem() {
+        Voci voci = wordAtLevel(1);
+        voci.setTags(Set.of("work"));
+
+        VociDTO updated = vociService.update("u1", "1", new VociRequest("danke", "kiitos"));
+
+        assertEquals(List.of(), updated.tags());
+        assertTrue(voci.getTags().isEmpty());
+    }
+
+    @Test
+    void splitKeepsTheTagsOnBothSenses() {
+        Voci source = abc();
+        source.setTags(Set.of("home", "work"));
+
+        SplitDTO result = vociService.split("u1", "1", List.of(1));
+
+        assertEquals(List.of("home", "work"), result.source().tags());
+        assertEquals(List.of("home", "work"), result.created().tags());
+    }
+
+    @Test
+    void mergeUnionsTheTags() {
+        Voci voci = abc();
+        voci.setTags(Set.of("home", "work"));
+        secondSense("abc").setTags(Set.of("work", "food"));
+
+        VociDTO merged = vociService.merge("u1", "1", "2");
+
+        assertEquals(List.of("food", "home", "work"), merged.tags());
+        assertEquals(Set.of("food", "home", "work"), voci.getTags());
+    }
+
+    @Test
+    void mergeRejectsMoreTagsThanAWordMayHave() {
+        Voci voci = abc();
+        voci.setTags(IntStream.range(0, Tags.MAX_TAGS).mapToObj(i -> "a" + i).toList());
+        secondSense("abc").setTags(Set.of("b"));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> vociService.merge("u1", "1", "2"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, e.getStatusCode());
+        assertEquals(Tags.MAX_TAGS, voci.getTags().size());
+        verify(vociRepository, never()).delete(any(Voci.class));
     }
 
     @Test

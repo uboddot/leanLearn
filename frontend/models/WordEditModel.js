@@ -2,13 +2,14 @@ import { State } from "../laf/index.js";
 import { grammarLine, POS_CODES, posLabel } from "./dictionary.js";
 import { SUGGEST_ERRORS } from "./ExampleDraftModel.js";
 import { LANG } from "./FormsModel.js";
+import { createTagInputModel } from "./TagInputModel.js";
 
 /** as many as the backend accepts */
 export const MAX_EXAMPLES = 20;
 export const MAX_TRANSLATIONS = 20;
 
 /** what `editing` holds while a new word is added */
-const NEW_WORD = Object.freeze({ original: "", pos: null, translations: [], examples: [] });
+const NEW_WORD = Object.freeze({ original: "", pos: null, translations: [], examples: [], tags: [] });
 
 const same = (a, b) => a.length === b.length && a.every((item, i) => item === b[i]);
 
@@ -19,7 +20,7 @@ const filled = (states) => states.map((s) => s.peek().trim()).filter((text) => t
 const key = (t) => JSON.stringify([t.text, t.note ?? null, t.labels ?? []]);
 
 /**
- * Edits the text, part of speech, translations and example sentences of one saved word at a time, or
+ * Edits the text, part of speech, translations, example sentences and tags of one saved word at a time, or
  * adds a new word. The first translation is the main one; the order can be changed. Each translation has
  * a note; its usage labels come from the dictionary and are only shown. The pronunciation and grammar
  * can be filled from the dictionary, shown and cleared, but not typed. Shared by the word list and the
@@ -27,6 +28,7 @@ const key = (t) => JSON.stringify([t.text, t.note ?? null, t.labels ?? []]);
  * @typedef {{
  *   original: string, pos: string | null, ipa?: string | null, grammar?: object | null,
  *   translations: {text: string, note: string | null, labels: string[]}[], examples: string[],
+ *   tags: string[],
  * }} VociText
  * @typedef {{text: State, note: State, labels: string[]}} TranslationInput one row of translation inputs
  * @typedef {{
@@ -36,6 +38,7 @@ const key = (t) => JSON.stringify([t.text, t.note ?? null, t.labels ?? []]);
  * @param {{
  *   updateVoci: (id: string, voci: VociText) => Promise<object>,
  *   createVoci?: (voci: VociText) => Promise<object>,
+ *   getTags?: () => Promise<{name: string}[]>,
  * }} service
  * @param {(updated: object) => void} onSaved puts the saved word into the owner's lists
  * @param {(created: object) => void} [onCreated] puts a word added with openNew() into the owner's lists
@@ -56,6 +59,8 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
   const suggesting = new State(false);
   const suggestion = new State(null); // {sentence, translation} the AI suggested last, until the editor opens again
   const error = new State(null);
+  // the tags of the word, with suggestions from the user's tags; they reload after a save
+  const tags = createTagInputModel(service.getTags && (() => service.getTags()));
 
   const canSave = () =>
     !busy.subscribe() &&
@@ -113,6 +118,8 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
     grammar.update(voci.grammar ?? null);
     translations.update((list.length > 0 ? list : [{ text: "" }]).map(inputOf));
     examples.update((voci.examples ?? []).map((sentence) => new State(sentence)));
+    tags.set(voci.tags ?? []);
+    tags.loadKnownOnce();
     suggestion.update(null);
     error.update(null);
     editing.update(voci);
@@ -237,6 +244,7 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
         .map((t) => ({ text: t.text.peek().trim(), note: t.note.peek().trim() || null, labels: t.labels }))
         .filter((t) => t.text !== ""),
       examples: filled(examples.peek()),
+      tags: tags.value(),
     };
     if (
       !adding &&
@@ -245,7 +253,8 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
       text.ipa === (voci.ipa ?? null) &&
       JSON.stringify(text.grammar) === JSON.stringify(voci.grammar ?? null) &&
       same(text.translations.map(key), (voci.translations ?? []).map(key)) &&
-      same(text.examples, voci.examples ?? [])
+      same(text.examples, voci.examples ?? []) &&
+      same([...text.tags].sort(), [...(voci.tags ?? [])].sort())
     ) {
       close();
       return;
@@ -254,6 +263,7 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
     try {
       if (adding) onCreated(await service.createVoci(text));
       else onSaved(await service.updateVoci(voci.id, text));
+      tags.loadKnown(); // a new tag becomes a suggestion
       close();
     } catch (e) {
       error.update(e.message);
@@ -274,6 +284,7 @@ export function createWordEditor(service, onSaved, onCreated = () => {}, diction
     filling,
     suggesting,
     suggestion,
+    tags, // the tag input, see TagInputModel.js
     error,
     canSave,
     canAddTranslation,

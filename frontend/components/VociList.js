@@ -5,6 +5,7 @@ import { ExampleDraftField } from "./ExampleDraftField.js";
 import { FormsDialog } from "./FormsDialog.js";
 import { LevelTimeline } from "./LevelTimeline.js";
 import { SplitDialog } from "./SplitDialog.js";
+import { TagChips, TagFilter } from "./TagChips.js";
 import { GrammarLine, TranslationText } from "./TranslationText.js";
 import { linkCSS, modal } from "./util.js";
 
@@ -122,6 +123,7 @@ function Sense({ model, voci }) {
       h(Translations, { model, voci }),
       example && h("p", { class: "word-card__example", lang: "fi" }, example),
       model.needsExample(voci) && h(ExampleHint, { model, voci, name }),
+      h(TagChips, { tags: voci.tags ?? [], class: "word-card__tags" }),
     ),
     h(
       "div",
@@ -245,6 +247,12 @@ export function VociList() {
     () => model.error.subscribe() && h("p", { class: "voci-list__error" }, model.error),
     h(LevelTimeline, { model: model.timeline }),
     h(Toolbar, { model }),
+    h(TagFilter, {
+      label: "Filter by tags",
+      options: () => model.filterTags().map((tag) => ({ value: tag, label: tag })),
+      isSelected: model.isTagSelected,
+      onToggle: model.toggleTag,
+    }),
     () => model.emptyMessage() && h("p", { class: "voci-list__empty" }, model.emptyMessage()),
     h("div", { class: "voci-list__groups" }, () =>
       model.groups().map((group) => h(Group, { model, group })),

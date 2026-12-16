@@ -17,11 +17,14 @@ public record PhraseDTO(
         List<PhraseLineDTO> lines,
         @Schema(description = "1 = unknown ... 4 = well practiced", minimum = "1", maximum = "4") int level,
         @Schema(description = "When the level was last set") Instant levelChangedAt,
-        @Schema(description = "When the phrase was added") Instant createdAt) {
+        @Schema(description = "When the phrase was added") Instant createdAt,
+        @ArraySchema(schema = @Schema(example = "food"),
+                arraySchema = @Schema(description = "Tags in alphabetical order, may be empty"))
+        List<String> tags) {
 
     public static PhraseDTO from(Phrase phrase) {
         return new PhraseDTO(phrase.getId(), phrase.getTitle(),
                 phrase.getLines().stream().map(PhraseLineDTO::from).toList(), phrase.getLevel(),
-                phrase.getLevelChangedAt(), phrase.getCreatedAt());
+                phrase.getLevelChangedAt(), phrase.getCreatedAt(), Tags.sorted(phrase.getTags()));
     }
 }

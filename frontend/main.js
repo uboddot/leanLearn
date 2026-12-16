@@ -31,6 +31,7 @@ import * as authService from "./services/authService.js";
 import * as dictionaryService from "./services/dictionaryService.js";
 import * as phraseService from "./services/phraseService.js";
 import * as sentenceService from "./services/sentenceService.js";
+import * as tagService from "./services/tagService.js";
 import * as vociService from "./services/vociService.js";
 
 const auth = createAuthModel(authService);
@@ -38,10 +39,13 @@ const nav = createNavModel(location.hash);
 const usesAi = () => auth.user.subscribe()?.usesAiFeatures === true;
 // example sentences the AI suggests in the word editor
 const exampleAi = { available: usesAi, suggestExample: sentenceService.suggestExample };
-const vociList = createVociListModel(vociService, dictionaryService, () => new Date(), exampleAi);
-const practice = createPracticeModel(vociService, dictionaryService, undefined, undefined, exampleAi, phraseService);
+// the word and phrase editors suggest the user's tags
+const vociApi = { ...vociService, getTags: tagService.getTags };
+const phraseApi = { ...phraseService, getTags: tagService.getTags };
+const vociList = createVociListModel(vociApi, dictionaryService, () => new Date(), exampleAi);
+const practice = createPracticeModel(vociApi, dictionaryService, undefined, undefined, exampleAi, phraseService);
 const search = createSearchModel(dictionaryService, vociList);
-const phrases = createPhraseListModel(phraseService);
+const phrases = createPhraseListModel(phraseApi);
 const verbGroups = createVerbGroupsModel(nav);
 const sentences = createSentenceModel(sentenceService, usesAi, phraseService);
 const home = createHomeModel({

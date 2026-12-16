@@ -2,9 +2,12 @@ package com.leanLearn.backend.model;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -29,7 +32,12 @@ public record VociRequest(
         @Schema(description = "Pronunciation in IPA, optional; usually taken from the dictionary",
                 example = "/ˈtɑlo/")
         @Size(max = VociRequest.MAX_IPA_LENGTH) String ipa,
-        @Schema(description = "Grammar, optional; usually taken from the dictionary") @Valid GrammarDTO grammar) {
+        @Schema(description = "Grammar, optional; usually taken from the dictionary") @Valid GrammarDTO grammar,
+        @ArraySchema(schema = @Schema(description = "A topic, stored lowercase with its whitespace collapsed",
+                example = "food", maxLength = Tags.MAX_LENGTH),
+                arraySchema = @Schema(description = "Tags, optional; repeats count once. Replaces the word's tags."),
+                maxItems = Tags.MAX_TAGS)
+        List<String> tags) {
 
     public static final int MAX_POS_LENGTH = 20;
     public static final int MAX_TRANSLATIONS = 20;
@@ -41,7 +49,7 @@ public record VociRequest(
      * Strips every value before it is validated, so {@code @NotBlank} sees what gets stored: a value of only
      * Unicode spaces (e.g. U+3000) becomes blank and is rejected. A blank part of speech or IPA means none, and so
      * does a grammar that knows nothing. Missing examples mean none; a null sentence stays null for
-     * {@code @NotBlank} to reject.
+     * {@code @NotBlank} to reject. Missing tags are none; the tags are normalised, see {@link Tags}.
      */
     public VociRequest {
         original = strip(original);
@@ -52,13 +60,27 @@ public record VociRequest(
         examples = examples == null ? List.of() : examples.stream().map(VociRequest::strip).toList();
         ipa = ipa == null || ipa.isBlank() ? null : ipa.strip();
         grammar = grammar == null ? null : grammar.orNull();
+        tags = Tags.normalise(tags);
+    }
+
+    @JsonIgnore
+    @Schema(hidden = true)
+    @AssertTrue(message = Tags.INVALID)
+    public boolean isTagsValid() {
+        return Tags.isValid(tags);
     }
 
     private static String strip(String value) {
         return value == null ? null : value.strip();
     }
 
-    /** A word without pronunciation and grammar. */
+    /** A word without tags. */
+    public VociRequest(String original, String pos, List<TranslationRequest> translations, List<String> examples,
+            String ipa, GrammarDTO grammar) {
+        this(original, pos, translations, examples, ipa, grammar, null);
+    }
+
+    /** A word without pronunciation, grammar and tags. */
     public VociRequest(String original, String pos, List<TranslationRequest> translations, List<String> examples) {
         this(original, pos, translations, examples, null, null);
     }

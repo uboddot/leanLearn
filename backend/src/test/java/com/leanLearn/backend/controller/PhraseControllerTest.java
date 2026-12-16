@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +36,7 @@ import com.leanLearn.backend.model.PhraseLineDTO;
 import com.leanLearn.backend.model.PhraseLineRequest;
 import com.leanLearn.backend.model.PhraseRequest;
 import com.leanLearn.backend.model.PracticeResult;
+import com.leanLearn.backend.model.Tags;
 import com.leanLearn.backend.services.JwtService;
 import com.leanLearn.backend.services.PhraseService;
 
@@ -47,7 +49,7 @@ class PhraseControllerTest {
 
     private static final Instant AT = Instant.parse("2026-12-15T12:00:00Z");
     private static final PhraseDTO KIITOS =
-            new PhraseDTO("1", null, List.of(new PhraseLineDTO(null, "Kiitos!", "Thanks!")), 1, AT, AT);
+            new PhraseDTO("1", null, List.of(new PhraseLineDTO(null, "Kiitos!", "Thanks!")), 1, AT, AT, List.of());
     private static final String KIITOS_LINES = "\"lines\":[{\"text\":\"Kiitos!\",\"translation\":\"Thanks!\"}]";
     private static final String KIITOS_JSON = "{\"id\":\"1\",\"title\":null,"
             + "\"lines\":[{\"speaker\":null,\"text\":\"Kiitos!\",\"translation\":\"Thanks!\"}],"
@@ -121,7 +123,7 @@ class PhraseControllerTest {
                 new PhraseLineRequest("Matti", "Kahvi, kiitos.", "A coffee, please.")));
         PhraseDTO scene = new PhraseDTO("2", "At the café", List.of(
                 new PhraseLineDTO("Liisa", "Mitä saisi olla?", "What would you like?"),
-                new PhraseLineDTO("Matti", "Kahvi, kiitos.", "A coffee, please.")), 1, AT, AT);
+                new PhraseLineDTO("Matti", "Kahvi, kiitos.", "A coffee, please.")), 1, AT, AT, List.of());
         when(phraseService.create("u1", request)).thenReturn(scene);
 
         mockMvc.perform(post("/api/phrases")
@@ -169,6 +171,41 @@ class PhraseControllerTest {
             put1(body).andExpect(status().isBadRequest());
         }
 
+        verify(phraseService, never()).update(any(), any(), any());
+    }
+
+    @Test
+    void createAndUpdatePassTheNormalisedTagsAndReturnThem() throws Exception {
+        PhraseRequest request = new PhraseRequest(null, List.of(new PhraseLineRequest("Kiitos!", "Thanks!")),
+                List.of("street food", "manners"));
+        PhraseDTO tagged = new PhraseDTO("1", null, KIITOS.lines(), 1, AT, AT, List.of("manners", "street food"));
+        when(phraseService.create("u1", request)).thenReturn(tagged);
+        when(phraseService.update("u1", "1", request)).thenReturn(tagged);
+        String body = "{" + KIITOS_LINES + ",\"tags\":[\" Street   FOOD\",\"manners\",\"street food\"]}";
+
+        mockMvc.perform(post("/api/phrases").cookie(loginCookie()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated()) // the stubs only match the normalised request
+                .andExpect(content().json("{\"tags\":[\"manners\",\"street food\"]}"));
+        put1(body)
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"tags\":[\"manners\",\"street food\"]}"));
+    }
+
+    @Test
+    void createAndUpdateRejectInvalidTags() throws Exception {
+        String eleven = String.join(",", IntStream.range(0, Tags.MAX_TAGS + 1).mapToObj(i -> "\"t" + i + "\"")
+                .toList());
+        for (String tags : List.of("[" + eleven + "]", "[\"　\"]", "[null]", "[\"a,b\"]",
+                "[\"" + "t".repeat(Tags.MAX_LENGTH + 1) + "\"]")) {
+            String body = "{" + KIITOS_LINES + ",\"tags\":" + tags + "}";
+            mockMvc.perform(post("/api/phrases").cookie(loginCookie()).contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+            put1(body).andExpect(status().isBadRequest());
+        }
+
+        verify(phraseService, never()).create(any(), any());
         verify(phraseService, never()).update(any(), any(), any());
     }
 
@@ -222,7 +259,7 @@ class PhraseControllerTest {
     @Test
     void practiceReturnsThePhraseWithItsNewLevel() throws Exception {
         when(phraseService.practice("u1", "1", PracticeResult.KNOWN))
-                .thenReturn(new PhraseDTO("1", null, KIITOS.lines(), 2, AT, AT));
+                .thenReturn(new PhraseDTO("1", null, KIITOS.lines(), 2, AT, AT, List.of()));
 
         mockMvc.perform(post("/api/phrases/1/practice")
                         .cookie(loginCookie())

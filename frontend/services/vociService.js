@@ -11,10 +11,12 @@
  *   levelChangedAt: string,
  *   examples: string[],
  *   createdAt: string,
+ *   tags: string[],
  * }} Voci level 1 (unknown) ... 4 (well practiced), levelChangedAt and createdAt are ISO timestamps,
  *   examples are sentences using the word, possibly none. pos is the part of speech, e.g. "noun", or null;
  *   translations are in the user's order, the first is the main one, never empty. ipa and grammar come
- *   from the dictionary. Words with the same original are the senses of one word, ordered by sensePosition
+ *   from the dictionary. Words with the same original are the senses of one word, ordered by sensePosition.
+ *   tags are topics such as "food", lowercase and sorted, possibly none
  * @typedef {{text: string, note: string | null, labels: string[]}} Translation labels are dictionary usage
  *   labels such as "informal"; note is a short qualifier such as "building"
  * @typedef {{
@@ -24,7 +26,8 @@
  * @typedef {{
  *   original: string, pos: string | null, ipa?: string | null, grammar?: Grammar | null,
  *   translations: {text: string, note?: string | null, labels?: string[]}[], examples?: string[],
- * }} VociText what is sent to save a word
+ *   tags?: string[],
+ * }} VociText what is sent to save a word; the tags replace the word's tags, missing means none
  */
 
 async function request(url, options) {
@@ -62,7 +65,7 @@ export async function createVoci(voci) {
 }
 
 /**
- * Replaces the text, part of speech, translations and example sentences of a word; its level stays.
+ * Replaces the text, part of speech, translations, example sentences and tags of a word; its level stays.
  * Sending the translations in a new order reorders them.
  * @param {string} id
  * @param {VociText} voci

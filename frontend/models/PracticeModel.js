@@ -12,6 +12,7 @@ import {
 import { createSavedWordForms } from "./FormsModel.js";
 import { isScene } from "./PhraseListModel.js";
 import { createSceneModel } from "./SceneModel.js";
+import { tagsOf } from "./TagInputModel.js";
 import { createWordEditor } from "./WordEditModel.js";
 
 export const LEVELS = [
@@ -69,7 +70,7 @@ export function highlight(sentence, word) {
 }
 
 /**
- * Presentation model of the practice page: choose a level and what to practice (words, phrases or both), go
+ * Presentation model of the practice page: choose a level, what to practice (words, phrases or both) and a tag, go
  * through its items in random order, then see a summary. Every item is tagged with its kind, "word" or
  * "phrase", which says how it is shown and practiced. A word card shows either the word or one of its example
  * sentences; revealed, it shows the main translation and, on request, the other ones. A phrase card shows the
@@ -79,6 +80,7 @@ export function highlight(sentence, word) {
  *   getVocis: () => Promise<object[]>,
  *   practiceVoci: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
  *   updateVoci: (id: string, voci: import("./WordEditModel.js").VociText) => Promise<object>,
+ *   getTags?: () => Promise<{name: string}[]>,
  * }} service
  * @param {{
  *   forms: (lang: string, word: string) => Promise<object[]>,
@@ -103,6 +105,7 @@ export function createPracticeModel(
   const words = new State([]); // all words of the user, kind "word", for the counts per level and the other senses
   const phrases = new State([]); // all phrases and scenes of the user, kind "phrase"
   const source = new State("words"); // what a session practices: "words" | "phrases" | "both"; kept between sessions
+  const tag = new State(null); // only items with this tag are practiced, null for all; kept between sessions
   const level = new State(null); // the level being practiced, null while choosing
   const queue = new State([]); // the items of the running session, words and phrases mixed
   const index = new State(0);
@@ -224,21 +227,41 @@ export function createPracticeModel(
   function setSource(chosen) {
     source.update(chosen);
   }
-  /** the items of a source; "both" mixes words and phrases. read is "peek" or "subscribe" */
+  /** @param {string | null} chosen a tag, or null for all items */
+  function setTag(chosen) {
+    tag.update(chosen);
+  }
+  /**
+   * The tags to choose from: "All" (null) and every tag of the words and phrases, sorted, with the chosen one
+   * even if no item has it any more. None while the user has no tags, so there is nothing to choose.
+   */
+  const tagOptions = () => {
+    const chosen = tag.subscribe();
+    const names = tagsOf([...words.subscribe(), ...phrases.subscribe(), { tags: chosen === null ? [] : [chosen] }]);
+    if (names.length === 0) return [];
+    return [{ tag: null, label: "All" }, ...names.map((name) => ({ tag: name, label: name }))];
+  };
+  const isTag = (chosen) => tag.subscribe() === chosen;
+  /** the items with the chosen tag; all of them without one. read is "peek" or "subscribe" */
+  const withTag = (items, read) => {
+    const chosen = tag[read]();
+    return chosen === null ? items : items.filter((item) => (item.tags ?? []).includes(chosen));
+  };
+  /** the items of a source with the chosen tag; "both" mixes words and phrases. read is "peek" or "subscribe" */
   const itemsOf = (chosen, read) => {
-    if (chosen === "words") return words[read]();
-    if (chosen === "phrases") return phrases[read]();
-    return [...words[read](), ...phrases[read]()];
+    if (chosen === "words") return withTag(words[read](), read);
+    if (chosen === "phrases") return withTag(phrases[read](), read);
+    return withTag([...words[read](), ...phrases[read]()], read);
   };
   const atLevel = (items, lvl) => items.filter((item) => item.level === lvl);
-  /** how many items of the chosen source are at a level */
+  /** how many items of the chosen source with the chosen tag are at a level */
   const countAt = (lvl) => atLevel(itemsOf(source.subscribe(), "subscribe"), lvl).length;
   /** "12 words", "3 phrases" or "12 words · 3 phrases", after the chosen source */
   const countLabel = (lvl) => {
     const chosen = source.subscribe();
     const parts = [];
-    if (chosen !== "phrases") parts.push(countOf(atLevel(words.subscribe(), lvl).length, "word"));
-    if (chosen !== "words") parts.push(countOf(atLevel(phrases.subscribe(), lvl).length, "phrase"));
+    if (chosen !== "phrases") parts.push(countOf(atLevel(itemsOf("words", "subscribe"), lvl).length, "word"));
+    if (chosen !== "words") parts.push(countOf(atLevel(itemsOf("phrases", "subscribe"), lvl).length, "phrase"));
     return parts.join(" · ");
   };
   /** whether a session can hold word cards; the Word / Sentence toggle only matters for them */
@@ -372,12 +395,14 @@ export function createPracticeModel(
     results.update(NO_RESULTS);
     prompt.update("word");
     source.update("words");
+    tag.update(null);
   }
 
   return {
     words,
     phrases,
     source,
+    tag,
     level,
     revealed,
     busy,
@@ -408,6 +433,9 @@ export function createPracticeModel(
     toggleAllTranslations,
     setPrompt,
     setSource,
+    setTag,
+    tagOptions,
+    isTag,
     practicesWords,
     countAt,
     countLabel,

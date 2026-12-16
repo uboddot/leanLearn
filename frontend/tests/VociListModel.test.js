@@ -199,6 +199,7 @@ test("edit replaces the saved word in the list", async () => {
       translations: [{ text: "kiitos", note: null, labels: [] }],
       level: 2,
       examples: [],
+      tags: [],
     },
     list[1],
   ]);
@@ -417,6 +418,7 @@ test("openAdd adds the word from the modal to the list", async () => {
     grammar: null,
     translations: [{ text: "house", note: null, labels: [] }],
     examples: [],
+    tags: [],
   });
   assert.deepEqual(
     model.vocis.peek().map((v) => v.id),
@@ -649,4 +651,84 @@ test("each sense of a split word needs an example, added right in its card", asy
   model.closeDraft();
   assert.equal(model.draftFor(first), null);
   assert.equal(createVociListModel({}).canSuggestExamples(), false);
+});
+
+const tagged = [
+  { id: "1", original: "leipä", translations: [{ text: "bread" }], level: 1, tags: ["food"] },
+  { id: "2", original: "juusto", translations: [{ text: "cheese" }], level: 1, tags: ["dairy", "food"] },
+  { id: "3", original: "toimisto", translations: [{ text: "office" }], level: 1, tags: ["work"] },
+  { id: "4", original: "talo", translations: [{ text: "house" }], level: 1 },
+];
+
+/** the originals of the shown words */
+const shownOriginals = (model) =>
+  model.groups().flatMap((group) => group.headwords.map((headword) => headword.original));
+
+test("filterTags are the tags of the words, sorted", async () => {
+  const model = createVociListModel({ getVocis: async () => tagged });
+  await model.load();
+  assert.deepEqual(model.filterTags(), ["dairy", "food", "work"]);
+});
+
+test("a word is shown when it has all selected tags, and the search still applies", async () => {
+  const model = createVociListModel({ getVocis: async () => tagged });
+  await model.load();
+  assert.equal(shownOriginals(model).length, 4);
+
+  model.toggleTag("food");
+  assert.equal(model.isTagSelected("food"), true);
+  assert.deepEqual(shownOriginals(model).sort(), ["juusto", "leipä"]);
+
+  model.toggleTag("dairy");
+  assert.deepEqual(shownOriginals(model), ["juusto"]);
+
+  model.toggleTag("dairy");
+  model.query.update("bread");
+  assert.deepEqual(shownOriginals(model), ["leipä"]);
+
+  model.query.update("office");
+  assert.deepEqual(shownOriginals(model), []);
+  assert.equal(model.emptyMessage(), "No words match your search and tags.");
+
+  model.toggleTag("food");
+  assert.equal(model.isTagSelected("food"), false);
+  assert.deepEqual(shownOriginals(model), ["toimisto"]);
+});
+
+test("a selected tag no word has any more stays to unselect, clear resets the filter", async () => {
+  const model = createVociListModel({ getVocis: async () => tagged });
+  await model.load();
+  model.toggleTag("gone");
+  assert.deepEqual(model.filterTags(), ["dairy", "food", "gone", "work"]);
+
+  model.clear();
+  assert.deepEqual(model.selectedTags.peek(), []);
+});
+
+test("the word editor sends the tags, the list shows the saved word's tags, and known tags reload", async () => {
+  let sent;
+  let loads = 0;
+  const model = createVociListModel({
+    getVocis: async () => tagged,
+    getTags: async () => {
+      loads++;
+      return [{ name: "food", words: 2, phrases: 0 }];
+    },
+    updateVoci: async (id, voci) => {
+      sent = voci;
+      return { ...tagged.find((v) => v.id === id), ...voci, tags: [...voci.tags].sort() };
+    },
+  });
+  await model.load();
+
+  model.edit.open(tagged[0]);
+  await Promise.resolve();
+  assert.deepEqual(model.edit.tags.tags.peek(), ["food"]);
+  model.edit.tags.input("Bakery,");
+  await model.edit.save();
+
+  assert.deepEqual(sent.tags, ["food", "bakery"]);
+  assert.deepEqual(model.vocis.peek()[0].tags, ["bakery", "food"]);
+  assert.deepEqual(model.filterTags(), ["bakery", "dairy", "food", "work"]);
+  assert.equal(loads, 2); // once when the editor opened, once after the save
 });

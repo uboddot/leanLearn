@@ -143,7 +143,7 @@ test("saving a new phrase sends one trimmed line without speaker and prepends th
 
   await model.draft.save();
 
-  assert.deepEqual(sent, [{ title: null, lines: [{ speaker: null, text: "Kiitos", translation: "Thanks" }] }]);
+  assert.deepEqual(sent, [{ title: null, lines: [{ speaker: null, text: "Kiitos", translation: "Thanks" }], tags: [] }]);
   assert.deepEqual(
     model.phrases.peek().map((p) => p.id),
     ["9", "2"],
@@ -178,6 +178,7 @@ test("a scene needs a title and a speaker on every line", async () => {
         { speaker: "Liisa", text: "Hei!", translation: "Hi!" },
         { speaker: "Matti", text: "Moi!", translation: "Hey!" },
       ],
+      tags: [],
     },
   ]);
 });
@@ -329,4 +330,70 @@ test("a failed save keeps the draft open with the error", async () => {
 
   draft.close();
   assert.equal(draft.error.peek(), null);
+});
+
+const taggedPhrases = [
+  { ...greeting, tags: ["greetings"] },
+  { ...cafe, tags: ["food", "greetings"] },
+  { id: "3", title: null, lines: [{ speaker: null, text: "Hei!", translation: "Hi!" }], level: 1 },
+];
+
+test("filterTags are the phrases' tags; a phrase is shown when it has all selected ones", async () => {
+  const model = createPhraseListModel({ getPhrases: async () => taggedPhrases });
+  await model.load();
+  assert.deepEqual(model.filterTags(), ["food", "greetings"]);
+  assert.deepEqual(model.shown().map((p) => p.id), ["1", "2", "3"]);
+
+  model.toggleTag("greetings");
+  assert.deepEqual(model.shown().map((p) => p.id), ["1", "2"]);
+  model.toggleTag("food");
+  assert.deepEqual(model.shown().map((p) => p.id), ["2"]);
+  assert.equal(model.isTagSelected("food"), true);
+
+  model.toggleTag("greetings");
+  model.toggleTag("food");
+  assert.deepEqual(model.shown().map((p) => p.id), ["1", "2", "3"]);
+});
+
+test("the empty message says when no phrase has the chosen tags; clear resets the filter", async () => {
+  const model = createPhraseListModel({ getPhrases: async () => taggedPhrases });
+  await model.load();
+  model.toggleTag("gone");
+  assert.equal(model.emptyMessage(), "No phrases have all the chosen tags.");
+  assert.deepEqual(model.filterTags(), ["food", "gone", "greetings"]);
+
+  model.clear();
+  assert.deepEqual(model.selectedTags.peek(), []);
+});
+
+test("the phrase editor sends its tags, an unchanged tag set saves nothing, known tags reload", async () => {
+  const sent = [];
+  let loads = 0;
+  const model = createPhraseListModel({
+    getPhrases: async () => taggedPhrases,
+    getTags: async () => {
+      loads++;
+      return [{ name: "food" }];
+    },
+    updatePhrase: async (id, phrase) => {
+      sent.push(phrase);
+      return { ...taggedPhrases.find((p) => p.id === id), ...phrase };
+    },
+  });
+  await model.load();
+
+  model.edit(taggedPhrases[1]);
+  await Promise.resolve();
+  assert.deepEqual(model.draft.tags.tags.peek(), ["food", "greetings"]);
+  model.draft.tags.set(["greetings", "food"]);
+  await model.draft.save();
+  assert.deepEqual(sent, []); // the same tags in another order
+
+  model.edit(taggedPhrases[1]);
+  model.draft.tags.remove("greetings");
+  model.draft.tags.input("Café,");
+  await model.draft.save();
+  assert.deepEqual(sent[0].tags, ["food", "café"]);
+  assert.deepEqual(model.phrases.peek().find((p) => p.id === "2").tags, ["food", "café"]);
+  assert.equal(loads, 2);
 });

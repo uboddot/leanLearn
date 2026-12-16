@@ -2,9 +2,13 @@ package com.leanLearn.backend.model;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
@@ -27,6 +31,12 @@ public class Phrase extends Practicable {
     @OrderColumn(name = "position")
     private List<PhraseLine> lines = new ArrayList<>();
 
+    /** Normalised, see {@link Tags}. */
+    @ElementCollection
+    @CollectionTable(name = "phrase_tag", joinColumns = @JoinColumn(name = "phrase_id"))
+    @Column(name = "tag", length = Tags.MAX_LENGTH)
+    private Set<String> tags = new HashSet<>();
+
     protected Phrase() {
     }
 
@@ -47,6 +57,16 @@ public class Phrase extends Practicable {
 
     public List<PhraseLine> getLines() {
         return lines;
+    }
+
+    public Set<String> getTags() {
+        return tags;
+    }
+
+    /** Replaces the tags; they are normalised already, see {@link Tags}. */
+    public void setTags(Collection<String> tags) {
+        this.tags.clear();
+        this.tags.addAll(tags);
     }
 
     public void setContent(String title, List<PhraseLine> lines) {

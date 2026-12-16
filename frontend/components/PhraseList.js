@@ -1,6 +1,7 @@
 import { h } from "../laf/index.js";
 import { PhraseListContext } from "../contexts.js";
 import { PhraseEditor } from "./PhraseEditor.js";
+import { TagChips, TagFilter } from "./TagChips.js";
 import { linkCSS, modal } from "./util.js";
 
 linkCSS("PhraseList.css");
@@ -32,6 +33,7 @@ function PhraseCard({ model, phrase }) {
             h("p", { class: "phrase-card__text", lang: "fi" }, model.phraseText(phrase)),
             h("p", { class: "phrase-card__translation" }, model.phraseTranslation(phrase)),
           ],
+      h(TagChips, { tags: phrase.tags ?? [], class: "phrase-card__tags" }),
     ),
     h(
       "div",
@@ -66,9 +68,15 @@ export function PhraseList() {
       ),
     ),
     () => model.error.subscribe() && h("p", { class: "phrase-list__error" }, model.error),
+    h(TagFilter, {
+      label: "Filter by tags",
+      options: () => model.filterTags().map((tag) => ({ value: tag, label: tag })),
+      isSelected: model.isTagSelected,
+      onToggle: model.toggleTag,
+    }),
     () => model.emptyMessage() && h("p", { class: "phrase-list__empty" }, model.emptyMessage()),
     h("ul", { class: "phrase-list__items" }, () =>
-      model.phrases.subscribe().map((phrase) => h(PhraseCard, { model, phrase })),
+      model.shown().map((phrase) => h(PhraseCard, { model, phrase })),
     ),
     () => model.draft.editing.subscribe() && modal(h(PhraseEditor, { draft: model.draft })),
   );

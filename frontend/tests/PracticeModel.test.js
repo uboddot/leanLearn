@@ -897,3 +897,105 @@ test("back and clear drop the scene of the running card", async () => {
   model.clear();
   assert.equal(model.currentScene(), null);
 });
+
+const taggedWords = [
+  { id: "1", original: "leipä", translations: [{ text: "bread" }], level: 1, tags: ["food"] },
+  { id: "2", original: "toimisto", translations: [{ text: "office" }], level: 1, tags: ["work"] },
+  { id: "3", original: "juusto", translations: [{ text: "cheese" }], level: 2, tags: ["food", "dairy"] },
+  { id: "4", original: "talo", translations: [{ text: "house" }], level: 1 },
+];
+const taggedPhrases = [
+  { id: "p1", title: null, lines: [{ speaker: null, text: "Hyvää ruokahalua!", translation: "Enjoy!" }], level: 1, tags: ["food"] },
+  { id: "p2", title: null, lines: [{ speaker: null, text: "Hei!", translation: "Hi!" }], level: 1, tags: [] },
+];
+
+async function withTags(shuffle = keepOrder) {
+  const model = createPracticeModel(
+    { getVocis: async () => taggedWords },
+    {},
+    shuffle,
+    () => 0,
+    undefined,
+    { getPhrases: async () => taggedPhrases },
+  );
+  await model.load();
+  return model;
+}
+
+test("the tag starts at all; tagOptions offers All and every tag of the words and phrases", async () => {
+  const model = await withTags();
+  assert.equal(model.tag.peek(), null);
+  assert.equal(model.isTag(null), true);
+  assert.deepEqual(
+    model.tagOptions().map((o) => o.tag),
+    [null, "dairy", "food", "work"],
+  );
+  assert.equal(model.tagOptions()[0].label, "All");
+});
+
+test("countAt and countLabel only count items with the chosen tag, for every source", async () => {
+  const model = await withTags();
+  assert.equal(model.countAt(1), 3);
+
+  model.setTag("food");
+  assert.equal(model.isTag("food"), true);
+  assert.equal(model.countAt(1), 1);
+  assert.equal(model.countAt(2), 1);
+  assert.equal(model.countLabel(1), "1 word");
+
+  model.setSource("phrases");
+  assert.equal(model.countAt(1), 1);
+  assert.equal(model.countLabel(1), "1 phrase");
+
+  model.setSource("both");
+  assert.equal(model.countAt(1), 2);
+  assert.equal(model.countLabel(1), "1 word · 1 phrase");
+
+  model.setTag("work");
+  assert.equal(model.countLabel(1), "1 word · 0 phrases");
+
+  model.setTag(null);
+  assert.equal(model.countAt(1), 5);
+});
+
+test("start practices only the items with the chosen tag", async () => {
+  let shuffled;
+  const model = await withTags((items) => {
+    shuffled = items;
+    return [...items];
+  });
+  model.setSource("both");
+  model.setTag("food");
+
+  model.start(1);
+
+  assert.deepEqual(shuffled.map((item) => item.id), ["1", "p1"]);
+  assert.equal(model.cardCount(), 2);
+
+  model.back();
+  model.setTag("dairy");
+  model.start(1); // no item at level 1 has it
+  assert.equal(model.phase(), "choose");
+});
+
+test("the tag stays for the next session and clear resets it", async () => {
+  const model = await withTags();
+  model.setTag("work");
+  model.start(1);
+  model.back();
+  assert.equal(model.tag.peek(), "work");
+
+  model.clear();
+  assert.equal(model.tag.peek(), null);
+});
+
+test("tagOptions is empty without tags and keeps a chosen tag no item has any more", async () => {
+  const model = await loaded();
+  assert.deepEqual(model.tagOptions(), []);
+
+  model.setTag("gone");
+  assert.deepEqual(
+    model.tagOptions().map((o) => o.tag),
+    [null, "gone"],
+  );
+});
