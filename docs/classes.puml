@@ -70,6 +70,8 @@ package services {
     +practice(userId, id, PracticeResult) : PhraseDTO
   }
   class TagService <<Service>> {
+    +resolve(userId, names) : Set<Tag>
+    +deleteUnused(userId)
     +getAll(userId) : List<TagDTO>
   }
   class LevelService <<Service>> {
@@ -141,6 +143,10 @@ package repository {
     +countTagsByUserId(userId) : List<TagCount>
     +findByIdAndUserId(id, userId)
   }
+  interface TagRepository <<JpaRepository<Tag, String>>> {
+    +findByUserIdAndNameIn(userId, names)
+    +deleteUnusedByUserId(userId) : int
+  }
   interface LevelChangeRepository <<JpaRepository<LevelChange, String>>> {
     +findVociChangesByUserId(userId)
   }
@@ -173,7 +179,7 @@ package model {
     -examples : List<String>
     -translations : List<Translation>
     -grammar : Grammar
-    -tags : Set<String>
+    -tags : Set<Tag>
     +setText(original, pos, translations, examples)
     +setDictionaryInfo(ipa, grammar)
     +setTags(tags)
@@ -181,7 +187,7 @@ package model {
   class Phrase <<Entity phrase>> {
     -title : String
     -lines : List<PhraseLine>
-    -tags : Set<String>
+    -tags : Set<Tag>
     +setContent(title, lines)
     +setTags(tags)
   }
@@ -216,18 +222,18 @@ package model {
     +{static} forVoci(vociId, level, changedAt)
     +{static} forPhrase(phraseId, level, changedAt)
   }
-  class "tag" as VociTag <<ElementCollection voci_tag>> {
-    tag : String
-  }
-  class "tag" as PhraseTag <<ElementCollection phrase_tag>> {
-    tag : String
+  class Tag <<Entity tag>> {
+    -id : String
+    -userId : String
+    -name : String
+    equals by userId and name
   }
   class Tags <<utility>> {
     +{static} MAX_TAGS = 10
     +{static} MAX_LENGTH = 30
     +{static} normalise(tags) : List<String>
     +{static} isValid(tags) : boolean
-    +{static} sorted(tags) : List<String>
+    +{static} names(tags) : List<String>
   }
   class "example sentence" as Example <<ElementCollection voci_example>> {
     position : int
@@ -277,8 +283,9 @@ LevelChange "*" --> "0..1" Voci : vociId
 LevelChange "*" --> "0..1" Phrase : phraseId
 Phrase "*" --> "1" AppUser : userId
 Phrase *-- "1..30" PhraseLine : lines\n(ordered)
-Voci *-- "0..10" VociTag : tags (Set<String>)
-Phrase *-- "0..10" PhraseTag : tags (Set<String>)
+Voci "*" --> "0..10" Tag : tags (ManyToMany\nvoci_tag)
+Tag "*" --> "1" AppUser : userId
+Phrase "*" --> "0..10" Tag : tags (ManyToMany\nphrase_tag)
 Voci --|> Practicable
 Phrase --|> Practicable
 
@@ -302,6 +309,9 @@ PhraseService --> PhraseRepository
 PhraseService --> LevelService
 TagService --> VociRepository
 TagService --> PhraseRepository
+TagService --> TagRepository
+VociService --> TagService : resolve, deleteUnused
+PhraseService --> TagService : resolve, deleteUnused
 LevelService --> LevelChangeRepository
 WiktapiDictionaryService ..|> DictionaryService
 WiktapiDictionaryService --> LemmaGuesser
@@ -332,6 +342,7 @@ AppUserRepository ..> AppUser
 VociRepository ..> Voci
 LevelChangeRepository ..> LevelChange
 PhraseRepository ..> Phrase
+TagRepository ..> Tag
 
 note bottom of config
   Left out: CorsConfig (app.cors.allowed-origins)
