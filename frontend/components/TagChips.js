@@ -5,7 +5,8 @@ linkCSS("TagChips.css");
 
 /** the tags of a word or phrase as read-only chips, for list rows and cards; nothing without tags */
 export function TagChips({ tags = [], class: className = "" }) {
-  if (tags.length === 0) return null;
+  // a component has to return an element: an empty fragment renders nothing
+  if (tags.length === 0) return h(null);
   return h(
     "ul",
     { class: `tag-chips ${className}`.trim(), "aria-label": "Tags" },
