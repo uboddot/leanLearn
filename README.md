@@ -40,7 +40,7 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 
 ## Data sources
 
-- CEFR word lists (`cefr_word`, `cefr_word_translation`): the A1 and A2 words of *The CEFR-J Wordlist Version 1.5. Compiled by Yukio Tono, Tokyo University of Foreign Studies.* ([olp-en-cefrj](https://github.com/openlanguageprofiles/olp-en-cefrj), free for commercial use if cited), translated to Finnish with wiktapi.dev and reviewed by hand.
+- CEFR word lists (`cefr_word`, `cefr_word_translation`): the A1 and A2 words of *The CEFR-J Wordlist Version 1.5. Compiled by Yukio Tono, Tokyo University of Foreign Studies.* ([olp-en-cefrj](https://github.com/openlanguageprofiles/olp-en-cefrj), free for commercial use if cited), translated to Finnish with wiktapi.dev and reviewed by hand. Read-only for now: `GET /api/cefr-lists` (levels with counts) and `/api/cefr-lists/{level}`, shown on the Word lists page (More menu) with the citation.
 - Regenerate the seed with the dev tools in `scripts/seed/cefrj/` (Node 22, no dependencies):
   1. `node scripts/seed/cefrj/translate.mjs` reads the CEFR-J CSV, looks every word up on wiktapi.dev (cached in the git-ignored `scripts/seed/cefrj/.cache/`, so reruns make no requests), applies `overrides.csv` (`headword,pos,finnish,skip`; a Finnish word replaces the chosen one, `skip` drops the row) and writes `cefrj-a1-a2-fi.csv`. The `flagged` column marks rows to review; fix them in `overrides.csv` and rerun.
   2. `node scripts/seed/cefrj/to-sql.mjs backend/src/main/resources/db/migration/V<yyyyMMddHHmm>__<name>.sql` writes the seed migration. Ids are stable, derived from level and position. An applied seed is never edited: a change goes into a new migration.
