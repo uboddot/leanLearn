@@ -132,6 +132,17 @@ entity "cefr_word" as cefr_word {
   * original : varchar(255)
     check length(trim(original)) > 0
   pos : varchar(20)
+  ipa : varchar(100)
+  .. grammar (all optional) ..
+  kotus_type : smallint
+    check kotus_type 1..99
+  verb_group : smallint
+    check verb_group 1..6
+  stem : varchar(100)
+  past_participle : varchar(100)
+  genitive : varchar(100)
+  partitive : varchar(100)
+  plural_partitive : varchar(100)
   --
   unique (level, original, pos)
 }
@@ -215,6 +226,8 @@ note bottom of cefr_word
   (Yukio Tono, Tokyo University of Foreign
   Studies; free for commercial use if cited),
   translated with wiktapi.dev and reviewed.
+  ipa and grammar: the same columns as voci,
+  looked up once when the list is generated.
   Generator: scripts/seed/cefrj/.
 end note
 

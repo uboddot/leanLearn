@@ -11,11 +11,15 @@ import org.junit.jupiter.api.Test;
 import com.leanLearn.backend.model.CefrLevelDTO;
 import com.leanLearn.backend.model.CefrWord;
 import com.leanLearn.backend.model.CefrWordDTO;
+import com.leanLearn.backend.model.Grammar;
+import com.leanLearn.backend.model.GrammarDTO;
 import com.leanLearn.backend.model.Translation;
 import com.leanLearn.backend.model.TranslationDTO;
 import com.leanLearn.backend.repository.CefrWordRepository;
 
 class CefrWordServiceTest {
+
+    private static final GrammarDTO TALO = new GrammarDTO(1, null, null, null, "talon", "taloa", "taloja");
 
     private final CefrWordRepository repository = mock(CefrWordRepository.class);
     private final CefrWordService service = new CefrWordService(repository);
@@ -29,14 +33,17 @@ class CefrWordServiceTest {
     }
 
     @Test
-    void wordsMapsTheListOfALevelWithItsTranslationsInOrder() {
+    void wordsMapsTheListOfALevelWithItsGrammarAndTranslationsInOrder() {
         when(repository.findByLevelOrderByPosition("A1")).thenReturn(List.of(
-                new CefrWord("w0", "A1", 0, "iso", "adj", List.of(new Translation("big"), new Translation("large"))),
-                new CefrWord("w1", "A1", 1, "talo", "noun", List.of(new Translation("house")))));
+                new CefrWord("w0", "A1", 0, "iso", "adj", null, null,
+                        List.of(new Translation("big"), new Translation("large"))),
+                new CefrWord("w1", "A1", 1, "talo", "noun", "/ˈtɑlo/", Grammar.from(TALO),
+                        List.of(new Translation("house")))));
 
         assertEquals(List.of(
-                new CefrWordDTO("w0", "iso", "adj", List.of(new TranslationDTO("big"), new TranslationDTO("large"))),
-                new CefrWordDTO("w1", "talo", "noun", List.of(new TranslationDTO("house")))),
+                new CefrWordDTO("w0", "iso", "adj", null, null,
+                        List.of(new TranslationDTO("big"), new TranslationDTO("large"))),
+                new CefrWordDTO("w1", "talo", "noun", "/ˈtɑlo/", TALO, List.of(new TranslationDTO("house")))),
                 service.words("A1"));
     }
 

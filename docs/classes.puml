@@ -214,6 +214,8 @@ package model {
     -position : int
     -original : String
     -pos : String
+    -ipa : String
+    -grammar : Grammar
     -translations : List<Translation>
   }
   class Translation <<Embeddable voci_translation, cefr_word_translation>> {
@@ -222,7 +224,7 @@ package model {
     -labels : String
     +getLabels() : List<String>
   }
-  class Grammar <<Embeddable, columns of voci>> {
+  class Grammar <<Embeddable, columns of voci and cefr_word>> {
     -kotusType : Short
     -verbGroup : Short
     -stem : String
@@ -306,6 +308,7 @@ Phrase *-- "1..30" PhraseLine : lines\n(ordered)
 Voci "*" --> "0..10" Tag : tags (ManyToMany\nvoci_tag)
 Tag "*" --> "1" AppUser : userId
 Phrase "*" --> "0..10" Tag : tags (ManyToMany\nphrase_tag)
+CefrWord *-- "0..1" Grammar : grammar
 CefrWord *-- "1..*" Translation : translations\n(ordered, 0 = main)
 Voci --|> Practicable
 Phrase --|> Practicable

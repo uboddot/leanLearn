@@ -6,7 +6,9 @@ import java.util.List;
 import org.hibernate.annotations.Immutable;
 
 import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -30,6 +32,10 @@ public class CefrWord {
     private int position;
     private String original;
     private String pos;
+    @Column(length = 100)
+    private String ipa;
+    @Embedded
+    private Grammar grammar;
 
     /** The first one is the main translation. */
     @ElementCollection
@@ -40,13 +46,19 @@ public class CefrWord {
     protected CefrWord() {
     }
 
-    public CefrWord(String id, String level, int position, String original, String pos,
+    /**
+     * @param ipa the pronunciation, or null
+     * @param grammar the grammar, or null if none is known
+     */
+    public CefrWord(String id, String level, int position, String original, String pos, String ipa, Grammar grammar,
             List<Translation> translations) {
         this.id = id;
         this.level = level;
         this.position = position;
         this.original = original;
         this.pos = pos;
+        this.ipa = ipa;
+        this.grammar = grammar;
         this.translations.addAll(translations);
     }
 
@@ -68,6 +80,16 @@ public class CefrWord {
 
     public String getPos() {
         return pos;
+    }
+
+    /** The pronunciation in IPA, or null. */
+    public String getIpa() {
+        return ipa;
+    }
+
+    /** The grammar, or null if none is known. */
+    public Grammar getGrammar() {
+        return grammar;
     }
 
     public List<Translation> getTranslations() {

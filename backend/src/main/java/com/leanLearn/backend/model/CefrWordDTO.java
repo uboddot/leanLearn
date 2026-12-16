@@ -12,11 +12,14 @@ public record CefrWordDTO(
         @Schema(description = "The part of speech as the dictionary names it, or null", example = "adj",
                 nullable = true)
         String pos,
+        @Schema(description = "Pronunciation in IPA, or null", example = "/ˈiso/", nullable = true) String ipa,
+        @Schema(description = "Grammar as the dictionary shows it, or null", nullable = true) GrammarDTO grammar,
         @ArraySchema(arraySchema = @Schema(description = "English translations, the main one first. Never empty."))
         List<TranslationDTO> translations) {
 
     public static CefrWordDTO from(CefrWord word) {
-        return new CefrWordDTO(word.getId(), word.getOriginal(), word.getPos(),
+        return new CefrWordDTO(word.getId(), word.getOriginal(), word.getPos(), word.getIpa(),
+                word.getGrammar() == null ? null : word.getGrammar().toDTO(),
                 word.getTranslations().stream().map(TranslationDTO::from).toList());
     }
 }

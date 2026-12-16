@@ -19,6 +19,7 @@ import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
 import com.leanLearn.backend.model.CefrLevelDTO;
 import com.leanLearn.backend.model.CefrWordDTO;
+import com.leanLearn.backend.model.GrammarDTO;
 import com.leanLearn.backend.model.TranslationDTO;
 import com.leanLearn.backend.services.CefrWordService;
 import com.leanLearn.backend.services.JwtService;
@@ -56,11 +57,16 @@ class CefrListControllerTest {
     @Test
     void wordsReturnsTheListOfTheLevel() throws Exception {
         when(cefrWordService.words("A1")).thenReturn(List.of(
-                new CefrWordDTO("w0", "iso", "adj", List.of(new TranslationDTO("big"), new TranslationDTO("large")))));
+                new CefrWordDTO("w0", "iso", "adj", "/ˈiso/",
+                        new GrammarDTO(38, null, null, null, "ison", "isoa", "isoja"),
+                        List.of(new TranslationDTO("big"), new TranslationDTO("large")))));
 
         mockMvc.perform(get("/api/cefr-lists/A1").cookie(loginCookie()))
                 .andExpect(status().isOk())
-                .andExpect(content().json("[{\"id\":\"w0\",\"original\":\"iso\",\"pos\":\"adj\",\"translations\":["
+                .andExpect(content().json("[{\"id\":\"w0\",\"original\":\"iso\",\"pos\":\"adj\",\"ipa\":\"/ˈiso/\","
+                        + "\"grammar\":{\"kotusType\":38,\"verbGroup\":null,\"stem\":null,\"pastParticiple\":null,"
+                        + "\"genitive\":\"ison\",\"partitive\":\"isoa\",\"pluralPartitive\":\"isoja\"},"
+                        + "\"translations\":["
                         + "{\"text\":\"big\",\"note\":null,\"labels\":[]},"
                         + "{\"text\":\"large\",\"note\":null,\"labels\":[]}]}]", true));
     }
