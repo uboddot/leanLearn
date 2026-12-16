@@ -15,6 +15,8 @@ import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 
@@ -45,14 +47,14 @@ public class Voci extends Practicable {
     private List<Translation> translations = new ArrayList<>();
 
     /**
-     * Normalised, see {@link Tags}. Loaded for up to 100 words in one query: joined into the word list's fetch
-     * with the translations and examples, the rows would multiply (20 x 20 x 10 per word).
+     * The user's tags it has, see {@link Tag}. Loaded for up to 100 words in one query: joined into the word list's
+     * fetch with the translations and examples, the rows would multiply (20 x 20 x 10 per word).
      */
     @BatchSize(size = 100)
-    @ElementCollection
-    @CollectionTable(name = "voci_tag", joinColumns = @JoinColumn(name = "voci_id"))
-    @Column(name = "tag", length = Tags.MAX_LENGTH)
-    private Set<String> tags = new HashSet<>();
+    @ManyToMany
+    @JoinTable(name = "voci_tag", joinColumns = @JoinColumn(name = "voci_id"),
+            inverseJoinColumns = @JoinColumn(name = "tag_id"))
+    private Set<Tag> tags = new HashSet<>();
 
     protected Voci() {
     }
@@ -115,12 +117,12 @@ public class Voci extends Practicable {
     }
 
     /** Loaded in batches of 100 words, not joined: see the field. */
-    public Set<String> getTags() {
+    public Set<Tag> getTags() {
         return tags;
     }
 
-    /** Replaces the tags; they are normalised already, see {@link Tags}. */
-    public void setTags(Collection<String> tags) {
+    /** Replaces the tags; they are tags of the same user, see TagService.resolve. */
+    public void setTags(Collection<Tag> tags) {
         this.tags.clear();
         this.tags.addAll(tags);
     }

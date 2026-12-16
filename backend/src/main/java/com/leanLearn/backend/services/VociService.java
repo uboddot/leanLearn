@@ -17,6 +17,7 @@ import com.leanLearn.backend.model.Grammar;
 import com.leanLearn.backend.model.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.SplitDTO;
+import com.leanLearn.backend.model.Tag;
 import com.leanLearn.backend.model.Tags;
 import com.leanLearn.backend.model.Translation;
 import com.leanLearn.backend.model.Voci;
@@ -36,12 +37,14 @@ public class VociService {
     private final VociRepository vociRepository;
     private final LevelChangeRepository levelChangeRepository;
     private final LevelService levelService;
+    private final TagService tagService;
 
     public VociService(VociRepository vociRepository, LevelChangeRepository levelChangeRepository,
-            LevelService levelService) {
+            LevelService levelService, TagService tagService) {
         this.vociRepository = vociRepository;
         this.levelChangeRepository = levelChangeRepository;
         this.levelService = levelService;
+        this.tagService = tagService;
     }
 
     public List<VociDTO> getAll(String userId) {
@@ -62,7 +65,7 @@ public class VociService {
         Voci voci = new Voci(userId, request.original(), request.pos(),
                 request.toTranslations(), request.examples(), now);
         voci.setDictionaryInfo(request.ipa(), Grammar.from(request.grammar()));
-        voci.setTags(request.tags());
+        voci.setTags(tagService.resolve(userId, request.tags()));
         voci.setSensePosition(vociRepository.nextSensePosition(userId, request.original()));
         voci = vociRepository.save(voci);
         levelService.recordFirst(voci, now);
@@ -81,8 +84,10 @@ public class VociService {
         }
         voci.setText(request.original(), request.pos(), request.toTranslations(), request.examples());
         voci.setDictionaryInfo(request.ipa(), Grammar.from(request.grammar()));
-        voci.setTags(request.tags());
-        return VociDTO.from(vociRepository.save(voci));
+        voci.setTags(tagService.resolve(userId, request.tags()));
+        voci = vociRepository.save(voci);
+        tagService.deleteUnused(userId); // a tag it no longer has may have been its last
+        return VociDTO.from(voci);
     }
 
     /**
@@ -152,7 +157,7 @@ public class VociService {
                 .forEach(translations::add);
         List<String> examples = new ArrayList<>(voci.getExamples());
         other.getExamples().stream().filter(example -> !examples.contains(example)).forEach(examples::add);
-        Set<String> tags = new HashSet<>(voci.getTags());
+        Set<Tag> tags = new HashSet<>(voci.getTags());
         tags.addAll(other.getTags());
         if (translations.size() > VociRequest.MAX_TRANSLATIONS || examples.size() > VociRequest.MAX_EXAMPLES
                 || tags.size() > Tags.MAX_TAGS) {
@@ -191,8 +196,10 @@ public class VociService {
         return new Translation(translation.getText(), translation.getNote(), translation.getLabels());
     }
 
+    /** Deletes the word with its level history, and tags no other word or phrase has. */
     public void delete(String userId, String id) {
         vociRepository.delete(find(userId, id));
+        tagService.deleteUnused(userId);
     }
 
     /** Applies a practice answer to the word, see {@link LevelService#practice}. */

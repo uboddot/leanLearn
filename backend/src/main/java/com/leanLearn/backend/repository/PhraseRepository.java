@@ -20,7 +20,7 @@ public interface PhraseRepository extends JpaRepository<Phrase, String> {
     Optional<Phrase> findByIdAndUserId(String id, String userId);
 
     /** Each tag of the user's phrases with how many phrases have it. */
-    @Query("select new com.leanLearn.backend.model.TagCount(t, count(p)) from Phrase p join p.tags t "
-            + "where p.userId = :userId group by t")
+    @Query("select new com.leanLearn.backend.model.TagCount(t.name, count(p)) from Phrase p join p.tags t "
+            + "where p.userId = :userId group by t.name")
     List<TagCount> countTagsByUserId(@Param("userId") String userId);
 }

@@ -25,6 +25,6 @@ public record PhraseDTO(
     public static PhraseDTO from(Phrase phrase) {
         return new PhraseDTO(phrase.getId(), phrase.getTitle(),
                 phrase.getLines().stream().map(PhraseLineDTO::from).toList(), phrase.getLevel(),
-                phrase.getLevelChangedAt(), phrase.getCreatedAt(), Tags.sorted(phrase.getTags()));
+                phrase.getLevelChangedAt(), phrase.getCreatedAt(), Tags.names(phrase.getTags()));
     }
 }

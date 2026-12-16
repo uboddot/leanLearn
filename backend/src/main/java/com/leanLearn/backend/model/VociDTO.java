@@ -32,6 +32,6 @@ public record VociDTO(
                 voci.getTranslations().stream().map(TranslationDTO::from).toList(), voci.getSensePosition(),
                 voci.getLevel(),
                 voci.getLevelChangedAt(), List.copyOf(voci.getExamples()), voci.getCreatedAt(),
-                Tags.sorted(voci.getTags()));
+                Tags.names(voci.getTags()));
     }
 }

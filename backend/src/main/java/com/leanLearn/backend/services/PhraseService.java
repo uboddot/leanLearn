@@ -24,10 +24,12 @@ public class PhraseService {
 
     private final PhraseRepository phraseRepository;
     private final LevelService levelService;
+    private final TagService tagService;
 
-    public PhraseService(PhraseRepository phraseRepository, LevelService levelService) {
+    public PhraseService(PhraseRepository phraseRepository, LevelService levelService, TagService tagService) {
         this.phraseRepository = phraseRepository;
         this.levelService = levelService;
+        this.tagService = tagService;
     }
 
     /** The user's phrases, newest first. */
@@ -39,7 +41,7 @@ public class PhraseService {
     public PhraseDTO create(String userId, PhraseRequest request) {
         Instant now = Instant.now();
         Phrase phrase = new Phrase(userId, request.title(), request.toLines(), now);
-        phrase.setTags(request.tags());
+        phrase.setTags(tagService.resolve(userId, request.tags()));
         phrase = phraseRepository.save(phrase);
         levelService.recordFirst(phrase, now);
         return PhraseDTO.from(phrase);
@@ -52,13 +54,16 @@ public class PhraseService {
     public PhraseDTO update(String userId, String id, PhraseRequest request) {
         Phrase phrase = find(userId, id);
         phrase.setContent(request.title(), request.toLines());
-        phrase.setTags(request.tags());
-        return PhraseDTO.from(phraseRepository.save(phrase));
+        phrase.setTags(tagService.resolve(userId, request.tags()));
+        phrase = phraseRepository.save(phrase);
+        tagService.deleteUnused(userId); // a tag it no longer has may have been its last
+        return PhraseDTO.from(phrase);
     }
 
-    /** Deletes the phrase with its level history. */
+    /** Deletes the phrase with its level history, and tags no other word or phrase has. */
     public void delete(String userId, String id) {
         phraseRepository.delete(find(userId, id));
+        tagService.deleteUnused(userId);
     }
 
     /** Applies a practice answer to the phrase as a whole, see {@link LevelService#practice}. */

@@ -25,8 +25,8 @@ public interface VociRepository extends JpaRepository<Voci, String> {
     List<Voci> findByUserIdOrderByOriginalAsc(String userId);
 
     /** Each tag of the user's words with how many words have it. */
-    @Query("select new com.leanLearn.backend.model.TagCount(t, count(v)) from Voci v join v.tags t "
-            + "where v.userId = :userId group by t")
+    @Query("select new com.leanLearn.backend.model.TagCount(t.name, count(v)) from Voci v join v.tags t "
+            + "where v.userId = :userId group by t.name")
     List<TagCount> countTagsByUserId(@Param("userId") String userId);
 
     Optional<Voci> findByIdAndUserId(String id, String userId);
