@@ -1,0 +1,127 @@
+.cefr-lists {
+  width: min(100% - 2 * var(--space-m), var(--width-narrow));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  font-family: var(--font);
+}
+
+.cefr-lists__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.cefr-lists__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-s);
+  margin: 0;
+}
+
+.cefr-lists__count,
+.cefr-lists__hint,
+.cefr-lists__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+/* the level picker: one toggle button per level, the shown one filled */
+.cefr-lists__levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+
+.cefr-lists__level {
+  display: inline-flex;
+  gap: var(--space-s);
+  min-height: var(--tap);
+  padding: 0 var(--space-m);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  align-items: center;
+}
+
+.cefr-lists__level[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.cefr-lists__level-count {
+  font-size: var(--text-small);
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.cefr-lists__filter input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 0.875rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background-color: var(--color-primary);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.cefr-lists__error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.cefr-lists__words {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* one word: Finnish on the left, the translations on the right; stacked on a phone */
+.cefr-lists__word {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-xs) var(--space-m);
+  padding: var(--space-s) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+@media (max-width: 30rem) {
+  .cefr-lists__word {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cefr-lists__original {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-s);
+  font-size: var(--text-main-translation);
+  font-weight: 600;
+}
+
+.cefr-lists__pos {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.cefr-lists__translations {
+  color: var(--color-text-muted);
+}
+
+.cefr-lists__source {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
