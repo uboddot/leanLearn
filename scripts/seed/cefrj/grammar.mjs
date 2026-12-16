@@ -19,9 +19,14 @@ import { parseCsvObjects, toCsv } from './csv.mjs';
 const DIR = dirname(fileURLToPath(import.meta.url));
 const CACHE = join(DIR, '.cache', 'dictionary');
 const BASE_URL = (process.env.LEANLEARN_URL ?? 'http://localhost:5173').replace(/\/$/, '');
+/** a local dev stack; only there may the script fall back to its known password and register its own user */
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE_URL).hostname);
 // a dev-only user without AI features; new users have none
 const USER = process.env.LEANLEARN_USER ?? 'cefr-seed';
-const PASSWORD = process.env.LEANLEARN_PASSWORD ?? 'cefr-seed-dev-only';
+const PASSWORD = process.env.LEANLEARN_PASSWORD ?? (LOCAL ? 'cefr-seed-dev-only' : null);
+if (!PASSWORD) {
+  throw new Error(`${BASE_URL} is not a local dev stack: set LEANLEARN_USER and LEANLEARN_PASSWORD of an existing user`);
+}
 /** pause between two lookups, each about two wiktapi requests */
 const DELAY_MS = Number(process.env.DELAY_MS ?? 1000);
 const MAX_ATTEMPTS = 5;
@@ -38,7 +43,7 @@ function cacheFile(word) {
   return join(CACHE, `${name}.json`);
 }
 
-/** Logs in, registering the user first if it does not exist yet. Returns the auth cookie. */
+/** Logs in, on a local dev stack registering the user first if it does not exist yet. Returns the auth cookie. */
 async function login() {
   const post = path => fetch(`${BASE_URL}/api/auth/${path}`, {
     method: 'POST',
@@ -46,7 +51,7 @@ async function login() {
     body: JSON.stringify({ username: USER, password: PASSWORD }),
   });
   let response = await post('login');
-  if (response.status === 401) {
+  if (response.status === 401 && LOCAL) {
     const registered = await post('register');
     if (!registered.ok) throw new Error(`register ${USER}: HTTP ${registered.status}`);
     response = await post('login');

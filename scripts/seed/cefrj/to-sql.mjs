@@ -40,8 +40,17 @@ const id = row => {
   const hex = createHash('md5').update(`cefrj:${row.level}:${row.position}`).digest('hex');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
-const text = value => (value ? `'${value.replaceAll("'", "''")}'` : 'null');
-const number = value => (value ? String(Number(value)) : 'null');
+/** A string literal. Flyway would replace a ${...} placeholder even inside one, so such a value is refused. */
+const text = value => {
+  if (!value) return 'null';
+  if (value.includes('${')) throw new Error(`value with a Flyway placeholder: ${value}`);
+  return `'${value.replaceAll("'", "''")}'`;
+};
+const number = value => {
+  if (!value) return 'null';
+  if (!/^\d+$/.test(value)) throw new Error(`not a whole number: ${value}`);
+  return value;
+};
 
 const words = rows.map(r => {
   const g = grammar.get(`${r.original}|${r.pos}`);
