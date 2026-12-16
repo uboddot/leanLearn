@@ -4,8 +4,11 @@
  *   id: string,
  *   original: string,
  *   pos: string | null,
+ *   ipa: string | null,
+ *   grammar: import("../models/dictionary.js").Grammar | null,
  *   translations: {text: string, note: string | null, labels: string[]}[],
- * }} CefrWord a Finnish word of a list; translations are English, the main one first, never empty
+ * }} CefrWord a Finnish word of a list with its pronunciation and grammar, both null if unknown; translations are
+ *   English, the main one first, never empty
  */
 
 async function request(url) {

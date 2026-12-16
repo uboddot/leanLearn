@@ -1,4 +1,5 @@
 import { State } from "../laf/index.js";
+import { grammarLine } from "./dictionary.js";
 
 /**
  * @typedef {import("../services/cefrListService.js").CefrLevel} CefrLevel
@@ -12,6 +13,9 @@ export const SOURCE =
 
 /** "big, large" */
 export const translationsText = (word) => word.translations.map((t) => t.text).join(", ");
+
+/** the part of speech and grammar of a word, like a saved word: ["noun", "talon, taloa, taloja", "Kotus 1"] */
+export const grammarOf = (word) => grammarLine(word);
 
 /** whether a word's Finnish original or one of its translations contains the query; case is ignored */
 const matches = (word, query) =>
@@ -114,6 +118,7 @@ export function createCefrListModel(service) {
     emptyMessage,
     isSelected,
     translationsText,
+    grammarOf,
     select,
     load,
     clear,

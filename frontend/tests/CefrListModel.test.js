@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createCefrListModel, translationsText } from "../models/CefrListModel.js";
+import { createCefrListModel, grammarOf, translationsText } from "../models/CefrListModel.js";
 
 const word = (original, ...texts) => ({
   id: original,
@@ -133,4 +133,18 @@ test("clear forgets everything, so the next load fetches again", async () => {
 
 test("translationsText joins the translations", () => {
   assert.equal(translationsText(iso), "big, large");
+});
+
+test("grammarOf shows the part of speech and the grammar like a saved word", () => {
+  const grammar = {
+    kotusType: 1,
+    verbGroup: null,
+    stem: null,
+    pastParticiple: null,
+    genitive: "talon",
+    partitive: "taloa",
+    pluralPartitive: "taloja",
+  };
+  assert.deepEqual(grammarOf({ ...talo, grammar }), ["noun", "talon, taloa, taloja", "Kotus 1"]);
+  assert.deepEqual(grammarOf({ ...iso, grammar: null }), ["adjective"]);
 });

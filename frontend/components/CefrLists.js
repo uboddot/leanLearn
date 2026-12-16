@@ -1,20 +1,26 @@
 import { h } from "../laf/index.js";
 import { CefrListContext } from "../contexts.js";
 import { SOURCE } from "../models/CefrListModel.js";
+import { GrammarLine } from "./TranslationText.js";
 import { linkCSS } from "./util.js";
 
 linkCSS("CefrLists.css");
 
-/** one word: the Finnish word with its part of speech, then its translations */
+/** one word: the Finnish word with its pronunciation and grammar, then its translations */
 function CefrWordRow({ model, word }) {
   return h(
     "li",
     { class: "cefr-lists__word" },
     h(
       "span",
-      { class: "cefr-lists__original" },
-      h("span", { lang: "fi" }, word.original),
-      word.pos && h("span", { class: "cefr-lists__pos" }, word.pos),
+      { class: "cefr-lists__head" },
+      h(
+        "span",
+        { class: "cefr-lists__original" },
+        h("span", { lang: "fi" }, word.original),
+        word.ipa && h("span", { class: "cefr-lists__ipa" }, word.ipa),
+      ),
+      h(GrammarLine, { parts: model.grammarOf(word) }),
     ),
     h("span", { class: "cefr-lists__translations" }, model.translationsText(word)),
   );
