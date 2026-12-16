@@ -9,10 +9,12 @@
  *   translations: {text: string, note: string | null, labels: string[]}[],
  * }} CefrWord a Finnish word of a list with its pronunciation and grammar, both null if unknown; translations are
  *   English, the main one first, never empty
+ * @typedef {{added: number, updated: number}} CefrImport what an import did: the new words added, and the words
+ *   the user already had that were filled in
  */
 
-async function request(url) {
-  const response = await fetch(url);
+async function request(url, options) {
+  const response = await fetch(url, options);
   if (!response.ok) {
     throw new Error(`Request failed: ${response.status} ${response.statusText}`);
   }
@@ -30,4 +32,19 @@ export async function getLevels() {
  */
 export async function getWords(level) {
   return (await request(`/api/cefr-lists/${encodeURIComponent(level)}`)).json();
+}
+
+/**
+ * Adds the next words of a level's list the user does not have yet to their words.
+ * @param {string} level
+ * @param {number} count how many new words, 1 to 200
+ * @returns {Promise<CefrImport>}
+ */
+export async function importWords(level, count) {
+  const response = await request(`/api/cefr-lists/${encodeURIComponent(level)}/import`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ count }),
+  });
+  return response.json();
 }

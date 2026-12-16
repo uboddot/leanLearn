@@ -130,3 +130,65 @@
   color: var(--color-text-muted);
   font-size: var(--text-small);
 }
+
+/* the import: how many words are new, how many to add and the button, then what the last import did */
+.cefr-lists__import {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-m);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.cefr-lists__import-count,
+.cefr-lists__import-result {
+  margin: 0;
+}
+
+.cefr-lists__import-result:empty {
+  display: none;
+}
+
+.cefr-lists__import-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.cefr-lists__batch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+  color: var(--color-text-muted);
+}
+
+.cefr-lists__batch input {
+  box-sizing: border-box;
+  width: 6rem;
+  min-height: var(--tap);
+  padding: 0 var(--space-s);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background-color: var(--color-primary);
+  color: var(--color-text);
+  font: inherit;
+}
+
+/* a word the user already has: dimmed, with a check */
+.cefr-lists__word--owned .cefr-lists__original > span:first-child,
+.cefr-lists__word--owned .cefr-lists__translations {
+  opacity: 0.6;
+}
+
+.cefr-lists__owned {
+  display: inline-flex;
+  align-self: center;
+  color: var(--color-success);
+}
+
+.cefr-lists__owned-icon {
+  width: 1.1em;
+  height: 1.1em;
+}
