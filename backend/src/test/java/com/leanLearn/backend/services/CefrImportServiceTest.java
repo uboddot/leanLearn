@@ -1,6 +1,7 @@
 package com.leanLearn.backend.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -11,7 +12,9 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -96,8 +99,21 @@ class CefrImportServiceTest {
         return words.stream().map(Voci::getOriginal).toList();
     }
 
+    /** the service with a random of this seed, so a test sees the same pick each run */
+    private CefrImportService seeded(long seed) {
+        return new CefrImportService(cefrWordRepository, vociRepository,
+                new TagService(tagRepository, vociRepository, mock(PhraseRepository.class)),
+                new LevelService(levelChangeRepository), new Random(seed));
+    }
+
+    /** a list of n nouns, sana0 … sana(n-1) */
+    private void givenNouns(int n) {
+        givenList(IntStream.range(0, n).mapToObj(i -> listWord(i, "sana" + i, "noun", "word " + i))
+                .toArray(CefrWord[]::new));
+    }
+
     @Test
-    void addsTheNextNewWordsInListOrderPassingOverTheOnesTheUserHas() {
+    void addsNewWordsOnlyAndFillsInTheOnesTheUserHas() {
         givenList(listWord(0, "talo", "noun", "house"), listWord(1, "iso", "adj", "big"),
                 listWord(2, "olla", "verb", "be"), listWord(3, "syödä", "verb", "eat"));
         givenWords(mine("iso", "adj", "big"));
@@ -105,16 +121,42 @@ class CefrImportServiceTest {
         CefrImportDTO result = service.importWords("u1", "A1", 2);
 
         assertEquals(new CefrImportDTO(2, 1), result); // iso only got the tag
-        assertEquals(List.of("talo", "olla"), originals(created));
+        assertEquals(2, Set.copyOf(originals(created)).size());
+        assertTrue(Set.of("talo", "olla", "syödä").containsAll(originals(created)));
         verify(levelChangeRepository, times(2)).save(any(LevelChange.class));
     }
 
     @Test
-    void addsFewerOnlyAtTheEndOfTheList() {
+    void picksTheNewWordsAtRandomNotInTheListsOrder() {
+        givenNouns(30);
+        givenWords();
+
+        Set<List<String>> picks = new HashSet<>();
+        for (long seed = 0; seed < 5; seed++) {
+            created.clear();
+            assertEquals(new CefrImportDTO(3, 0), seeded(seed).importWords("u1", "A1", 3));
+            picks.add(originals(created));
+        }
+
+        assertTrue(picks.size() > 1, "different picks: " + picks);
+        assertFalse(picks.contains(List.of("sana0", "sana1", "sana2")), "not the first words: " + picks);
+    }
+
+    @Test
+    void fillsInEveryWordTheUserHasOfTheListAlsoWhenNoneIsNew() {
+        givenNouns(30);
+        givenWords(mine("sana3", "noun", "word 3"), mine("sana28", "noun", "word 28"));
+
+        assertEquals(new CefrImportDTO(1, 2), service.importWords("u1", "A1", 1));
+    }
+
+    @Test
+    void addsFewerOnlyWhenFewerAreNew() {
         givenList(listWord(0, "talo", "noun", "house"), listWord(1, "iso", "adj", "big"));
         givenWords();
 
         assertEquals(new CefrImportDTO(2, 0), service.importWords("u1", "A1", 10));
+        assertEquals(Set.of("talo", "iso"), Set.copyOf(originals(created)));
     }
 
     @Test

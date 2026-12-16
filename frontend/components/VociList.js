@@ -198,7 +198,7 @@ export function Group({ model, group, Card = WordCard }) {
   );
 }
 
-/** search and the choice of grouping, see SORTS in VociListModel.js or CefrListModel.js */
+/** search, and the choice of grouping if the model has sorts (see SORTS in VociListModel.js) */
 export function Toolbar({ model, placeholder = "Search your words" }) {
   return h(
     "div",
@@ -211,22 +211,23 @@ export function Toolbar({ model, placeholder = "Search your words" }) {
       value: model.query,
       onInput: (e) => model.query.update(e.target.value),
     }),
-    h(
-      "div",
-      { class: "voci-list__sorts", role: "group", "aria-label": "Group by" },
-      model.sorts.map(({ sort, label }) =>
-        h(
-          "button",
-          {
-            type: "button",
-            class: "voci-list__sort",
-            "aria-pressed": () => String(model.isSort(sort)),
-            onClick: () => model.selectSort(sort),
-          },
-          label,
+    model.sorts &&
+      h(
+        "div",
+        { class: "voci-list__sorts", role: "group", "aria-label": "Group by" },
+        model.sorts.map(({ sort, label }) =>
+          h(
+            "button",
+            {
+              type: "button",
+              class: "voci-list__sort",
+              "aria-pressed": () => String(model.isSort(sort)),
+              onClick: () => model.selectSort(sort),
+            },
+            label,
+          ),
         ),
       ),
-    ),
   );
 }
 

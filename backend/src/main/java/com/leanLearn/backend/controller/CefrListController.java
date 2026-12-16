@@ -67,13 +67,13 @@ public class CefrListController {
     }
 
     @PostMapping("/{level}/import")
-    @Operation(summary = "Add list words to my words", description = "Adds the next words of a CEFR level's list "
-            + "that the logged in user does not have yet, in the list's order, at level 1 and tagged with the level "
+    @Operation(summary = "Add list words to my words", description = "Adds random words of a CEFR level's list "
+            + "that the logged in user does not have yet, at level 1 and tagged with the level "
             + "(e.g. a1). A word counts as one the user has when its original (case ignored) and part of speech are "
-            + "the same; a word of the user without a part of speech matches any. Such a word is not added again "
-            + "but filled in with what the list knows and it does not: part of speech, pronunciation, grammar "
+            + "the same; a word of the user without a part of speech matches any. Every such word of the list is "
+            + "filled in with what the list knows and it does not: part of speech, pronunciation, grammar "
             + "values, translations and the level's tag. Its level and examples stay. Fewer words than asked are "
-            + "added only at the end of the list.")
+            + "added only when fewer are new.")
     @ApiResponse(responseCode = "200", description = "How many words were added and filled in; both 0 for a "
             + "level without a list",
             content = @Content(mediaType = "application/json",

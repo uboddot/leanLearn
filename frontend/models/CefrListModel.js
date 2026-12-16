@@ -16,15 +16,6 @@ export const SOURCE =
 
 /** the most words one import may add, as the backend allows */
 export const MAX_BATCH = 200;
-/** how the list is grouped: in the list's order, the default, or by first letter like the user's words */
-export const SORTS = [
-  { sort: "list", label: "List order" },
-  { sort: "letter", label: "A–Z" },
-];
-
-/** how many words of the list's order go into one group */
-export const LIST_GROUP_SIZE = 100;
-
 /** how many words an import adds unless the user asks for another number */
 export const DEFAULT_BATCH = 20;
 
@@ -54,8 +45,8 @@ function resultMessage({ added, updated }, level) {
 
 /**
  * Presentation model of the word lists page: the shared CEFR word lists, one level at a time, shown like the
- * user's words: grouped in the list's order or by letter, words with the same original under one headword, with
- * a filter. The words the user already has are marked, and the next batch of the others can be added to their
+ * user's words: grouped by first letter, words with the same original under one headword, with
+ * a filter. The words the user already has are marked, and a batch of random others can be added to their
  * words.
  * @param {{
  *   getLevels: () => Promise<CefrLevel[]>,
@@ -72,7 +63,6 @@ export function createCefrListModel(service, myWords) {
   const query = new State("");
   const loading = new State(false);
   const error = new State(null);
-  const sort = new State(SORTS[0].sort);
   /** ids of the words whose other translations are shown */
   const expanded = new State(new Set());
   /** how many words the next import adds */
@@ -130,30 +120,11 @@ export function createCefrListModel(service, myWords) {
     return q ? words.subscribe().filter((word) => matches(word, q)) : words.subscribe();
   };
 
-  /** the shown words in groups of {@link LIST_GROUP_SIZE} by their place in the list: "1–100", "101–200", … */
-  function groupByList(shown) {
-    const all = words.subscribe();
-    const place = new Map(all.map((word, i) => [word.id, i]));
-    const groups = new Map();
-    for (const word of shown) {
-      const start = Math.floor(place.get(word.id) / LIST_GROUP_SIZE) * LIST_GROUP_SIZE;
-      if (!groups.has(start)) {
-        const label = `${start + 1}–${Math.min(start + LIST_GROUP_SIZE, all.length)}`;
-        groups.set(start, { key: `list-${start + 1}`, label, vocis: [] });
-      }
-      groups.get(start).vocis.push(word);
-    }
-    return [...groups.values()];
-  }
-
   /**
-   * @returns {import("./VociListModel.js").HeadwordGroup[]} the words that match the filter in groups of the
-   *   selected sort; words with the same original in a group under one headword
+   * @returns {import("./VociListModel.js").HeadwordGroup[]} the words that match the filter by first letter, in
+   *   Finnish order like the user's words; words with the same original under one headword
    */
-  const groups = () => {
-    const shown = visible();
-    return (sort.subscribe() === "letter" ? groupByLetter(shown) : groupByList(shown)).map(withHeadwords);
-  };
+  const groups = () => groupByLetter(visible()).map(withHeadwords);
 
   /** numbered senses, pronunciation and grammar of a headword, like the user's words */
   const headwords = headwordsOf(() => words.subscribe());
@@ -216,7 +187,7 @@ export function createCefrListModel(service, myWords) {
   }
 
   /**
-   * Adds the next {@link batchSize} words of the level the user does not have yet to their words, then reloads
+   * Adds {@link batchSize} random words of the level the user does not have yet to their words, then reloads
    * their words so the marks and counts follow. Ignored while an import runs or when there is nothing new.
    */
   async function importBatch() {
@@ -264,7 +235,6 @@ export function createCefrListModel(service, myWords) {
     batchSize.update(DEFAULT_BATCH);
     importing.update(false);
     importResult.update(null);
-    sort.update(SORTS[0].sort);
     expanded.update(new Set());
     cache.clear();
   }
@@ -288,9 +258,6 @@ export function createCefrListModel(service, myWords) {
     maxBatch,
     showImport,
     canImport,
-    sorts: SORTS,
-    isSort: (s) => sort.subscribe() === s,
-    selectSort: (s) => sort.update(s),
     groups,
     isHeadwordOwned,
     isNumbered: headwords.isNumbered,

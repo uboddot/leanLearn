@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { State } from "../laf/index.js";
-import { createCefrListModel, LIST_GROUP_SIZE, MAX_BATCH } from "../models/CefrListModel.js";
+import { createCefrListModel, MAX_BATCH } from "../models/CefrListModel.js";
 
 const word = (original, ...texts) => ({
   id: original,
@@ -295,31 +295,14 @@ test("clear resets the import", async () => {
 /** the originals of each group's headwords, by group label */
 const shape = (groups) => Object.fromEntries(groups.map((g) => [g.label, g.headwords.map((hw) => hw.original)]));
 
-test("the words are grouped in the list's order by default, a hundred to a group", async () => {
-  const model = createCefrListModel(stub({ getWords: async () => nouns(LIST_GROUP_SIZE + 5) }), myWords());
+test("the words are grouped A–Z by the Finnish word, Ä and Ö last, whatever the list's order", async () => {
+  const words = [word("yllä", "above"), word("öljy", "oil"), word("aamu", "morning"), word("äiti", "mother")];
+  const model = createCefrListModel(stub({ getWords: async () => words }), myWords());
   await model.load();
-  const groups = model.groups();
-  assert.deepEqual(
-    groups.map((g) => [g.label, g.headwords.length]),
-    [
-      ["1–100", 100],
-      ["101–105", 5],
-    ],
-  );
-  assert.equal(groups[0].headwords[0].original, "sana0");
-  model.query.update("word 102");
-  assert.deepEqual(shape(model.groups()), { "101–105": ["sana102"] }); // a group keeps its place in the list
-});
-
-test("A–Z groups the words by first letter like the user's words", async () => {
-  const model = createCefrListModel(stub(), myWords());
-  await model.load();
-  assert.deepEqual(model.sorts.map((s) => s.sort), ["list", "letter"]);
-  assert.equal(model.isSort("list"), true);
-  assert.deepEqual(shape(model.groups()), { "1–2": ["iso", "talo"] });
-  model.selectSort("letter");
-  assert.equal(model.isSort("letter"), true);
-  assert.deepEqual(shape(model.groups()), { I: ["iso"], T: ["talo"] });
+  assert.equal(model.sorts, undefined); // no grouping to choose
+  assert.deepEqual(shape(model.groups()), { A: ["aamu"], Y: ["yllä"], Ä: ["äiti"], Ö: ["öljy"] });
+  model.query.update("oil");
+  assert.deepEqual(shape(model.groups()), { Ö: ["öljy"] });
 });
 
 test("words with the same original are numbered senses of one headword", async () => {
