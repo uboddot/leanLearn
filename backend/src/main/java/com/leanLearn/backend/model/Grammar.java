@@ -36,6 +36,63 @@ public class Grammar {
         return grammar;
     }
 
+    /**
+     * A copy to store on another row: an embeddable is never shared.
+     *
+     * @param other the grammar to copy, or null
+     * @return the copy, or null for null
+     */
+    public static Grammar copyOf(Grammar other) {
+        if (other == null) {
+            return null;
+        }
+        Grammar grammar = new Grammar();
+        grammar.fillMissingFrom(other);
+        return grammar;
+    }
+
+    /**
+     * Takes each value of the other grammar that this one does not know yet; a value it knows stays.
+     *
+     * @param other the grammar to fill from, or null
+     * @return whether a value was filled in
+     */
+    public boolean fillMissingFrom(Grammar other) {
+        if (other == null) {
+            return false;
+        }
+        boolean changed = false;
+        if (kotusType == null && other.kotusType != null) {
+            kotusType = other.kotusType;
+            changed = true;
+        }
+        if (verbGroup == null && other.verbGroup != null) {
+            verbGroup = other.verbGroup;
+            changed = true;
+        }
+        if (stem == null && other.stem != null) {
+            stem = other.stem;
+            changed = true;
+        }
+        if (pastParticiple == null && other.pastParticiple != null) {
+            pastParticiple = other.pastParticiple;
+            changed = true;
+        }
+        if (genitive == null && other.genitive != null) {
+            genitive = other.genitive;
+            changed = true;
+        }
+        if (partitive == null && other.partitive != null) {
+            partitive = other.partitive;
+            changed = true;
+        }
+        if (pluralPartitive == null && other.pluralPartitive != null) {
+            pluralPartitive = other.pluralPartitive;
+            changed = true;
+        }
+        return changed;
+    }
+
     public GrammarDTO toDTO() {
         return new GrammarDTO(toInteger(kotusType), toInteger(verbGroup), stem, pastParticiple, genitive, partitive,
                 pluralPartitive).orNull();

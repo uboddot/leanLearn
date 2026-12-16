@@ -35,6 +35,7 @@ package controller {
   class CefrListController <<RestController /api/cefr-lists>> {
     +levels() : List<CefrLevelDTO>
     +words(level) : List<CefrWordDTO>
+    +importWords(userId, level, CefrImportRequest) : CefrImportDTO
   }
   class DictionaryController <<RestController /api/dictionary>> {
     +lookup(userId, lang, word) : List<DictionaryEntryDTO>
@@ -48,6 +49,9 @@ package controller {
 }
 
 package services {
+  class CefrImportService <<Service>> {
+    +importWords(userId, level, count) : CefrImportDTO
+  }
   class CefrWordService <<Service>> {
     +levels() : List<CefrLevelDTO>
     +words(level) : List<CefrWordDTO>
@@ -194,6 +198,7 @@ package model {
     -tags : Set<Tag>
     +setText(original, pos, translations, examples)
     +setDictionaryInfo(ipa, grammar)
+    +fillMissing(pos, ipa, grammar) : boolean
     +setTags(tags)
   }
   class Phrase <<Entity phrase>> {
@@ -233,6 +238,8 @@ package model {
     -partitive : String
     -pluralPartitive : String
     +{static} from(GrammarDTO) : Grammar
+    +{static} copyOf(Grammar) : Grammar
+    +fillMissingFrom(Grammar) : boolean
     +toDTO() : GrammarDTO
   }
   class LevelChange <<Entity level_change>> {
@@ -269,7 +276,7 @@ package model {
   }
 
   package "model (DTOs and requests)" as dtos {
-    class "AuthRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO" as DtoList <<records>>
+    class "AuthRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO, CefrImportRequest, CefrImportDTO" as DtoList <<records>>
   }
 }
 
@@ -320,6 +327,7 @@ VociController --> VociService
 PhraseController --> PhraseService
 TagController --> TagService
 CefrListController --> CefrWordService
+CefrListController --> CefrImportService
 DictionaryController --> DictionaryService
 DictionaryController --> AuthService : usesAiFeatures?
 SentenceController --> SentenceService
@@ -338,6 +346,10 @@ TagService --> TagRepository
 VociService --> TagService : resolve, deleteUnused
 PhraseService --> TagService : resolve, deleteUnused
 CefrWordService --> CefrWordRepository
+CefrImportService --> CefrWordRepository
+CefrImportService --> VociRepository
+CefrImportService --> TagService : resolve
+CefrImportService --> LevelService : recordFirst
 LevelService --> LevelChangeRepository
 WiktapiDictionaryService ..|> DictionaryService
 WiktapiDictionaryService --> LemmaGuesser

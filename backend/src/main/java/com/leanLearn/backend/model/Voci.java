@@ -116,6 +116,31 @@ public class Voci extends Practicable {
         this.grammar = grammar;
     }
 
+    /**
+     * Fills in the part of speech, pronunciation and grammar values the word does not have yet, e.g. from a word
+     * list; a value it has stays.
+     *
+     * @return whether something was filled in
+     */
+    public boolean fillMissing(String pos, String ipa, Grammar grammar) {
+        boolean changed = false;
+        if (this.pos == null && pos != null) {
+            this.pos = pos;
+            changed = true;
+        }
+        if (this.ipa == null && ipa != null) {
+            this.ipa = ipa;
+            changed = true;
+        }
+        if (this.grammar == null) {
+            this.grammar = Grammar.copyOf(grammar);
+            changed |= grammar != null;
+        } else {
+            changed |= this.grammar.fillMissingFrom(grammar);
+        }
+        return changed;
+    }
+
     /** Loaded in batches of 100 words, not joined: see the field. */
     public Set<Tag> getTags() {
         return tags;
