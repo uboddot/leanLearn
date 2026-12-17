@@ -732,3 +732,25 @@ test("the word editor sends the tags, the list shows the saved word's tags, and 
   assert.deepEqual(model.filterTags(), ["bakery", "dairy", "food", "work"]);
   assert.equal(loads, 2); // once when the editor opened, once after the save
 });
+
+test("the A–Z index is shown for the letter groups only and follows the search", async () => {
+  const list = [word("talo", { translations: [{ text: "house" }] }), word("vesi", { translations: [{ text: "water" }] })];
+  const model = createVociListModel({ getVocis: async () => list });
+  assert.equal(model.letterIndex.shown(), false); // no words yet
+  await model.load();
+  const withWords = () => model.letterIndex.letters().filter((l) => l.hasWords).map((l) => l.letter);
+
+  assert.equal(model.letterIndex.shown(), true);
+  assert.deepEqual(withWords(), ["T", "V"]);
+  model.query.update("water");
+  assert.deepEqual(withWords(), ["V"]);
+
+  model.selectSort("added");
+  assert.equal(model.letterIndex.shown(), false);
+  model.selectSort("letter");
+  assert.equal(model.letterIndex.shown(), true);
+
+  model.letterIndex.jumpTo("V");
+  model.clear();
+  assert.equal(model.letterIndex.current.peek(), null);
+});
