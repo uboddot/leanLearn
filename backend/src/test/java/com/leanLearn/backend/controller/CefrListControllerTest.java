@@ -1,7 +1,12 @@
 package com.leanLearn.backend.controller;
 
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,16 +16,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
+import com.leanLearn.backend.model.CefrImportDTO;
 import com.leanLearn.backend.model.CefrLevelDTO;
 import com.leanLearn.backend.model.CefrWordDTO;
 import com.leanLearn.backend.model.GrammarDTO;
 import com.leanLearn.backend.model.TranslationDTO;
+import com.leanLearn.backend.services.CefrImportService;
 import com.leanLearn.backend.services.CefrWordService;
 import com.leanLearn.backend.services.JwtService;
 
@@ -39,6 +48,9 @@ class CefrListControllerTest {
 
     @MockitoBean
     private CefrWordService cefrWordService;
+
+    @MockitoBean
+    private CefrImportService cefrImportService;
 
     private Cookie loginCookie() {
         return new Cookie(AuthCookie.NAME, jwtService.generate("u1"));
@@ -75,5 +87,37 @@ class CefrListControllerTest {
     void theListsNeedALogin() throws Exception {
         mockMvc.perform(get("/api/cefr-lists")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/cefr-lists/A1")).andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions importWords(String body) throws Exception {
+        return mockMvc.perform(post("/api/cefr-lists/A1/import").cookie(loginCookie())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void importAddsWordsForTheLoggedInUser() throws Exception {
+        when(cefrImportService.importWords("u1", "A1", 20)).thenReturn(new CefrImportDTO(20, 3));
+
+        importWords("{\"count\":20}")
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"added\":20,\"updated\":3}", true));
+    }
+
+    @Test
+    void importRejectsACountOutOfRange() throws Exception {
+        importWords("{\"count\":0}").andExpect(status().isBadRequest());
+        importWords("{\"count\":201}").andExpect(status().isBadRequest());
+        importWords("{}").andExpect(status().isBadRequest());
+
+        verify(cefrImportService, never()).importWords(anyString(), anyString(), anyInt());
+    }
+
+    @Test
+    void importNeedsALogin() throws Exception {
+        mockMvc.perform(post("/api/cefr-lists/A1/import").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"count\":20}"))
+                .andExpect(status().isUnauthorized());
+
+        verify(cefrImportService, never()).importWords(anyString(), anyString(), anyInt());
     }
 }

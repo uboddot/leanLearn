@@ -35,6 +35,15 @@ public class Translation {
         this.labels = labels.isEmpty() ? null : String.join(LABEL_SEPARATOR, labels);
     }
 
+    /** A copy to store on another row: an embeddable is never shared. */
+    public Translation copy() {
+        Translation translation = new Translation();
+        translation.text = text;
+        translation.note = note;
+        translation.labels = labels;
+        return translation;
+    }
+
     public String getText() {
         return text;
     }

@@ -4,10 +4,10 @@ import { createLevelTimelineModel } from "./LevelTimelineModel.js";
 import {
   firstTranslation,
   grammarLine,
+  headwordsOf,
   mainTranslation,
   moreLabel,
   otherTranslations,
-  senseNumber,
   sensesOf,
   translationTexts,
 } from "./dictionary.js";
@@ -151,13 +151,6 @@ export function withHeadwords({ key, label, vocis }) {
   return { key, label, headwords: originals.map((original) => ({ original, senses: sensesOf(vocis, original) })) };
 }
 
-/** whether all senses have the same part of speech and grammar, so the headword shows them once */
-const shareGrammar = (senses) =>
-  senses.every(
-    (s) =>
-      (s.pos ?? null) === (senses[0].pos ?? null) &&
-      JSON.stringify(s.grammar ?? null) === JSON.stringify(senses[0].grammar ?? null),
-  );
 
 /** @typedef {import("./WordEditModel.js").VociText} VociText */
 
@@ -223,7 +216,8 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
    */
   const groups = () => GROUPINGS[sort.subscribe()](matches(), now()).map(withHeadwords);
   /** all senses of a word, also those in other groups or not matching the search */
-  const allSenses = (original) => sensesOf(vocis.subscribe(), original);
+  const headwords = headwordsOf(() => vocis.subscribe());
+  const { allSenses } = headwords;
   /** "No words yet" or "No words match", or null while there are words to show */
   const emptyMessage = () => {
     if (count() === 0) return "No words yet. Add one or look one up.";
@@ -268,19 +262,7 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
     expanded.update(ids);
   }
 
-  /** whether a sense is numbered: its word has more than one */
-  const isNumbered = (voci) => allSenses(voci.original).length > 1;
-  /** the number of a sense among all senses of its word, the same under every grouping */
-  const senseNumberOf = (voci) => senseNumber(vocis.subscribe(), voci);
-  /** the pronunciation of a headword, from its first sense that has one; null if none has */
-  const headwordIpa = (headword) => allSenses(headword.original).find((s) => s.ipa)?.ipa ?? null;
-  /** the grammar line under a headword when all its senses share it, otherwise [] */
-  const headwordGrammar = (headword) => {
-    const senses = allSenses(headword.original);
-    return senses.length > 0 && shareGrammar(senses) ? grammarLine(senses[0]) : [];
-  };
-  /** the own part of speech and grammar of a sense whose word's senses differ in them, otherwise [] */
-  const senseGrammar = (voci) => (shareGrammar(allSenses(voci.original)) ? [] : grammarLine(voci));
+  const { isNumbered, senseNumber: senseNumberOf, headwordIpa, headwordGrammar, senseGrammar } = headwords;
   /** whether a sense has translations to move to a new sense */
   const canSplit = (voci) => (voci.translations ?? []).length > 1;
   /** the first sense of the word, into which this one can be merged; null for the first sense itself */

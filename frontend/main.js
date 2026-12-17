@@ -50,7 +50,8 @@ const vociList = createVociListModel(vociApi, dictionaryService, () => new Date(
 const practice = createPracticeModel(vociApi, dictionaryService, undefined, undefined, exampleAi, phraseService);
 const search = createSearchModel(dictionaryService, vociList);
 const phrases = createPhraseListModel(phraseApi);
-const cefrLists = createCefrListModel(cefrListService);
+// the word lists mark the words the user has and add new ones to them
+const cefrLists = createCefrListModel(cefrListService, vociList);
 const verbGroups = createVerbGroupsModel(nav);
 const sentences = createSentenceModel(sentenceService, usesAi, phraseService);
 const home = createHomeModel({
@@ -86,7 +87,8 @@ new Effect(() => {
     practice.load();
   } else {
     sentences.close();
-    // the phrases page loads only phrases, the word lists page only the lists; the grammar page is static
+    // the phrases page loads only phrases, the word lists page the lists and the user's words (see
+    // CefrListModel.js); the grammar page is static
     if (nav.page.peek() === "phrases") phrases.load();
     else if (nav.page.peek() === "lists") cefrLists.load();
     else if (nav.page.peek() !== "grammar") vociList.load();

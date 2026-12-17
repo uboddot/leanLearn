@@ -123,3 +123,38 @@ export const sensesOf = (vocis, original) => vocis.filter((v) => v.original === 
  */
 export const senseNumber = (vocis, voci) =>
   sensesOf(vocis, voci.original).findIndex((v) => v.id === voci.id) + 1;
+
+/** whether all senses have the same part of speech and grammar, so the headword shows them once */
+const shareGrammar = (senses) =>
+  senses.every(
+    (s) =>
+      (s.pos ?? null) === (senses[0].pos ?? null) &&
+      JSON.stringify(s.grammar ?? null) === JSON.stringify(senses[0].grammar ?? null),
+  );
+
+/**
+ * How words with the same original are shown as one headword with numbered senses, like a dictionary entry: the
+ * user's words, or the words of a CEFR list.
+ * @template {{id: string, original: string, pos?: string | null, ipa?: string | null, grammar?: object | null}} V
+ * @param {() => V[]} all every word, also those in other groups or not matching a search
+ */
+export function headwordsOf(all) {
+  /** all senses of a word */
+  const allSenses = (original) => sensesOf(all(), original);
+  return {
+    allSenses,
+    /** whether a sense is numbered: its word has more than one */
+    isNumbered: (voci) => allSenses(voci.original).length > 1,
+    /** the number of a sense among all senses of its word, the same under every grouping */
+    senseNumber: (voci) => senseNumber(all(), voci),
+    /** the pronunciation of a headword, from its first sense that has one; null if none has */
+    headwordIpa: (headword) => allSenses(headword.original).find((s) => s.ipa)?.ipa ?? null,
+    /** the grammar line under a headword when all its senses share it, otherwise [] */
+    headwordGrammar: (headword) => {
+      const senses = allSenses(headword.original);
+      return senses.length > 0 && shareGrammar(senses) ? grammarLine(senses[0]) : [];
+    },
+    /** the own part of speech and grammar of a sense whose word's senses differ in them, otherwise [] */
+    senseGrammar: (voci) => (shareGrammar(allSenses(voci.original)) ? [] : grammarLine(voci)),
+  };
+}
