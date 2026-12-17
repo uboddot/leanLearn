@@ -139,6 +139,7 @@ package repository {
   interface AppUserRepository <<JpaRepository<AppUser, String>>> {
     +findByUsername(username)
     +existsByUsername(username)
+    +findLockedById(id)
   }
   interface VociRepository <<JpaRepository<Voci, String>>> {
     +findByUserIdOrderByOriginalAsc(userId)
@@ -347,6 +348,7 @@ TagService --> TagRepository
 VociService --> TagService : resolve, deleteUnused
 PhraseService --> TagService : resolve, deleteUnused
 CefrWordService --> CefrWordRepository
+CefrImportService --> AppUserRepository : findLockedById
 CefrImportService --> CefrWordRepository
 CefrImportService --> VociRepository
 CefrImportService --> TagService : resolve

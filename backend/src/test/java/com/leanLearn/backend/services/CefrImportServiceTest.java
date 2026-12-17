@@ -31,6 +31,7 @@ import com.leanLearn.backend.model.LevelChange;
 import com.leanLearn.backend.model.Tag;
 import com.leanLearn.backend.model.Translation;
 import com.leanLearn.backend.model.Voci;
+import com.leanLearn.backend.repository.AppUserRepository;
 import com.leanLearn.backend.repository.CefrWordRepository;
 import com.leanLearn.backend.repository.LevelChangeRepository;
 import com.leanLearn.backend.repository.PhraseRepository;
@@ -41,11 +42,13 @@ class CefrImportServiceTest {
 
     private static final Instant LONG_AGO = Instant.parse("2020-01-01T00:00:00Z");
 
+    private final AppUserRepository appUserRepository = mock(AppUserRepository.class);
     private final CefrWordRepository cefrWordRepository = mock(CefrWordRepository.class);
     private final VociRepository vociRepository = mock(VociRepository.class);
     private final LevelChangeRepository levelChangeRepository = mock(LevelChangeRepository.class);
     private final TagRepository tagRepository = mock(TagRepository.class);
-    private final CefrImportService service = new CefrImportService(cefrWordRepository, vociRepository,
+    private final CefrImportService service = new CefrImportService(appUserRepository, cefrWordRepository,
+            vociRepository,
             new TagService(tagRepository, vociRepository, mock(PhraseRepository.class)),
             new LevelService(levelChangeRepository));
 
@@ -101,7 +104,7 @@ class CefrImportServiceTest {
 
     /** the service with a random of this seed, so a test sees the same pick each run */
     private CefrImportService seeded(long seed) {
-        return new CefrImportService(cefrWordRepository, vociRepository,
+        return new CefrImportService(appUserRepository, cefrWordRepository, vociRepository,
                 new TagService(tagRepository, vociRepository, mock(PhraseRepository.class)),
                 new LevelService(levelChangeRepository), new Random(seed));
     }
@@ -121,6 +124,7 @@ class CefrImportServiceTest {
         CefrImportDTO result = service.importWords("u1", "A1", 2);
 
         assertEquals(new CefrImportDTO(2, 1), result); // iso only got the tag
+        verify(appUserRepository).findLockedById("u1"); // one import per user at a time
         assertEquals(2, Set.copyOf(originals(created)).size());
         assertTrue(Set.of("talo", "olla", "syödä").containsAll(originals(created)));
         verify(levelChangeRepository, times(2)).save(any(LevelChange.class));

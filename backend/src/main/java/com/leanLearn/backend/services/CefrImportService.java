@@ -25,6 +25,7 @@ import com.leanLearn.backend.model.Tags;
 import com.leanLearn.backend.model.Translation;
 import com.leanLearn.backend.model.Voci;
 import com.leanLearn.backend.model.VociRequest;
+import com.leanLearn.backend.repository.AppUserRepository;
 import com.leanLearn.backend.repository.CefrWordRepository;
 import com.leanLearn.backend.repository.VociRepository;
 
@@ -41,6 +42,7 @@ public class CefrImportService {
 
     private static final Locale FINNISH = Locale.forLanguageTag("fi");
 
+    private final AppUserRepository appUserRepository;
     private final CefrWordRepository cefrWordRepository;
     private final VociRepository vociRepository;
     private final TagService tagService;
@@ -49,14 +51,16 @@ public class CefrImportService {
     private final Random random;
 
     @Autowired
-    public CefrImportService(CefrWordRepository cefrWordRepository, VociRepository vociRepository,
-            TagService tagService, LevelService levelService) {
-        this(cefrWordRepository, vociRepository, tagService, levelService, new Random());
+    public CefrImportService(AppUserRepository appUserRepository, CefrWordRepository cefrWordRepository,
+            VociRepository vociRepository, TagService tagService, LevelService levelService) {
+        this(appUserRepository, cefrWordRepository, vociRepository, tagService, levelService, new Random());
     }
 
     /** With a given random, for tests. */
-    CefrImportService(CefrWordRepository cefrWordRepository, VociRepository vociRepository, TagService tagService,
+    CefrImportService(AppUserRepository appUserRepository, CefrWordRepository cefrWordRepository,
+            VociRepository vociRepository, TagService tagService,
             LevelService levelService, Random random) {
+        this.appUserRepository = appUserRepository;
         this.cefrWordRepository = cefrWordRepository;
         this.vociRepository = vociRepository;
         this.tagService = tagService;
@@ -74,6 +78,7 @@ public class CefrImportService {
      * @return how many words were added and how many the user had were filled in; both 0 for a level without a list
      */
     public CefrImportDTO importWords(String userId, String level, int count) {
+        appUserRepository.findLockedById(userId); // one import per user at a time: the next sees what this one adds
         List<CefrWord> list = cefrWordRepository.findByLevelOrderByPosition(level);
         if (list.isEmpty()) {
             return new CefrImportDTO(0, 0);
