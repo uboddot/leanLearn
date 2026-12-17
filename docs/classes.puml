@@ -228,6 +228,7 @@ package model {
     -note : String
     -labels : String
     +getLabels() : List<String>
+    +copy() : Translation
   }
   class Grammar <<Embeddable, columns of voci and cefr_word>> {
     -kotusType : Short
