@@ -11,6 +11,7 @@ import {
   sensesOf,
   translationTexts,
 } from "./dictionary.js";
+import { createLetterIndex } from "./LetterIndexModel.js";
 import { LEVELS } from "./PracticeModel.js";
 import { createExampleDraft } from "./ExampleDraftModel.js";
 import { createSplitModel } from "./SplitModel.js";
@@ -215,6 +216,8 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
    *   the senses of a word in a group under one headword
    */
   const groups = () => GROUPINGS[sort.subscribe()](matches(), now()).map(withHeadwords);
+  /** the A–Z index beside the list, while it is grouped by letter */
+  const letterIndex = createLetterIndex(groups, () => sort.subscribe() === "letter");
   /** all senses of a word, also those in other groups or not matching the search */
   const headwords = headwordsOf(() => vocis.subscribe());
   const { allSenses } = headwords;
@@ -362,6 +365,7 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
     selectedTags.update([]);
     expanded.update(new Set());
     sort.update(SORTS[0].sort);
+    letterIndex.clear();
   }
 
   return {
@@ -419,6 +423,7 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
     splitter, // the split dialog, see SplitModel.js
     edit, // the word editor, see WordEditModel.js
     timeline, // words per level over time, see LevelTimelineModel.js; load it on the word list page
+    letterIndex, // the A–Z index, see LetterIndexModel.js
     clear,
   };
 }

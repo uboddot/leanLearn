@@ -3,6 +3,7 @@ import { VociListContext } from "../contexts.js";
 import { EditDialog } from "./EditDialog.js";
 import { ExampleDraftField } from "./ExampleDraftField.js";
 import { FormsDialog } from "./FormsDialog.js";
+import { LetterIndex } from "./LetterIndex.js";
 import { LevelTimeline } from "./LevelTimeline.js";
 import { SplitDialog } from "./SplitDialog.js";
 import { TagChips, TagFilter } from "./TagChips.js";
@@ -183,7 +184,7 @@ export function Group({ model, group, Card = WordCard }) {
   const id = `voci-group-${group.key}`;
   return h(
     "section",
-    { class: "voci-list__group", "aria-labelledby": id },
+    { class: "voci-list__group", "aria-labelledby": id, "data-key": group.key },
     h(
       "h2",
       { id, class: "voci-list__group-title" },
@@ -261,8 +262,13 @@ export function VociList() {
       onToggle: model.toggleTag,
     }),
     () => model.emptyMessage() && h("p", { class: "voci-list__empty" }, model.emptyMessage()),
-    h("div", { class: "voci-list__groups" }, () =>
-      model.groups().map((group) => h(Group, { model, group })),
+    h(
+      "div",
+      { class: "voci-list__body" },
+      h(LetterIndex, { index: model.letterIndex }),
+      h("div", { class: "voci-list__groups" }, () =>
+        model.groups().map((group) => h(Group, { model, group })),
+      ),
     ),
     () => {
       const shown = model.shownForms();

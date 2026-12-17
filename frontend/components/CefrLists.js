@@ -2,6 +2,7 @@ import { h } from "../laf/index.js";
 import { CefrListContext } from "../contexts.js";
 import { SOURCE } from "../models/CefrListModel.js";
 import { Icon } from "./Icon.js";
+import { LetterIndex } from "./LetterIndex.js";
 import { GrammarLine } from "./TranslationText.js";
 import { linkCSS } from "./util.js";
 import { Group, Toolbar, Translations } from "./VociList.js";
@@ -142,8 +143,13 @@ export function CefrLists() {
     () => model.error.subscribe() && h("p", { class: "voci-list__error" }, model.error),
     () => model.loading.subscribe() && h("p", { class: "voci-list__empty", role: "status" }, "Loading…"),
     () => model.emptyMessage() && h("p", { class: "voci-list__empty" }, model.emptyMessage()),
-    h("div", { class: "voci-list__groups" }, () =>
-      model.groups().map((group) => h(Group, { model, group, Card: CefrCard })),
+    h(
+      "div",
+      { class: "voci-list__body" },
+      h(LetterIndex, { index: model.letterIndex }),
+      h("div", { class: "voci-list__groups" }, () =>
+        model.groups().map((group) => h(Group, { model, group, Card: CefrCard })),
+      ),
     ),
     h("p", { class: "cefr-lists__source" }, "Source: ", SOURCE),
   );

@@ -1,5 +1,6 @@
 import { State } from "../laf/index.js";
 import { firstTranslation, headwordsOf, moreLabel, otherTranslations } from "./dictionary.js";
+import { createLetterIndex } from "./LetterIndexModel.js";
 import { groupByLetter, withHeadwords } from "./VociListModel.js";
 
 /**
@@ -125,6 +126,8 @@ export function createCefrListModel(service, myWords) {
    *   Finnish order like the user's words; words with the same original under one headword
    */
   const groups = () => groupByLetter(visible()).map(withHeadwords);
+  /** the A–Z index beside the list, once a level's words are there */
+  const letterIndex = createLetterIndex(groups, () => !loading.subscribe());
 
   /** numbered senses, pronunciation and grammar of a headword, like the user's words */
   const headwords = headwordsOf(() => words.subscribe());
@@ -166,6 +169,7 @@ export function createCefrListModel(service, myWords) {
   /** Shows the list of a level, loaded once. A slower answer for an earlier choice is ignored. */
   async function select(name) {
     level.update(name);
+    letterIndex.clear(); // another list starts at its first letter
     error.update(null);
     importResult.update(null);
     if (cache.has(name)) {
@@ -237,6 +241,7 @@ export function createCefrListModel(service, myWords) {
     importResult.update(null);
     expanded.update(new Set());
     cache.clear();
+    letterIndex.clear();
   }
 
   return {
@@ -259,6 +264,7 @@ export function createCefrListModel(service, myWords) {
     showImport,
     canImport,
     groups,
+    letterIndex, // the A–Z index, see LetterIndexModel.js
     isHeadwordOwned,
     isNumbered: headwords.isNumbered,
     senseNumber: headwords.senseNumber,

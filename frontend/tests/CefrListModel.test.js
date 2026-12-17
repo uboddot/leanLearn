@@ -355,3 +355,21 @@ test("the other translations of a word are shown on request", async () => {
   model.clear();
   assert.equal(model.isExpanded(iso.id), false);
 });
+
+test("the A–Z index has the letters of the level shown and starts over with another level", async () => {
+  const model = createCefrListModel(stub(), myWords());
+  const withWords = () => model.letterIndex.letters().filter((l) => l.hasWords).map((l) => l.letter);
+  await model.load();
+  assert.equal(model.letterIndex.shown(), true);
+  assert.deepEqual(withWords(), ["I", "T"]);
+
+  model.letterIndex.jumpTo("T");
+  const loading = model.select("A2");
+  assert.equal(model.letterIndex.current.peek(), null);
+  assert.equal(model.letterIndex.shown(), false); // while the list loads
+  await loading;
+  assert.deepEqual(withWords(), ["K"]);
+
+  model.query.update("nothing like this");
+  assert.equal(model.letterIndex.shown(), false);
+});
