@@ -15,7 +15,6 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.leanLearn.backend.services.llm.DisabledLlmClient;
 import com.leanLearn.backend.services.llm.LlmClient;
 import com.leanLearn.backend.services.llm.LlmException;
 import com.leanLearn.backend.services.llm.LlmUsageLimiter;
@@ -68,7 +67,7 @@ class LemmaGuesserTest {
 
     @Test
     void unavailableLlmIsNotAsked() {
-        LlmClient disabled = mock(DisabledLlmClient.class);
+        LlmClient disabled = mock(LlmClient.class);
         when(disabled.isAvailable()).thenReturn(false);
 
         assertThat(new LemmaGuesser(disabled, limiter).guess("u1", "fi", "hassulta")).isEqualTo(List.of());

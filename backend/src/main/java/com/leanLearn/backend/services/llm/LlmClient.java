@@ -2,8 +2,8 @@ package com.leanLearn.backend.services.llm;
 
 /**
  * A large language model, independent of the provider behind it. Features (e.g. guessing a lemma, generating
- * sentences) build their own prompts on top of it, so switching the provider only means adding an implementation and
- * selecting it in {@link com.leanLearn.backend.config.LlmConfig}.
+ * sentences) build their own prompts on top of it. The implementation is {@link SpringAiLlmClient}; the provider
+ * comes from the Spring AI starter and the {@code spring.ai.*} properties.
  */
 public interface LlmClient {
 

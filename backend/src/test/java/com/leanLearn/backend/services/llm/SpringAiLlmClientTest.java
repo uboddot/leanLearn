@@ -79,4 +79,12 @@ class SpringAiLlmClientTest {
 
         assertThatThrownBy(() -> client.generateJson("i", "w", Answer.class)).isInstanceOf(LlmException.class);
     }
+
+    @Test
+    void clientWithoutChatClientIsUnavailableAndFails() {
+        SpringAiLlmClient disabled = new SpringAiLlmClient((ChatClient) null);
+
+        assertThat(disabled.isAvailable()).isFalse();
+        assertThatThrownBy(() -> disabled.generateJson("i", "w", Answer.class)).isInstanceOf(LlmException.class);
+    }
 }
