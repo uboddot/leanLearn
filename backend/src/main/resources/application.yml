@@ -6,6 +6,18 @@ spring:
   autoconfigure:
     # users come from the app_user table; no generated in-memory default user
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  ai:
+    model:
+      chat: google-genai
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:}
+        chat:
+          model: gemini-3.5-flash-lite
+          max-output-tokens: 1024
+          response-mime-type: application/json
+    retry:
+      max-attempts: 1
 
 springdoc:
   api-docs:
@@ -26,14 +38,7 @@ app:
       edition: en # language of the meanings
       timeout: 5s
   llm:
-    provider: gemini # gemini | none
-    timeout: 10s
-    max-output-tokens: 1024 # caps the cost of one request
     daily-limit-per-user: 100 # LLM requests per user and UTC day, counted in memory
-    gemini:
-      base-url: https://generativelanguage.googleapis.com
-      model: gemini-3.5-flash-lite # without the models/ prefix
-      api-key: ${GEMINI_API_KEY:} # empty switches LLM features off
 
 # Enable only health actuator endpoint per default
 management:
