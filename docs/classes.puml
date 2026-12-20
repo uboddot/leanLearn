@@ -122,11 +122,10 @@ package services {
       +generateJson(instructions, input, Class<T>) : T
       +isAvailable() : boolean
     }
-    class GeminiLlmClient {
-      -model : String
-      -maxOutputTokens : int
+    class SpringAiLlmClient <<Service>> {
+      -chatClient : ChatClient
+      null if LLM features are off
     }
-    class DisabledLlmClient
     class LlmUsageLimiter <<Service>> {
       -dailyLimit : int
       +tryAcquire(userId) : boolean
@@ -294,9 +293,6 @@ package config {
     +of(token) : ResponseCookie
     +clear() : ResponseCookie
   }
-  class LlmConfig <<Configuration>> {
-    +llmClient(app.llm.*) : LlmClient
-  }
   class WiktapiConfig <<Configuration>> {
     +wiktapiRestClient(app.dictionary.wiktapi.*) : RestClient
   }
@@ -365,16 +361,13 @@ SentenceService --> AuthService : usesAiFeatures?
 SentenceService --> VociRepository
 SentenceService --> LlmClient
 SentenceService --> LlmUsageLimiter
-GeminiLlmClient ..|> LlmClient
-DisabledLlmClient ..|> LlmClient
+SpringAiLlmClient ..|> LlmClient
 LlmClient ..> LlmException : throws
 
 ' config wiring
 SecurityConfig ..> JwtAuthFilter : creates
 JwtAuthFilter --> JwtService
 AuthCookie --> JwtService : expiration
-LlmConfig ..> GeminiLlmClient : creates if provider=gemini\nand api key set
-LlmConfig ..> DisabledLlmClient : creates otherwise
 WiktapiConfig ..> WiktapiDictionaryService : RestClient
 CacheConfig ..> WiktapiDictionaryService : caches dictionary, forms
 

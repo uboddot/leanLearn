@@ -32,7 +32,7 @@ node "Spring Boot backend (compose service backend)\nport 8080 (host BACKEND_POR
   component "controllers /api/auth, /api/voci,\n/api/phrases, /api/tags, /api/cefr-lists,\n/api/dictionary, /api/sentences" as controllers
   component "services" as bsvc
   component "WiktapiDictionaryService\n+ in-memory caches (dictionary, forms,\ntranslations) until restart" as dict
-  component "LlmClient\n(GeminiLlmClient or DisabledLlmClient)" as llm <<optional>>
+  component "LlmClient\n(SpringAiLlmClient -> Spring AI ChatClient)" as llm <<optional>>
   component "LlmUsageLimiter\napp.llm.daily-limit-per-user (100)\nper user and UTC day, in memory" as limiter
   component "repositories (Spring Data JPA)\nddl-auto: validate" as repos
   component "Flyway" as flyway
@@ -59,7 +59,7 @@ proxy --> security : HTTP
 repos --> db : JDBC
 flyway --> db : migrations on start\n(db/migration)
 dict --> wiktapi : REST (app.dictionary.wiktapi.*)
-llm ..> gemini : REST (app.llm.gemini.*)
+llm ..> gemini : Spring AI google-genai\n(spring.ai.google.genai.*)
 
 note right of security
   Auth: register/login set the JWT
@@ -70,9 +70,10 @@ note right of security
 end note
 
 note bottom of gemini
-  Optional: app.llm.provider=none or an
-  empty GEMINI_API_KEY switches LLM
-  features off (DisabledLlmClient).
+  Optional: spring.ai.model.chat=none or an
+  empty GEMINI_API_KEY switches LLM features
+  off (SpringAiLlmClient.isAvailable() = false).
+  spring.ai.retry.max-attempts=1: no retries.
 end note
 
 legend right
