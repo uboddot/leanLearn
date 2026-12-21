@@ -10,6 +10,11 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
+import com.leanLearn.backend.model.entity.Tag;
+import com.leanLearn.backend.model.dto.PhraseLineRequest;
+import com.leanLearn.backend.model.dto.PhraseRequest;
+import com.leanLearn.backend.model.dto.TranslationRequest;
+import com.leanLearn.backend.model.dto.VociRequest;
 
 class TagsTest {
 

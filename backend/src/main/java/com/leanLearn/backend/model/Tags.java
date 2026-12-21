@@ -5,6 +5,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import com.leanLearn.backend.model.entity.Tag;
+import org.jspecify.annotations.Nullable;
+
 /**
  * The rules for the tags of a word or phrase, e.g. food or work, in one place. A tag is stripped, lowercased in the
  * Finnish locale and has its inner whitespace collapsed to one space; then it has 1 to {@value #MAX_LENGTH}
@@ -30,7 +33,7 @@ public final class Tags {
      *
      * @return the normalised tag, or null for null
      */
-    public static String normalise(String tag) {
+    public static @Nullable String normalise(@Nullable String tag) {
         return tag == null ? null : WHITESPACE.matcher(tag).replaceAll(" ").strip().toLowerCase(FINNISH);
     }
 
@@ -40,7 +43,7 @@ public final class Tags {
      *
      * @return the tags, empty for null
      */
-    public static List<String> normalise(Collection<String> tags) {
+    public static List<String> normalise(@Nullable Collection<String> tags) {
         if (tags == null) {
             return List.of();
         }
@@ -52,7 +55,7 @@ public final class Tags {
         return tags.size() <= MAX_TAGS && tags.stream().allMatch(Tags::isValid);
     }
 
-    private static boolean isValid(String tag) {
+    private static boolean isValid(@Nullable String tag) {
         if (tag == null) {
             return false;
         }

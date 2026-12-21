@@ -8,9 +8,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.leanLearn.backend.model.Phrase;
-import com.leanLearn.backend.model.PhraseDTO;
-import com.leanLearn.backend.model.PhraseRequest;
+import com.leanLearn.backend.model.entity.Phrase;
+import com.leanLearn.backend.model.dto.PhraseDTO;
+import com.leanLearn.backend.model.dto.PhraseRequest;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.repository.PhraseRepository;
 

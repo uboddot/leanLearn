@@ -19,9 +19,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.leanLearn.backend.model.AppUser;
-import com.leanLearn.backend.model.AuthRequest;
-import com.leanLearn.backend.model.UserDTO;
+import com.leanLearn.backend.model.entity.AppUser;
+import com.leanLearn.backend.model.dto.AuthRequest;
+import com.leanLearn.backend.model.dto.UserDTO;
 import com.leanLearn.backend.repository.AppUserRepository;
 
 class AuthServiceTest {

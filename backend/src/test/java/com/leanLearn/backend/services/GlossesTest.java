@@ -6,7 +6,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.leanLearn.backend.model.SenseDTO;
+import com.leanLearn.backend.model.dto.SenseDTO;
 
 class GlossesTest {
 

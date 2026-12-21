@@ -30,15 +30,15 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
-import com.leanLearn.backend.model.GrammarDTO;
-import com.leanLearn.backend.model.LevelChangeDTO;
-import com.leanLearn.backend.model.SplitDTO;
+import com.leanLearn.backend.model.dto.GrammarDTO;
+import com.leanLearn.backend.model.dto.LevelChangeDTO;
+import com.leanLearn.backend.model.dto.SplitDTO;
 import com.leanLearn.backend.model.Tags;
 import com.leanLearn.backend.model.PracticeResult;
-import com.leanLearn.backend.model.TranslationDTO;
-import com.leanLearn.backend.model.TranslationRequest;
-import com.leanLearn.backend.model.VociDTO;
-import com.leanLearn.backend.model.VociRequest;
+import com.leanLearn.backend.model.dto.TranslationDTO;
+import com.leanLearn.backend.model.dto.TranslationRequest;
+import com.leanLearn.backend.model.dto.VociDTO;
+import com.leanLearn.backend.model.dto.VociRequest;
 import com.leanLearn.backend.services.JwtService;
 import com.leanLearn.backend.services.VociService;
 

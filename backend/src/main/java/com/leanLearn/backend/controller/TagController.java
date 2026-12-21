@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
-import com.leanLearn.backend.model.TagDTO;
+import com.leanLearn.backend.model.dto.TagDTO;
 import com.leanLearn.backend.services.TagService;
 
 import io.swagger.v3.oas.annotations.Operation;

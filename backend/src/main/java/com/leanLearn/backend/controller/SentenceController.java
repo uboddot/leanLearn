@@ -7,10 +7,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
-import com.leanLearn.backend.model.ExampleDTO;
-import com.leanLearn.backend.model.ExampleRequest;
-import com.leanLearn.backend.model.SentenceDTO;
-import com.leanLearn.backend.model.SentenceRequest;
+import com.leanLearn.backend.model.dto.ExampleDTO;
+import com.leanLearn.backend.model.dto.ExampleRequest;
+import com.leanLearn.backend.model.dto.SentenceDTO;
+import com.leanLearn.backend.model.dto.SentenceRequest;
 import com.leanLearn.backend.services.SentenceService;
 
 import io.swagger.v3.oas.annotations.Operation;

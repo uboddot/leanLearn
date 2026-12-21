@@ -24,7 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
-import com.leanLearn.backend.model.UserDTO;
+import com.leanLearn.backend.model.dto.UserDTO;
 import com.leanLearn.backend.services.AuthService;
 import com.leanLearn.backend.services.JwtService;
 

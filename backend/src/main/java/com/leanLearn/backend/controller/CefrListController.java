@@ -11,10 +11,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
-import com.leanLearn.backend.model.CefrImportDTO;
-import com.leanLearn.backend.model.CefrImportRequest;
-import com.leanLearn.backend.model.CefrLevelDTO;
-import com.leanLearn.backend.model.CefrWordDTO;
+import com.leanLearn.backend.model.dto.CefrImportDTO;
+import com.leanLearn.backend.model.dto.CefrImportRequest;
+import com.leanLearn.backend.model.dto.CefrLevelDTO;
+import com.leanLearn.backend.model.dto.CefrWordDTO;
 import com.leanLearn.backend.services.CefrImportService;
 import com.leanLearn.backend.services.CefrWordService;
 

@@ -1,4 +1,5 @@
-' Source of truth: backend/src/main/java/com/leanLearn/backend/ (entities in model/, Spring beans in controller/,
+' Source of truth: backend/src/main/java/com/leanLearn/backend/ (entities and embeddables in model/entity/, DTOs and
+' requests in model/dto/, shared enums and helpers in model/, Spring beans in controller/,
 ' services/, repository/, config/). Shows key public methods only; DTOs and requests are listed by name.
 @startuml classes
 skinparam shadowing false
@@ -169,105 +170,108 @@ package repository {
 }
 
 package model {
-  class AppUser <<Entity app_user>> {
-    -id : String
-    -username : String
-    -passwordHash : String
-    -createdAt : Instant
-    -usesAiFeatures : boolean
+  package model.entity {
+    class AppUser <<Entity app_user>> {
+      -id : String
+      -username : String
+      -passwordHash : String
+      -createdAt : Instant
+      -usesAiFeatures : boolean
+    }
+    abstract class Practicable <<MappedSuperclass>> {
+      +{static} MIN_LEVEL = 1
+      +{static} MAX_LEVEL = 4
+      -id : String
+      -userId : String
+      -level : int
+      -levelChangedAt : Instant
+      -createdAt : Instant
+      +setLevel(level, now)
+      +{abstract} levelChange(changedAt) : LevelChange
+    }
+    class Voci <<Entity voci>> {
+      -original : String
+      -pos : String
+      -ipa : String
+      -sensePosition : int
+      -examples : List<String>
+      -translations : List<Translation>
+      -grammar : Grammar
+      -tags : Set<Tag>
+      +setText(original, pos, translations, examples)
+      +setDictionaryInfo(ipa, grammar)
+      +fillMissing(pos, ipa, grammar) : boolean
+      +setTags(tags)
+    }
+    class Phrase <<Entity phrase>> {
+      -title : String
+      -lines : List<PhraseLine>
+      -tags : Set<Tag>
+      +setContent(title, lines)
+      +setTags(tags)
+    }
+    class PhraseLine <<Embeddable phrase_line>> {
+      -speaker : String
+      -text : String
+      -translation : String
+    }
+    class CefrWord <<Entity cefr_word, @Immutable>> {
+      -id : String
+      -level : String
+      -position : int
+      -original : String
+      -pos : String
+      -ipa : String
+      -grammar : Grammar
+      -translations : List<Translation>
+    }
+    class Translation <<Embeddable voci_translation, cefr_word_translation>> {
+      -text : String
+      -note : String
+      -labels : String
+      +getLabels() : List<String>
+      +copy() : Translation
+    }
+    class Grammar <<Embeddable, columns of voci and cefr_word>> {
+      -kotusType : Short
+      -verbGroup : Short
+      -stem : String
+      -pastParticiple : String
+      -genitive : String
+      -partitive : String
+      -pluralPartitive : String
+      +{static} from(GrammarDTO) : Grammar
+      +{static} copyOf(Grammar) : Grammar
+      +fillMissingFrom(Grammar) : boolean
+      +toDTO() : GrammarDTO
+    }
+    class LevelChange <<Entity level_change>> {
+      -id : String
+      -vociId : String
+      -phraseId : String
+      -level : int
+      -changedAt : Instant
+      +{static} forVoci(vociId, level, changedAt)
+      +{static} forPhrase(phraseId, level, changedAt)
+    }
+    class Tag <<Entity tag>> {
+      -id : String
+      -userId : String
+      -name : String
+      equals by userId and name
+    }
+    class "example sentence" as Example <<ElementCollection voci_example>> {
+      position : int
+      sentence : String
+    }
   }
-  abstract class Practicable <<MappedSuperclass>> {
-    +{static} MIN_LEVEL = 1
-    +{static} MAX_LEVEL = 4
-    -id : String
-    -userId : String
-    -level : int
-    -levelChangedAt : Instant
-    -createdAt : Instant
-    +setLevel(level, now)
-    +{abstract} levelChange(changedAt) : LevelChange
-  }
-  class Voci <<Entity voci>> {
-    -original : String
-    -pos : String
-    -ipa : String
-    -sensePosition : int
-    -examples : List<String>
-    -translations : List<Translation>
-    -grammar : Grammar
-    -tags : Set<Tag>
-    +setText(original, pos, translations, examples)
-    +setDictionaryInfo(ipa, grammar)
-    +fillMissing(pos, ipa, grammar) : boolean
-    +setTags(tags)
-  }
-  class Phrase <<Entity phrase>> {
-    -title : String
-    -lines : List<PhraseLine>
-    -tags : Set<Tag>
-    +setContent(title, lines)
-    +setTags(tags)
-  }
-  class PhraseLine <<Embeddable phrase_line>> {
-    -speaker : String
-    -text : String
-    -translation : String
-  }
-  class CefrWord <<Entity cefr_word, @Immutable>> {
-    -id : String
-    -level : String
-    -position : int
-    -original : String
-    -pos : String
-    -ipa : String
-    -grammar : Grammar
-    -translations : List<Translation>
-  }
-  class Translation <<Embeddable voci_translation, cefr_word_translation>> {
-    -text : String
-    -note : String
-    -labels : String
-    +getLabels() : List<String>
-    +copy() : Translation
-  }
-  class Grammar <<Embeddable, columns of voci and cefr_word>> {
-    -kotusType : Short
-    -verbGroup : Short
-    -stem : String
-    -pastParticiple : String
-    -genitive : String
-    -partitive : String
-    -pluralPartitive : String
-    +{static} from(GrammarDTO) : Grammar
-    +{static} copyOf(Grammar) : Grammar
-    +fillMissingFrom(Grammar) : boolean
-    +toDTO() : GrammarDTO
-  }
-  class LevelChange <<Entity level_change>> {
-    -id : String
-    -vociId : String
-    -phraseId : String
-    -level : int
-    -changedAt : Instant
-    +{static} forVoci(vociId, level, changedAt)
-    +{static} forPhrase(phraseId, level, changedAt)
-  }
-  class Tag <<Entity tag>> {
-    -id : String
-    -userId : String
-    -name : String
-    equals by userId and name
-  }
+
   class Tags <<utility>> {
     +{static} MAX_TAGS = 10
     +{static} MAX_LENGTH = 30
     +{static} normalise(tags) : List<String>
     +{static} isValid(tags) : boolean
     +{static} names(tags) : List<String>
-  }
-  class "example sentence" as Example <<ElementCollection voci_example>> {
-    position : int
-    sentence : String
   }
   enum PracticeResult {
     KNOWN
@@ -276,7 +280,7 @@ package model {
     +nextLevel(level) : int
   }
 
-  package "model (DTOs and requests)" as dtos {
+  package "model.dto (DTOs and requests)" as dtos {
     class "AuthRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO, CefrImportRequest, CefrImportDTO" as DtoList <<records>>
   }
 }

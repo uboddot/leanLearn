@@ -25,14 +25,15 @@ import org.springframework.web.server.ResponseStatusException;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.leanLearn.backend.config.CacheConfig;
-import com.leanLearn.backend.model.DictionaryEntryDTO;
-import com.leanLearn.backend.model.GrammarDTO;
-import com.leanLearn.backend.model.SenseDTO;
-import com.leanLearn.backend.model.TranslationGroupDTO;
-import com.leanLearn.backend.model.VerbInfoDTO;
-import com.leanLearn.backend.model.VociRequest;
-import com.leanLearn.backend.model.WordFormDTO;
-import com.leanLearn.backend.model.WordFormsDTO;
+import com.leanLearn.backend.model.dto.DictionaryEntryDTO;
+import com.leanLearn.backend.model.dto.GrammarDTO;
+import com.leanLearn.backend.model.dto.SenseDTO;
+import com.leanLearn.backend.model.dto.TranslationGroupDTO;
+import com.leanLearn.backend.model.dto.VerbInfoDTO;
+import com.leanLearn.backend.model.dto.VociRequest;
+import com.leanLearn.backend.model.dto.WordFormDTO;
+import com.leanLearn.backend.model.dto.WordFormsDTO;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@link DictionaryService} backed by <a href="https://wiktapi.dev">wiktapi.dev</a> (Wiktionary data).
@@ -92,7 +93,7 @@ public class WiktapiDictionaryService implements DictionaryService {
     @Override
     // shared by all users: the key holds whether guessing is allowed, not who guesses
     @Cacheable(cacheNames = CacheConfig.DICTIONARY, key = GUESSING_KEY, unless = UNLESS_EMPTY)
-    public List<DictionaryEntryDTO> lookup(String lang, String word, String guessingUserId) {
+    public List<DictionaryEntryDTO> lookup(String lang, String word, @Nullable String guessingUserId) {
         List<DictionaryEntryDTO> result =
                 fetch(WordResponse.class, "/v1/{edition}/word/{word}?lang={lang}", word, lang)
                         .map(response -> entries(lang, word, response))
@@ -171,7 +172,7 @@ public class WiktapiDictionaryService implements DictionaryService {
     @Override
     @Cacheable(cacheNames = CacheConfig.TRANSLATIONS, key = "{#source, #target, #word}", unless = UNLESS_EMPTY)
     public List<TranslationGroupDTO> translations(String source, String target, String word) {
-        List<TranslationTable> tables =
+        @Nullable List<TranslationTable> tables =
                 fetch(TranslationsResponse.class, "/v1/{edition}/word/{word}/translations?lang={lang}", word, source)
                         .map(TranslationsResponse::translations)
                         .orElse(null);
@@ -185,7 +186,7 @@ public class WiktapiDictionaryService implements DictionaryService {
                         || item.word().strip().length() > MAX_TRANSLATION_LENGTH) {
                     continue; // a longer word could not be looked up
                 }
-                String sense = item.sense() == null || item.sense().isBlank() ? null : item.sense().strip();
+                @Nullable String sense = item.sense() == null || item.sense().isBlank() ? null : item.sense().strip();
                 if (sense != null && sense.length() > Glosses.MAX_LENGTH) {
                     sense = sense.substring(0, Glosses.MAX_LENGTH);
                 }
@@ -230,7 +231,7 @@ public class WiktapiDictionaryService implements DictionaryService {
         for (PosForms posForms : tables) {
             List<WordFormDTO> forms = tableForms(posForms);
             if (!forms.isEmpty()) {
-                VerbInfoDTO verb = FINNISH.equals(lang) && VERB.equals(posForms.pos())
+                @Nullable VerbInfoDTO verb = FINNISH.equals(lang) && VERB.equals(posForms.pos())
                         ? finnishVerbInfo(orEmpty(posForms.forms()), forms)
                         : null;
                 result.add(new WordFormsDTO(word, posForms.pos(), forms, verb));
@@ -254,7 +255,7 @@ public class WiktapiDictionaryService implements DictionaryService {
      *
      * @return null if none of them can be found
      */
-    private static VerbInfoDTO finnishVerbInfo(List<Form> rows, List<WordFormDTO> forms) {
+    private static @Nullable VerbInfoDTO finnishVerbInfo(List<Form> rows, List<WordFormDTO> forms) {
         Integer kotusType = kotusType(rows);
         Integer group = kotusType == null ? null : FinnishVerbs.group(kotusType).orElse(null);
         String stem = FinnishVerbs.firstPersonSingular(forms).flatMap(FinnishVerbs::stem).orElse(null);
@@ -266,7 +267,7 @@ public class WiktapiDictionaryService implements DictionaryService {
     }
 
     /** The Kotus type of the table's class entry, e.g. 1 for "1/valo" or 64 for "64/juoda"; null if there is none. */
-    private static Integer kotusType(List<Form> rows) {
+    private static @Nullable Integer kotusType(List<Form> rows) {
         return rows.stream()
                 .filter(row -> row.source() != null && TABLE_SOURCES.contains(row.source())
                         && orEmpty(row.tags()).contains(CLASS))
@@ -282,7 +283,7 @@ public class WiktapiDictionaryService implements DictionaryService {
      *
      * @return null for other languages, a part of speech without tables, or if nothing could be found
      */
-    private static GrammarDTO grammar(String lang, String pos, List<PosForms> tables) {
+    private static @Nullable GrammarDTO grammar(String lang, String pos, List<PosForms> tables) {
         if (!FINNISH.equals(lang)) {
             return null;
         }
@@ -311,7 +312,7 @@ public class WiktapiDictionaryService implements DictionaryService {
      * The forms tagged exactly so, e.g. "talon" for genitive singular; alternatives are joined with "/" (omenoita/
      * omenia). Possessive and other longer tag sets do not match.
      */
-    private static String formTagged(List<WordFormDTO> forms, Set<String> tags) {
+    private static @Nullable String formTagged(List<WordFormDTO> forms, Set<String> tags) {
         List<String> matches = forms.stream()
                 .filter(form -> form.tags().size() == tags.size() && tags.containsAll(form.tags()))
                 .map(WordFormDTO::form)
@@ -324,14 +325,14 @@ public class WiktapiDictionaryService implements DictionaryService {
         return joined.length() <= GrammarDTO.MAX_FORM_LENGTH ? joined : cut(matches.getFirst());
     }
 
-    private static String cut(String form) {
+    private static @Nullable String cut(@Nullable String form) {
         return form == null || form.length() <= GrammarDTO.MAX_FORM_LENGTH
                 ? form
                 : form.substring(0, GrammarDTO.MAX_FORM_LENGTH);
     }
 
     /** The first IPA transcription of a word's page, e.g. "/ˈtɑlo/"; null if it has none. */
-    private static String ipaOf(WordResponse response) {
+    private static @Nullable String ipaOf(WordResponse response) {
         return orEmpty(response.entries()).stream()
                 .flatMap(entry -> orEmpty(entry.sounds()).stream())
                 .map(Sound::ipa)
@@ -342,7 +343,7 @@ public class WiktapiDictionaryService implements DictionaryService {
     }
 
     /** The IPA of a lemma's own page; null if it has none or the page cannot be loaded. */
-    private String lemmaIpa(String lang, String lemma) {
+    private @Nullable String lemmaIpa(String lang, String lemma) {
         try {
             return fetch(WordResponse.class, "/v1/{edition}/word/{word}?lang={lang}", lemma, lang)
                     .map(WiktapiDictionaryService::ipaOf)
@@ -393,7 +394,7 @@ public class WiktapiDictionaryService implements DictionaryService {
      * and the tables for the grammar are only loaded if there is an entry.
      */
     private List<DictionaryEntryDTO> definitions(String lang, String word, String lemma, List<String> forms,
-                                                 Set<String> formLemmas, Supplier<String> ipa,
+                                                 Set<String> formLemmas, Supplier<@Nullable String> ipa,
                                                  Supplier<List<PosForms>> tables) {
         Optional<DefinitionsResponse> response =
                 fetch(DefinitionsResponse.class, "/v1/{edition}/word/{word}/definitions?lang={lang}", lemma, lang);
@@ -453,7 +454,7 @@ public class WiktapiDictionaryService implements DictionaryService {
         }
     }
 
-    private static <T> List<T> orEmpty(List<T> list) {
+    private static <T> List<T> orEmpty(@Nullable List<T> list) {
         return list == null ? List.of() : list;
     }
 
@@ -505,7 +506,7 @@ public class WiktapiDictionaryService implements DictionaryService {
     }
 
     /** A part of speech and sense; translations sharing both form one group. */
-    private record GroupKey(String pos, String sense) {
+    private record GroupKey(String pos, @Nullable String sense) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

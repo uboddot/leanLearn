@@ -24,7 +24,7 @@ docker compose -f docker-compose.dev.yml up -d --build
 
 Tests:
 
-- backend: `./mvnw verify` in `backend/` (unit `*Test`, integration `*IT`, Checkstyle)
+- backend: `./mvnw verify` in `backend/` (unit `*Test`, integration `*IT`, Checkstyle). Every compile also runs the NullAway null check, so a null-safety violation fails the build, the Docker image build and the dev backend's start.
 - frontend: `node --test` in `frontend/`
 
 ## Services

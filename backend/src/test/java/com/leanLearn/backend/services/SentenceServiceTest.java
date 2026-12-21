@@ -26,11 +26,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.leanLearn.backend.model.ExampleDTO;
-import com.leanLearn.backend.model.SentenceDTO;
-import com.leanLearn.backend.model.Translation;
-import com.leanLearn.backend.model.UserDTO;
-import com.leanLearn.backend.model.Voci;
+import com.leanLearn.backend.model.dto.ExampleDTO;
+import com.leanLearn.backend.model.dto.SentenceDTO;
+import com.leanLearn.backend.model.entity.Translation;
+import com.leanLearn.backend.model.dto.UserDTO;
+import com.leanLearn.backend.model.entity.Voci;
 import com.leanLearn.backend.repository.VociRepository;
 import com.leanLearn.backend.services.llm.LlmClient;
 import com.leanLearn.backend.services.llm.LlmException;

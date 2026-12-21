@@ -15,9 +15,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
-import com.leanLearn.backend.model.PhraseDTO;
-import com.leanLearn.backend.model.PhraseRequest;
-import com.leanLearn.backend.model.PracticeRequest;
+import com.leanLearn.backend.model.dto.PhraseDTO;
+import com.leanLearn.backend.model.dto.PhraseRequest;
+import com.leanLearn.backend.model.dto.PracticeRequest;
 import com.leanLearn.backend.services.PhraseService;
 
 import io.swagger.v3.oas.annotations.Operation;

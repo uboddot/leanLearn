@@ -6,7 +6,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.leanLearn.backend.model.SenseDTO;
+import com.leanLearn.backend.model.dto.SenseDTO;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Turns a dictionary meaning into a vocabulary translation: "house (building meant to serve as a human abode)"
@@ -34,7 +35,7 @@ public final class Glosses {
      * Splits a gloss into its translation and note, and keeps the tags that are usage labels, in their order. A
      * gloss that is all qualifier, e.g. "(only brackets)", stays whole and has no note.
      */
-    public static SenseDTO sense(String gloss, List<String> tags) {
+    public static SenseDTO sense(String gloss, @Nullable List<String> tags) {
         String whole = gloss.strip();
         List<String> notes = new ArrayList<>();
         Matcher brackets = BRACKETS.matcher(whole);
@@ -55,7 +56,7 @@ public final class Glosses {
         return new SenseDTO(cut(text), note.isEmpty() ? null : cut(note), labels(tags));
     }
 
-    private static List<String> labels(List<String> tags) {
+    private static List<String> labels(@Nullable List<String> tags) {
         return tags == null ? List.of() : tags.stream()
                 .filter(tag -> tag != null && LABELS.contains(tag)) // Set.of throws on contains(null)
                 .distinct()

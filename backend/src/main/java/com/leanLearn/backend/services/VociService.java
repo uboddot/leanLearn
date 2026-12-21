@@ -13,16 +13,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.leanLearn.backend.model.Grammar;
-import com.leanLearn.backend.model.LevelChangeDTO;
+import com.leanLearn.backend.model.entity.Grammar;
+import com.leanLearn.backend.model.dto.LevelChangeDTO;
 import com.leanLearn.backend.model.PracticeResult;
-import com.leanLearn.backend.model.SplitDTO;
-import com.leanLearn.backend.model.Tag;
+import com.leanLearn.backend.model.dto.SplitDTO;
+import com.leanLearn.backend.model.entity.Tag;
 import com.leanLearn.backend.model.Tags;
-import com.leanLearn.backend.model.Translation;
-import com.leanLearn.backend.model.Voci;
-import com.leanLearn.backend.model.VociDTO;
-import com.leanLearn.backend.model.VociRequest;
+import com.leanLearn.backend.model.entity.Translation;
+import com.leanLearn.backend.model.entity.Voci;
+import com.leanLearn.backend.model.dto.VociDTO;
+import com.leanLearn.backend.model.dto.VociRequest;
 import com.leanLearn.backend.repository.LevelChangeRepository;
 import com.leanLearn.backend.repository.VociRepository;
 

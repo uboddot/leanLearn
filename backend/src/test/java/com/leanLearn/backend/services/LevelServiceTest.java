@@ -17,13 +17,13 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import com.leanLearn.backend.model.LevelChange;
-import com.leanLearn.backend.model.Phrase;
-import com.leanLearn.backend.model.PhraseLine;
-import com.leanLearn.backend.model.Practicable;
+import com.leanLearn.backend.model.entity.LevelChange;
+import com.leanLearn.backend.model.entity.Phrase;
+import com.leanLearn.backend.model.entity.PhraseLine;
+import com.leanLearn.backend.model.entity.Practicable;
 import com.leanLearn.backend.model.PracticeResult;
-import com.leanLearn.backend.model.Translation;
-import com.leanLearn.backend.model.Voci;
+import com.leanLearn.backend.model.entity.Translation;
+import com.leanLearn.backend.model.entity.Voci;
 import com.leanLearn.backend.repository.LevelChangeRepository;
 
 class LevelServiceTest {

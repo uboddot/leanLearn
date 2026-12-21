@@ -9,9 +9,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
-import com.leanLearn.backend.model.DictionaryEntryDTO;
-import com.leanLearn.backend.model.TranslationGroupDTO;
-import com.leanLearn.backend.model.WordFormsDTO;
+import com.leanLearn.backend.model.dto.DictionaryEntryDTO;
+import com.leanLearn.backend.model.dto.TranslationGroupDTO;
+import com.leanLearn.backend.model.dto.WordFormsDTO;
 import com.leanLearn.backend.services.AuthService;
 import com.leanLearn.backend.services.DictionaryService;
 
