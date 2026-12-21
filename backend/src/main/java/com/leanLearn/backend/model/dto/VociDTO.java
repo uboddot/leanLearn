@@ -8,14 +8,17 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import com.leanLearn.backend.model.Tags;
 import com.leanLearn.backend.model.entity.Voci;
+import org.jspecify.annotations.Nullable;
 
 @Schema(description = "A vocabulary word of the logged in user")
 public record VociDTO(
         String id,
         String original,
-        @Schema(description = "Part of speech, e.g. noun or verb, or null", example = "noun") String pos,
-        @Schema(description = "Pronunciation in IPA, or null", example = "/ˈtɑlo/", nullable = true) String ipa,
-        @Schema(description = "Grammar as the dictionary shows it, or null", nullable = true) GrammarDTO grammar,
+        @Schema(description = "Part of speech, e.g. noun or verb, or null", example = "noun") @Nullable String pos,
+        @Schema(description = "Pronunciation in IPA, or null", example = "/ˈtɑlo/", nullable = true)
+        @Nullable String ipa,
+        @Schema(description = "Grammar as the dictionary shows it, or null", nullable = true)
+        @Nullable GrammarDTO grammar,
         @ArraySchema(arraySchema = @Schema(description = "Translations in the user's order, the first is the main "
                 + "one. Never empty."))
         List<TranslationDTO> translations,

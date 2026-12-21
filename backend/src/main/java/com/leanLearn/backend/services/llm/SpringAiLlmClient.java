@@ -7,6 +7,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@link LlmClient} backed by Spring AI's {@link ChatClient}. The model and its options come from the
@@ -19,7 +20,7 @@ public class SpringAiLlmClient implements LlmClient {
     private static final Logger LOG = LoggerFactory.getLogger(SpringAiLlmClient.class);
 
     /** {@code null} if LLM features are off. */
-    private final ChatClient chatClient;
+    private final @Nullable ChatClient chatClient;
 
     /**
      * Creates the client from the auto-configured {@link ChatClient.Builder}.
@@ -38,11 +39,11 @@ public class SpringAiLlmClient implements LlmClient {
      *
      * @param client the client to ask; {@code null} switches LLM features off
      */
-    SpringAiLlmClient(ChatClient client) {
+    SpringAiLlmClient(@Nullable ChatClient client) {
         this.chatClient = client;
     }
 
-    private static ChatClient chatClientOrNull(ChatClient.Builder builder, String apiKey) {
+    private static @Nullable ChatClient chatClientOrNull(ChatClient.@Nullable Builder builder, String apiKey) {
         if (builder == null) {
             LOG.info("LLM features are off: spring.ai.model.chat is none");
             return null;

@@ -3,6 +3,7 @@ package com.leanLearn.backend.model.dto;
 import java.util.List;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.jspecify.annotations.Nullable;
 
 @Schema(description = "The declension or conjugation of a word for one part of speech")
 public record WordFormsDTO(
@@ -14,5 +15,5 @@ public record WordFormsDTO(
         List<WordFormDTO> forms,
         @Schema(description = "Group, stem and past participle; only for Finnish verbs, null otherwise",
                 nullable = true)
-        VerbInfoDTO verb) {
+        @Nullable VerbInfoDTO verb) {
 }

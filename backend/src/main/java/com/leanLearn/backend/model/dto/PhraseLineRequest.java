@@ -5,12 +5,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import com.leanLearn.backend.model.entity.PhraseLine;
+import org.jspecify.annotations.Nullable;
 
 @Schema(description = "One line of a phrase or scene")
 public record PhraseLineRequest(
         @Schema(description = "Who says the line; required on every line of a scene, absent in a plain phrase",
                 example = "Liisa")
-        @Size(max = PhraseLineRequest.MAX_SPEAKER_LENGTH) String speaker,
+        @Size(max = PhraseLineRequest.MAX_SPEAKER_LENGTH) @Nullable String speaker,
         @Schema(description = "The line in the language being learned", example = "Mitä kuuluu?")
         @NotBlank @Size(max = PhraseLineRequest.MAX_TEXT_LENGTH) String text,
         @Schema(description = "Its translation", example = "How are you?")

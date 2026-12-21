@@ -15,12 +15,13 @@ import jakarta.validation.constraints.Size;
 
 import com.leanLearn.backend.model.Tags;
 import com.leanLearn.backend.model.entity.PhraseLine;
+import org.jspecify.annotations.Nullable;
 
 @Schema(description = "The content of a phrase: one line without speaker for a plain phrase, or a title and several "
         + "lines with speakers for a scene")
 public record PhraseRequest(
         @Schema(description = "The title of a scene, optional", example = "At the café")
-        @Size(max = PhraseRequest.MAX_TITLE_LENGTH) String title,
+        @Size(max = PhraseRequest.MAX_TITLE_LENGTH) @Nullable String title,
         @ArraySchema(arraySchema = @Schema(description = "The lines in the order they are said. Either every line "
                 + "has a speaker or none has."),
                 minItems = 1, maxItems = PhraseRequest.MAX_LINES)
@@ -46,8 +47,8 @@ public record PhraseRequest(
     }
 
     /** A phrase without tags. */
-    public PhraseRequest(String title, List<PhraseLineRequest> lines) {
-        this(title, lines, null);
+    public PhraseRequest(@Nullable String title, List<PhraseLineRequest> lines) {
+        this(title, lines, List.of());
     }
 
     /** A plain phrase: one line without speaker and no title. */

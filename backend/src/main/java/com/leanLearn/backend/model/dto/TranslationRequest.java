@@ -9,13 +9,14 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import com.leanLearn.backend.model.entity.Translation;
+import org.jspecify.annotations.Nullable;
 
 @Schema(description = "One translation of a word")
 public record TranslationRequest(
         @Schema(description = "The translation", example = "house")
         @NotBlank @Size(max = 255) String text,
         @Schema(description = "Its qualifier, optional", example = "building")
-        @Size(max = 255) String note,
+        @Size(max = 255) @Nullable String note,
         @ArraySchema(schema = @Schema(description = "A usage label without commas", example = "informal"),
                 arraySchema = @Schema(description = "Usage labels, optional; usually taken from the dictionary"),
                 maxItems = TranslationRequest.MAX_LABELS)

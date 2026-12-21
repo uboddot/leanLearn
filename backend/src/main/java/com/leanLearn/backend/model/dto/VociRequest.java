@@ -15,13 +15,14 @@ import jakarta.validation.constraints.Size;
 
 import com.leanLearn.backend.model.Tags;
 import com.leanLearn.backend.model.entity.Translation;
+import org.jspecify.annotations.Nullable;
 
 @Schema(description = "The text of a vocabulary word")
 public record VociRequest(
         @Schema(description = "The word to learn", example = "talo")
         @NotBlank @Size(max = 255) String original,
         @Schema(description = "Part of speech, e.g. noun or verb, optional", example = "noun")
-        @Size(max = VociRequest.MAX_POS_LENGTH) String pos,
+        @Size(max = VociRequest.MAX_POS_LENGTH) @Nullable String pos,
         @ArraySchema(arraySchema = @Schema(description = "Translations in the user's order, the first is the main "
                 + "one. At least one."),
                 minItems = 1, maxItems = VociRequest.MAX_TRANSLATIONS)
@@ -34,8 +35,9 @@ public record VociRequest(
         List<@NotBlank @Size(max = VociRequest.MAX_EXAMPLE_LENGTH) String> examples,
         @Schema(description = "Pronunciation in IPA, optional; usually taken from the dictionary",
                 example = "/ˈtɑlo/")
-        @Size(max = VociRequest.MAX_IPA_LENGTH) String ipa,
-        @Schema(description = "Grammar, optional; usually taken from the dictionary") @Valid GrammarDTO grammar,
+        @Size(max = VociRequest.MAX_IPA_LENGTH) @Nullable String ipa,
+        @Schema(description = "Grammar, optional; usually taken from the dictionary")
+        @Valid @Nullable GrammarDTO grammar,
         @ArraySchema(schema = @Schema(description = "A topic, stored lowercase with its whitespace collapsed",
                 example = "food", maxLength = Tags.MAX_LENGTH),
                 arraySchema = @Schema(description = "Tags, optional; repeats count once. Replaces the word's tags."),
@@ -73,18 +75,19 @@ public record VociRequest(
         return Tags.isValid(tags);
     }
 
-    private static String strip(String value) {
+    private static @Nullable String strip(@Nullable String value) {
         return value == null ? null : value.strip();
     }
 
     /** A word without tags. */
-    public VociRequest(String original, String pos, List<TranslationRequest> translations, List<String> examples,
-            String ipa, GrammarDTO grammar) {
-        this(original, pos, translations, examples, ipa, grammar, null);
+    public VociRequest(String original, @Nullable String pos, List<TranslationRequest> translations,
+            List<String> examples, @Nullable String ipa, @Nullable GrammarDTO grammar) {
+        this(original, pos, translations, examples, ipa, grammar, List.of());
     }
 
     /** A word without pronunciation, grammar and tags. */
-    public VociRequest(String original, String pos, List<TranslationRequest> translations, List<String> examples) {
+    public VociRequest(String original, @Nullable String pos, List<TranslationRequest> translations,
+            List<String> examples) {
         this(original, pos, translations, examples, null, null);
     }
 

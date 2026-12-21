@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The grammar of a Finnish word as a dictionary shows it: for a verb its group, stem and past participle, for a
@@ -12,19 +13,19 @@ import jakarta.validation.constraints.Size;
 @Schema(description = "Grammar of a Finnish word; every field is null if unknown or not used for its part of speech")
 public record GrammarDTO(
         @Schema(description = "Kotus inflection type (1–99)", example = "1", nullable = true)
-        @Min(1) @Max(99) Integer kotusType,
+        @Min(1) @Max(99) @Nullable Integer kotusType,
         @Schema(description = "Verb group (1–6) as taught in textbooks", example = "3", nullable = true)
-        @Min(1) @Max(6) Integer verbGroup,
+        @Min(1) @Max(6) @Nullable Integer verbGroup,
         @Schema(description = "Present stem of a verb", example = "tule", nullable = true)
-        @Size(max = GrammarDTO.MAX_FORM_LENGTH) String stem,
+        @Size(max = GrammarDTO.MAX_FORM_LENGTH) @Nullable String stem,
         @Schema(description = "Active past participle of a verb", example = "tullut", nullable = true)
-        @Size(max = GrammarDTO.MAX_FORM_LENGTH) String pastParticiple,
+        @Size(max = GrammarDTO.MAX_FORM_LENGTH) @Nullable String pastParticiple,
         @Schema(description = "Genitive singular", example = "talon", nullable = true)
-        @Size(max = GrammarDTO.MAX_FORM_LENGTH) String genitive,
+        @Size(max = GrammarDTO.MAX_FORM_LENGTH) @Nullable String genitive,
         @Schema(description = "Partitive singular", example = "taloa", nullable = true)
-        @Size(max = GrammarDTO.MAX_FORM_LENGTH) String partitive,
+        @Size(max = GrammarDTO.MAX_FORM_LENGTH) @Nullable String partitive,
         @Schema(description = "Partitive plural", example = "taloja", nullable = true)
-        @Size(max = GrammarDTO.MAX_FORM_LENGTH) String pluralPartitive) {
+        @Size(max = GrammarDTO.MAX_FORM_LENGTH) @Nullable String pluralPartitive) {
 
     /** column size of the forms in voci */
     public static final int MAX_FORM_LENGTH = 100;
@@ -38,7 +39,7 @@ public record GrammarDTO(
         pluralPartitive = clean(pluralPartitive);
     }
 
-    private static String clean(String form) {
+    private static @Nullable String clean(@Nullable String form) {
         return form == null || form.isBlank() ? null : form.strip();
     }
 
@@ -49,7 +50,7 @@ public record GrammarDTO(
     }
 
     /** this grammar, or null if nothing is known */
-    public GrammarDTO orNull() {
+    public @Nullable GrammarDTO orNull() {
         return knowsNothing() ? null : this;
     }
 }

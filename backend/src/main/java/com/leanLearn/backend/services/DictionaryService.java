@@ -5,6 +5,7 @@ import java.util.List;
 import com.leanLearn.backend.model.dto.DictionaryEntryDTO;
 import com.leanLearn.backend.model.dto.TranslationGroupDTO;
 import com.leanLearn.backend.model.dto.WordFormsDTO;
+import org.jspecify.annotations.Nullable;
 
 /** Looks up words in a dictionary. Implementations may be backed by any dictionary source. */
 public interface DictionaryService {
@@ -19,7 +20,7 @@ public interface DictionaryService {
      *        guesses are checked against the lemma's forms. {@code null} looks up the dictionary only
      * @return one entry per lemma and part of speech; empty if the word is unknown
      */
-    List<DictionaryEntryDTO> lookup(String lang, String word, String guessingUserId);
+    List<DictionaryEntryDTO> lookup(String lang, String word, @Nullable String guessingUserId);
 
     /**
      * The declension or conjugation of a word, e.g. all cases of Finnish "talo".
