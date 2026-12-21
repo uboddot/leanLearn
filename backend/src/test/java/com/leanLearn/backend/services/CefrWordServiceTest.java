@@ -8,13 +8,13 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.leanLearn.backend.model.CefrLevelDTO;
-import com.leanLearn.backend.model.CefrWord;
-import com.leanLearn.backend.model.CefrWordDTO;
-import com.leanLearn.backend.model.Grammar;
-import com.leanLearn.backend.model.GrammarDTO;
-import com.leanLearn.backend.model.Translation;
-import com.leanLearn.backend.model.TranslationDTO;
+import com.leanLearn.backend.model.dto.CefrLevelDTO;
+import com.leanLearn.backend.model.entity.CefrWord;
+import com.leanLearn.backend.model.dto.CefrWordDTO;
+import com.leanLearn.backend.model.entity.Grammar;
+import com.leanLearn.backend.model.dto.GrammarDTO;
+import com.leanLearn.backend.model.entity.Translation;
+import com.leanLearn.backend.model.dto.TranslationDTO;
 import com.leanLearn.backend.repository.CefrWordRepository;
 
 class CefrWordServiceTest {

@@ -31,10 +31,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
-import com.leanLearn.backend.model.PhraseDTO;
-import com.leanLearn.backend.model.PhraseLineDTO;
-import com.leanLearn.backend.model.PhraseLineRequest;
-import com.leanLearn.backend.model.PhraseRequest;
+import com.leanLearn.backend.model.dto.PhraseDTO;
+import com.leanLearn.backend.model.dto.PhraseLineDTO;
+import com.leanLearn.backend.model.dto.PhraseLineRequest;
+import com.leanLearn.backend.model.dto.PhraseRequest;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.model.Tags;
 import com.leanLearn.backend.services.JwtService;

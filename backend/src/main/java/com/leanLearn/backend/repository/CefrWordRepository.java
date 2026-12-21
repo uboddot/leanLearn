@@ -6,13 +6,13 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
-import com.leanLearn.backend.model.CefrLevelDTO;
-import com.leanLearn.backend.model.CefrWord;
+import com.leanLearn.backend.model.dto.CefrLevelDTO;
+import com.leanLearn.backend.model.entity.CefrWord;
 
 public interface CefrWordRepository extends JpaRepository<CefrWord, String> {
 
     /** The levels that have words, with their word counts, A1 first. */
-    @Query("select new com.leanLearn.backend.model.CefrLevelDTO(w.level, count(w)) from CefrWord w "
+    @Query("select new com.leanLearn.backend.model.dto.CefrLevelDTO(w.level, count(w)) from CefrWord w "
             + "group by w.level order by w.level")
     List<CefrLevelDTO> countByLevel();
 

@@ -6,7 +6,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.leanLearn.backend.model.WordFormDTO;
+import com.leanLearn.backend.model.dto.WordFormDTO;
 
 /**
  * Facts about a Finnish verb derived from its Wiktionary conjugation table: the Kotus conjugation type, the verb group

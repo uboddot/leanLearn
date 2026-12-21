@@ -6,7 +6,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.leanLearn.backend.model.WordFormDTO;
+import com.leanLearn.backend.model.dto.WordFormDTO;
 
 class FinnishVerbsTest {
 

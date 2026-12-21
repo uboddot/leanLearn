@@ -5,7 +5,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 
-import com.leanLearn.backend.model.AppUser;
+import com.leanLearn.backend.model.entity.AppUser;
 
 import jakarta.persistence.LockModeType;
 

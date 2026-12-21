@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.leanLearn.backend.model.Tag;
+import com.leanLearn.backend.model.entity.Tag;
 
 public interface TagRepository extends JpaRepository<Tag, String> {
 

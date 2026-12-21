@@ -21,7 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
-import com.leanLearn.backend.model.TagDTO;
+import com.leanLearn.backend.model.dto.TagDTO;
 import com.leanLearn.backend.services.JwtService;
 import com.leanLearn.backend.services.TagService;
 

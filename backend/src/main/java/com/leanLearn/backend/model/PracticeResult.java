@@ -1,5 +1,7 @@
 package com.leanLearn.backend.model;
 
+import com.leanLearn.backend.model.entity.Practicable;
+
 /** How well a word or phrase was known when practicing it. */
 public enum PracticeResult {
     /** Known: it moves up one level (at most {@link Practicable#MAX_LEVEL}). */

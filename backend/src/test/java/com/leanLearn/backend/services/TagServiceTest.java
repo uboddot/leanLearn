@@ -15,9 +15,9 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
-import com.leanLearn.backend.model.Tag;
-import com.leanLearn.backend.model.TagCount;
-import com.leanLearn.backend.model.TagDTO;
+import com.leanLearn.backend.model.entity.Tag;
+import com.leanLearn.backend.model.dto.TagCount;
+import com.leanLearn.backend.model.dto.TagDTO;
 import com.leanLearn.backend.repository.PhraseRepository;
 import com.leanLearn.backend.repository.TagRepository;
 import com.leanLearn.backend.repository.VociRepository;

@@ -8,8 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import com.leanLearn.backend.model.Phrase;
-import com.leanLearn.backend.model.TagCount;
+import com.leanLearn.backend.model.entity.Phrase;
+import com.leanLearn.backend.model.dto.TagCount;
 
 public interface PhraseRepository extends JpaRepository<Phrase, String> {
 
@@ -20,7 +20,7 @@ public interface PhraseRepository extends JpaRepository<Phrase, String> {
     Optional<Phrase> findByIdAndUserId(String id, String userId);
 
     /** Each tag of the user's phrases with how many phrases have it. */
-    @Query("select new com.leanLearn.backend.model.TagCount(t.name, count(p)) from Phrase p join p.tags t "
+    @Query("select new com.leanLearn.backend.model.dto.TagCount(t.name, count(p)) from Phrase p join p.tags t "
             + "where p.userId = :userId group by t.name")
     List<TagCount> countTagsByUserId(@Param("userId") String userId);
 }

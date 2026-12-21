@@ -2,9 +2,9 @@ package com.leanLearn.backend.services;
 
 import java.util.List;
 
-import com.leanLearn.backend.model.DictionaryEntryDTO;
-import com.leanLearn.backend.model.TranslationGroupDTO;
-import com.leanLearn.backend.model.WordFormsDTO;
+import com.leanLearn.backend.model.dto.DictionaryEntryDTO;
+import com.leanLearn.backend.model.dto.TranslationGroupDTO;
+import com.leanLearn.backend.model.dto.WordFormsDTO;
 
 /** Looks up words in a dictionary. Implementations may be backed by any dictionary source. */
 public interface DictionaryService {

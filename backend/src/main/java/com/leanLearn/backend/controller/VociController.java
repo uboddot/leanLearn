@@ -15,14 +15,14 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.OpenApiConfig;
-import com.leanLearn.backend.model.LevelChangeDTO;
-import com.leanLearn.backend.model.MergeRequest;
-import com.leanLearn.backend.model.NewExampleRequest;
-import com.leanLearn.backend.model.PracticeRequest;
-import com.leanLearn.backend.model.SplitDTO;
-import com.leanLearn.backend.model.SplitRequest;
-import com.leanLearn.backend.model.VociDTO;
-import com.leanLearn.backend.model.VociRequest;
+import com.leanLearn.backend.model.dto.LevelChangeDTO;
+import com.leanLearn.backend.model.dto.MergeRequest;
+import com.leanLearn.backend.model.dto.NewExampleRequest;
+import com.leanLearn.backend.model.dto.PracticeRequest;
+import com.leanLearn.backend.model.dto.SplitDTO;
+import com.leanLearn.backend.model.dto.SplitRequest;
+import com.leanLearn.backend.model.dto.VociDTO;
+import com.leanLearn.backend.model.dto.VociRequest;
 import com.leanLearn.backend.services.VociService;
 
 import io.swagger.v3.oas.annotations.Operation;

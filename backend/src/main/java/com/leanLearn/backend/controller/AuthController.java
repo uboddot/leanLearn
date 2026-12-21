@@ -12,8 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.OpenApiConfig;
-import com.leanLearn.backend.model.AuthRequest;
-import com.leanLearn.backend.model.UserDTO;
+import com.leanLearn.backend.model.dto.AuthRequest;
+import com.leanLearn.backend.model.dto.UserDTO;
 import com.leanLearn.backend.services.AuthService;
 
 import io.swagger.v3.oas.annotations.Operation;

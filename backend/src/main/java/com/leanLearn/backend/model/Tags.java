@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
+import com.leanLearn.backend.model.entity.Tag;
+
 /**
  * The rules for the tags of a word or phrase, e.g. food or work, in one place. A tag is stripped, lowercased in the
  * Finnish locale and has its inner whitespace collapsed to one space; then it has 1 to {@value #MAX_LENGTH}

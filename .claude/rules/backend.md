@@ -1,7 +1,7 @@
 # Backend
 
 - Spring Boot 4, Java 25, Maven wrapper (`./mvnw`). Libraries: Lombok, validation, actuator, springdoc, Spring AI (`spring-ai-bom`, Google GenAI chat starter; LLM calls only through `services/llm/LlmClient`).
-- Package `com.leanLearn.backend` → `controller/`, `services/`, `model/` (entities + DTOs), `repository/`, `config/`.
+- Package `com.leanLearn.backend` → `controller/`, `services/`, `model/entity/` (JPA entities and embeddables), `model/dto/` (DTOs, requests, query projections), `model/` (shared enums and helpers), `repository/`, `config/`.
 - REST endpoints under `/api/...`. Return DTOs, never entities.
 - For endpoints always write swagger documentation.
 - Thin controllers, logic in services, constructor injection.

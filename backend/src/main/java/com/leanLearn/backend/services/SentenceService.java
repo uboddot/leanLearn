@@ -17,10 +17,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.leanLearn.backend.model.ExampleDTO;
-import com.leanLearn.backend.model.SentenceDTO;
-import com.leanLearn.backend.model.Voci;
-import com.leanLearn.backend.model.VociRequest;
+import com.leanLearn.backend.model.dto.ExampleDTO;
+import com.leanLearn.backend.model.dto.SentenceDTO;
+import com.leanLearn.backend.model.entity.Voci;
+import com.leanLearn.backend.model.dto.VociRequest;
 import com.leanLearn.backend.repository.VociRepository;
 import com.leanLearn.backend.services.llm.LlmClient;
 import com.leanLearn.backend.services.llm.LlmException;

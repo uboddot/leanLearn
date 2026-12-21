@@ -24,13 +24,13 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.leanLearn.backend.model.DictionaryEntryDTO;
-import com.leanLearn.backend.model.GrammarDTO;
-import com.leanLearn.backend.model.SenseDTO;
-import com.leanLearn.backend.model.TranslationGroupDTO;
-import com.leanLearn.backend.model.VerbInfoDTO;
-import com.leanLearn.backend.model.WordFormDTO;
-import com.leanLearn.backend.model.WordFormsDTO;
+import com.leanLearn.backend.model.dto.DictionaryEntryDTO;
+import com.leanLearn.backend.model.dto.GrammarDTO;
+import com.leanLearn.backend.model.dto.SenseDTO;
+import com.leanLearn.backend.model.dto.TranslationGroupDTO;
+import com.leanLearn.backend.model.dto.VerbInfoDTO;
+import com.leanLearn.backend.model.dto.WordFormDTO;
+import com.leanLearn.backend.model.dto.WordFormsDTO;
 
 class WiktapiDictionaryServiceTest {
 

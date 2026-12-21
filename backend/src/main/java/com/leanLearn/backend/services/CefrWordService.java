@@ -5,8 +5,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.leanLearn.backend.model.CefrLevelDTO;
-import com.leanLearn.backend.model.CefrWordDTO;
+import com.leanLearn.backend.model.dto.CefrLevelDTO;
+import com.leanLearn.backend.model.dto.CefrWordDTO;
 import com.leanLearn.backend.repository.CefrWordRepository;
 
 /** The shared CEFR word lists, read-only. */

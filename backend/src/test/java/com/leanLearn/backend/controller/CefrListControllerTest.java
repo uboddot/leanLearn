@@ -24,11 +24,11 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
-import com.leanLearn.backend.model.CefrImportDTO;
-import com.leanLearn.backend.model.CefrLevelDTO;
-import com.leanLearn.backend.model.CefrWordDTO;
-import com.leanLearn.backend.model.GrammarDTO;
-import com.leanLearn.backend.model.TranslationDTO;
+import com.leanLearn.backend.model.dto.CefrImportDTO;
+import com.leanLearn.backend.model.dto.CefrLevelDTO;
+import com.leanLearn.backend.model.dto.CefrWordDTO;
+import com.leanLearn.backend.model.dto.GrammarDTO;
+import com.leanLearn.backend.model.dto.TranslationDTO;
 import com.leanLearn.backend.services.CefrImportService;
 import com.leanLearn.backend.services.CefrWordService;
 import com.leanLearn.backend.services.JwtService;

@@ -6,7 +6,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.leanLearn.backend.model.SenseDTO;
+import com.leanLearn.backend.model.dto.SenseDTO;
 
 /**
  * Turns a dictionary meaning into a vocabulary translation: "house (building meant to serve as a human abode)"

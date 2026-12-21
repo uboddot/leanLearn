@@ -5,7 +5,7 @@ import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.leanLearn.backend.model.Practicable;
+import com.leanLearn.backend.model.entity.Practicable;
 import com.leanLearn.backend.model.PracticeResult;
 import com.leanLearn.backend.repository.LevelChangeRepository;
 
