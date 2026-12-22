@@ -157,7 +157,22 @@ function Session({ model }) {
           pressed: () => model.prompt.subscribe(),
           onPick: model.setPrompt,
         }),
-      h("button", { type: "button", class: "button button--outline", onClick: model.back }, "Stop"),
+      h(
+        "div",
+        { class: "practice__session-actions" },
+        h(
+          "button",
+          {
+            type: "button",
+            class: "button button--outline",
+            title: "Shuffle the cards still to come",
+            disabled: () => !model.canShuffle() || model.busy.subscribe(),
+            onClick: model.shuffleRest,
+          },
+          "Shuffle",
+        ),
+        h("button", { type: "button", class: "button button--outline", onClick: model.back }, "Stop"),
+      ),
     ),
     h(
       "div",
@@ -240,8 +255,9 @@ function Summary({ model }) {
       "ul",
       { class: "practice__results" },
       h("li", { class: "practice__result practice__result--known" }, h("strong", {}, () => r().KNOWN), "Knew it"),
-      h("li", { class: "practice__result practice__result--stay" }, h("strong", {}, () => r().STAY), "Almost"),
-      h("li", { class: "practice__result practice__result--reset" }, h("strong", {}, () => r().RESET), "Didn't know"),
+      h("li", { class: "practice__result practice__result--stay" }, h("strong", {}, () => r().STAY), "Left as is"),
+      h("li", { class: "practice__result practice__result--redo" }, h("strong", {}, () => r().REDO), "Redos"),
+      h("li", { class: "practice__result practice__result--reset" }, h("strong", {}, () => r().RESET), "Bumped down"),
     ),
     h("button", { type: "button", class: "button button--accent practice__again", onClick: model.back }, "Practice again"),
   );

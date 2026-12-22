@@ -1,4 +1,4 @@
-/* Knew it / Almost / Didn't know under a revealed card */
+/* Redo / Bump down / Leave as is / Knew it under a revealed card */
 .practice__answers {
   width: 100%;
   display: flex;
@@ -7,7 +7,7 @@
 }
 
 .practice__answer {
-  flex: 1 1 10rem;
+  flex: 1 1 8rem;
   min-height: 4.25rem;
   border: 1px solid transparent;
   border-radius: 0.75rem;
@@ -34,8 +34,14 @@
   cursor: wait;
 }
 
-.practice__answer--reset {
+.practice__answer--redo {
   border-color: var(--color-border-strong);
+  background-color: var(--color-surface);
+}
+
+/* offered only after several redos; it drops the level, so it stands out as the drastic one */
+.practice__answer--reset {
+  border-color: var(--color-danger);
   background-color: var(--color-surface);
 }
 
