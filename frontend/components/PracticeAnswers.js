@@ -1,4 +1,5 @@
 import { h } from "../laf/index.js";
+import { ANSWER_KEYS } from "../models/PracticeModel.js";
 import { linkCSS } from "./util.js";
 
 linkCSS("PracticeAnswers.css");
@@ -11,6 +12,21 @@ const ANSWERS = {
   STAY: { label: "Leave as is", hint: "roughly, level stays" },
   KNOWN: { label: "Knew it", hint: "next level" },
 };
+
+const KEY_SYMBOLS = { ArrowLeft: "←", ArrowDown: "↓", ArrowRight: "→" };
+
+/** the key that does what its button does, shown while the pointer is on the button */
+const KeyHint = ({ text }) => h("kbd", { class: "practice__key", "aria-hidden": "true" }, text);
+
+/** "Show translation" under an unrevealed card; any key does the same */
+export function RevealButton({ model }) {
+  return h(
+    "button",
+    { type: "button", class: "button button--accent practice__reveal", onClick: model.reveal },
+    "Show translation",
+    h(KeyHint, { text: "any key" }),
+  );
+}
 
 /** the answers under a revealed card, word or phrase */
 export function PracticeAnswers({ model }) {
@@ -26,6 +42,7 @@ export function PracticeAnswers({ model }) {
         },
         h("span", {}, ANSWERS[result].label),
         h("small", {}, ANSWERS[result].hint),
+        ANSWER_KEYS[result] && h(KeyHint, { text: KEY_SYMBOLS[ANSWER_KEYS[result]] }),
       ),
     ),
   );

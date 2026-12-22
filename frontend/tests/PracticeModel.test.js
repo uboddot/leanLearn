@@ -1205,3 +1205,68 @@ test("the size is kept between sessions and reset by clear", async () => {
   model.clear();
   assert.equal(model.size.peek(), 20);
 });
+
+test("press: any key reveals the card, but not a modifier, Tab, Escape or a function key", async () => {
+  const model = await loaded();
+  model.start(1);
+
+  for (const key of ["Shift", "Control", "Tab", "Escape", "F5", "Unidentified"]) {
+    assert.equal(model.press(key), false, key);
+    assert.equal(model.revealed.peek(), false, key);
+  }
+  assert.equal(model.press("x"), true);
+  assert.equal(model.revealed.peek(), true);
+});
+
+test("press: the arrow keys answer a revealed card, left redo, down knew it, right leave as is", async () => {
+  const calls = [];
+  const model = createPracticeModel(fakeService(calls), {}, keepOrder);
+  await model.load();
+  model.setSize(20);
+  model.start(1); // 1, 2
+
+  model.press(" ");
+  assert.equal(model.press("ArrowLeft"), true);
+  await Promise.resolve();
+  assert.equal(model.current().id, "2");
+  assert.deepEqual(model.tally(), { todo: 1, redo: 1, done: 0, total: 2 });
+
+  model.press("Enter");
+  assert.equal(model.press("ArrowDown"), true);
+  await new Promise((resolve) => setTimeout(resolve));
+  assert.deepEqual(calls, [["2", "KNOWN"]]);
+
+  model.press("a");
+  assert.equal(model.press("ArrowRight"), true);
+  await new Promise((resolve) => setTimeout(resolve));
+  assert.deepEqual(calls, [["2", "KNOWN"], ["1", "STAY"]]);
+  assert.equal(model.phase(), "done");
+});
+
+test("press: other keys do nothing on a revealed card, and arrows do not answer before the reveal", async () => {
+  const calls = [];
+  const model = await loaded(fakeService(calls));
+  model.start(1);
+  model.reveal();
+
+  assert.equal(model.press("ArrowUp"), false);
+  assert.equal(model.press("x"), false);
+  assert.deepEqual(calls, []);
+  assert.equal(model.current().id, "1");
+
+  model.back();
+  model.start(1);
+  model.press("ArrowRight"); // reveals only
+  assert.equal(model.revealed.peek(), true);
+  assert.deepEqual(calls, []);
+});
+
+test("press does nothing while choosing a level or on a scene before it is played", async () => {
+  const model = await withPhrases();
+  assert.equal(model.press("x"), false);
+
+  model.setSource("phrases");
+  model.start(2); // the scene p2
+  assert.equal(model.press("x"), false);
+  assert.equal(model.revealed.peek(), false);
+});

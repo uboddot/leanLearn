@@ -1,5 +1,5 @@
 import { h } from "../laf/index.js";
-import { PracticeAnswers } from "./PracticeAnswers.js";
+import { PracticeAnswers, RevealButton } from "./PracticeAnswers.js";
 import { linkCSS } from "./util.js";
 
 linkCSS("PhraseCard.css");
@@ -26,13 +26,6 @@ export function PhraseCard({ model }) {
         ),
       ),
     ),
-    () =>
-      model.revealed.subscribe()
-        ? h(PracticeAnswers, { model })
-        : h(
-            "button",
-            { type: "button", class: "button button--accent practice__reveal", onClick: model.reveal },
-            "Show translation",
-          ),
+    () => (model.revealed.subscribe() ? h(PracticeAnswers, { model }) : h(RevealButton, { model })),
   );
 }

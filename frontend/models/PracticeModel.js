@@ -34,6 +34,15 @@ export const SOURCES = [
   { source: "both", label: "Both" },
 ];
 
+/** the arrow key of each answer, for practicing without the mouse; "RESET" has none */
+export const ANSWER_KEYS = { REDO: "ArrowLeft", KNOWN: "ArrowDown", STAY: "ArrowRight" };
+
+/**
+ * whether a key reveals a card: a character, Space, Enter or an arrow. Not modifiers, Tab, Escape or function
+ * keys like F5, which the browser and the page keep for themselves
+ */
+const revealsCard = (key) => key.length === 1 || key === "Enter" || key.startsWith("Arrow");
+
 /** how many cards a session has at most, until the user chooses another number */
 export const DEFAULT_SIZE = 20;
 
@@ -455,6 +464,26 @@ export function createPracticeModel(
     }
   }
 
+  /**
+   * A key press during a session, for practicing without the mouse: before the reveal almost any key shows the
+   * translation, except on a scene card, which is revealed by playing it; after it the arrow keys answer, see
+   * ANSWER_KEYS. The view leaves out presses meant for something else, like typing in a field.
+   * @param {string} key as in KeyboardEvent.key
+   * @returns {boolean} whether the press did something, so the view can keep the browser from acting on it too
+   */
+  function press(key) {
+    if (phase() !== "practice" || busy.peek()) return false;
+    if (!revealed.peek()) {
+      if (!revealsCard(key) || isScene(peekCurrent())) return false;
+      reveal();
+      return true;
+    }
+    const result = Object.keys(ANSWER_KEYS).find((answerKey) => ANSWER_KEYS[answerKey] === key);
+    if (!result) return false;
+    answer(result);
+    return true;
+  }
+
   /** Shuffles the cards still to come, the current one included, and shows the new current card unrevealed. */
   function shuffleRest() {
     if (!canShuffle() || busy.peek()) return;
@@ -550,6 +579,7 @@ export function createPracticeModel(
     start,
     reveal,
     answer,
+    press,
     shuffleRest,
     back,
     showForms,

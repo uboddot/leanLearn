@@ -59,6 +59,35 @@
   color: inherit;
 }
 
+/* the key that does the same as the button, shown in its corner while the pointer is on it */
+.practice__answer,
+.practice__reveal {
+  position: relative;
+}
+
+.practice__key {
+  position: absolute;
+  top: var(--space-xs);
+  right: var(--space-xs);
+  padding: 0 var(--space-xs);
+  border: 1px solid currentColor;
+  border-radius: 0.3rem;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+  opacity: 0.75;
+  visibility: hidden;
+}
+
+/* only where there is a pointer to hover with, so not on touch screens */
+@media (hover: hover) {
+  .practice__answer:hover .practice__key,
+  .practice__reveal:hover .practice__key {
+    visibility: visible;
+  }
+}
+
 /* phone: full width with "Knew it" first */
 @media (max-width: 40rem) {
   .practice__answers {

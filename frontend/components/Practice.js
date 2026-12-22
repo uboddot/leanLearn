@@ -4,7 +4,7 @@ import { LEVELS, SOURCES } from "../models/PracticeModel.js";
 import { EditDialog } from "./EditDialog.js";
 import { FormsDialog } from "./FormsDialog.js";
 import { PhraseCard } from "./PhraseCard.js";
-import { PracticeAnswers } from "./PracticeAnswers.js";
+import { PracticeAnswers, RevealButton } from "./PracticeAnswers.js";
 import { SceneCard } from "./SceneCard.js";
 import { TagFilter } from "./TagChips.js";
 import { SentencePractice, SentenceStart } from "./SentencePractice.js";
@@ -210,8 +210,30 @@ function revealed(model) {
 }
 
 /** a session: head, progress and the card of the current word or phrase */
+/** whether a key press is meant for something other than the card: typing, a shortcut, a focused control */
+const meantForElse = (event) =>
+  event.defaultPrevented ||
+  event.repeat ||
+  event.ctrlKey ||
+  event.altKey ||
+  event.metaKey ||
+  Boolean(event.target.closest?.("input, textarea, select, [contenteditable]")) ||
+  ((event.key === "Enter" || event.key === " ") && Boolean(event.target.closest?.("button, a")));
+
 function Session({ model }) {
-  return h(
+  let session = null;
+  // practicing without the mouse: keys go to the model, see press(); the listener goes once the session is gone
+  const onKey = (event) => {
+    if (session && !session.isConnected) {
+      document.removeEventListener("keydown", onKey);
+      return;
+    }
+    if (!session || meantForElse(event) || model.edit.editing.peek() || model.shownForms()) return;
+    if (model.press(event.key)) event.preventDefault();
+  };
+  document.addEventListener("keydown", onKey);
+
+  session = h(
     "div",
     { class: "practice__session" },
     h(
@@ -250,6 +272,7 @@ function Session({ model }) {
       return model.currentIsScene() ? h(SceneCard, { model }) : h(PhraseCard, { model });
     },
   );
+  return session;
 }
 
 /** the card of a word: the word or one of its sentences; revealed, its translations */
@@ -298,14 +321,7 @@ function WordCard({ model }) {
       { type: "button", class: "button button--quiet practice__forms", onClick: model.showForms },
       "Show forms",
     ),
-    () =>
-      model.revealed.subscribe()
-        ? revealed(model)
-        : h(
-            "button",
-            { type: "button", class: "button button--accent practice__reveal", onClick: model.reveal },
-            "Show translation",
-          ),
+    () => (model.revealed.subscribe() ? revealed(model) : h(RevealButton, { model })),
   );
 }
 
