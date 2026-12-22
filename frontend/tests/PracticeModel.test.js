@@ -1220,25 +1220,24 @@ test("press: any key reveals the card, but not a modifier, Tab, Escape or a func
 
 test("press: the arrow keys answer a revealed card, left redo, down leave as is, right knew it", async () => {
   const calls = [];
-  const model = createPracticeModel(fakeService(calls), {}, keepOrder);
+  const model = createPracticeModel(fakeService(calls), {}, keepOrder, Math.random, undefined, undefined, 0);
   await model.load();
-  model.setSize(20);
   model.start(1); // 1, 2
 
   model.press(" ");
   assert.equal(model.press("ArrowLeft"), true);
-  await Promise.resolve();
+  await settle();
   assert.equal(model.current().id, "2");
   assert.deepEqual(model.tally(), { todo: 1, redo: 1, done: 0, total: 2 });
 
   model.press("Enter");
   assert.equal(model.press("ArrowRight"), true);
-  await new Promise((resolve) => setTimeout(resolve));
+  await settle();
   assert.deepEqual(calls, [["2", "KNOWN"]]);
 
   model.press("a");
   assert.equal(model.press("ArrowDown"), true);
-  await new Promise((resolve) => setTimeout(resolve));
+  await settle();
   assert.deepEqual(calls, [["2", "KNOWN"], ["1", "STAY"]]);
   assert.equal(model.phase(), "done");
 });
@@ -1269,4 +1268,43 @@ test("press does nothing while choosing a level or on a scene before it is playe
   model.start(2); // the scene p2
   assert.equal(model.press("x"), false);
   assert.equal(model.revealed.peek(), false);
+});
+
+/** lets a key press's answer, given after the press delay, run */
+function settle(ms = 0) {
+  return new Promise((resolve) => setTimeout(resolve, ms + 5));
+}
+
+test("press marks the answer as pressed, gives it after the delay, and ignores keys and clicks meanwhile", async () => {
+  const calls = [];
+  const model = createPracticeModel(fakeService(calls), {}, keepOrder, Math.random, undefined, undefined, 30);
+  await model.load();
+  model.start(1);
+  model.reveal();
+
+  assert.equal(model.press("ArrowRight"), true);
+  assert.equal(model.pressed.peek(), "KNOWN");
+  assert.equal(model.press("ArrowLeft"), false, "a second key waits for the first");
+  await model.answer("STAY");
+  assert.deepEqual(calls, [], "nothing is given before the delay, not even a click");
+
+  await settle(30);
+  assert.deepEqual(calls, [["1", "KNOWN"]]);
+  assert.equal(model.pressed.peek(), null);
+  assert.equal(model.current().id, "2");
+});
+
+test("back drops a key press that is about to answer", async () => {
+  const calls = [];
+  const model = createPracticeModel(fakeService(calls), {}, keepOrder, Math.random, undefined, undefined, 30);
+  await model.load();
+  model.start(1);
+  model.reveal();
+
+  model.press("ArrowDown");
+  model.back();
+  await settle(30);
+
+  assert.deepEqual(calls, []);
+  assert.equal(model.pressed.peek(), null);
 });

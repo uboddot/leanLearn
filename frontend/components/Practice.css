@@ -307,6 +307,11 @@
   font-size: 1.125rem;
 }
 
+.practice__reveal:active {
+  border-radius: 1rem;
+  background-color: red;
+}
+
 .practice__translation {
   color: var(--color-accent);
   font-size: 1.75rem;

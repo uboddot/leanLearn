@@ -37,6 +37,9 @@ export const SOURCES = [
 /** the arrow key of each answer, for practicing without the mouse; "RESET" has none */
 export const ANSWER_KEYS = { REDO: "ArrowLeft", STAY: "ArrowDown", KNOWN: "ArrowRight" };
 
+/** how long the button of an answer chosen with a key shows it before the answer is given */
+const PRESS_FEEDBACK_MS = 200;
+
 /**
  * whether a key reveals a card: a character, Space, Enter or an arrow. Not modifiers, Tab, Escape or function
  * keys like F5, which the browser and the page keep for themselves
@@ -113,6 +116,7 @@ export function highlight(sentence, word) {
  *   getPhrases: () => Promise<object[]>,
  *   practicePhrase: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
  * }} [phraseService] for the phrases; without it only words are practiced
+ * @param {number} pressDelay ms between a key choosing an answer and giving it, so its button can show it; for tests
  */
 export function createPracticeModel(
   service,
@@ -121,6 +125,7 @@ export function createPracticeModel(
   random = Math.random,
   ai,
   phraseService,
+  pressDelay = PRESS_FEEDBACK_MS,
 ) {
   const words = new State([]); // all words of the user, kind "word", for the counts per level and the other senses
   const phrases = new State([]); // all phrases and scenes of the user, kind "phrase"
@@ -139,6 +144,8 @@ export function createPracticeModel(
   const sentencePick = new State(0); // in [0, 1), chooses the sentence of the card; new per card
   const scene = new State(null); // the role play of the current scene card, see SceneModel.js; null for other cards
   const redos = new State({}); // how often each card of the session was redone, by keyOf(item)
+  const pressed = new State(null); // the answer a key chose, shown on its button until it is given; else null
+  let pressTimer = 0;
   let autoShuffled = false; // whether the session shuffled itself before the first card came again
   const forms = createSavedWordForms(dictionary);
   const asWord = (voci) => ({ ...voci, kind: "word" });
@@ -433,10 +440,15 @@ export function createPracticeModel(
 
   /**
    * Answers the revealed card, see answers(). REDO stays in the session: the card goes to the end of the queue.
-   * The others go to the server, and the card is done.
+   * The others go to the server, and the card is done. Ignored while a key press is about to answer.
    * @param {"KNOWN" | "STAY" | "RESET" | "REDO"} result
    */
   async function answer(result) {
+    if (pressed.peek() === null) await give(result);
+  }
+
+  /** @param {"KNOWN" | "STAY" | "RESET" | "REDO"} result */
+  async function give(result) {
     const item = peekCurrent();
     if (!item || !revealed.peek() || busy.peek()) return;
     if (result === "RESET" && !canBumpDown()) return;
@@ -467,12 +479,13 @@ export function createPracticeModel(
   /**
    * A key press during a session, for practicing without the mouse: before the reveal almost any key shows the
    * translation, except on a scene card, which is revealed by playing it; after it the arrow keys answer, see
-   * ANSWER_KEYS. The view leaves out presses meant for something else, like typing in a field.
+   * ANSWER_KEYS. An answer is first marked as pressed, so its button shows which one it was, and given a moment
+   * later. The view leaves out presses meant for something else, like typing in a field.
    * @param {string} key as in KeyboardEvent.key
    * @returns {boolean} whether the press did something, so the view can keep the browser from acting on it too
    */
   function press(key) {
-    if (phase() !== "practice" || busy.peek()) return false;
+    if (phase() !== "practice" || busy.peek() || pressed.peek() !== null) return false;
     if (!revealed.peek()) {
       if (!revealsCard(key) || isScene(peekCurrent())) return false;
       reveal();
@@ -480,7 +493,11 @@ export function createPracticeModel(
     }
     const result = Object.keys(ANSWER_KEYS).find((answerKey) => ANSWER_KEYS[answerKey] === key);
     if (!result) return false;
-    answer(result);
+    pressed.update(result);
+    pressTimer = setTimeout(async () => {
+      await give(result);
+      pressed.update(null);
+    }, pressDelay);
     return true;
   }
 
@@ -493,6 +510,8 @@ export function createPracticeModel(
 
   /** Back to choosing a level, from a running session or the summary. */
   function back() {
+    clearTimeout(pressTimer); // a key press about to answer is dropped
+    pressed.update(null);
     level.update(null);
     queue.update([]);
     redos.update({});
@@ -531,6 +550,7 @@ export function createPracticeModel(
     size,
     level,
     revealed,
+    pressed,
     busy,
     results,
     error,

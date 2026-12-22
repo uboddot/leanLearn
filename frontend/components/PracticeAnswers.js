@@ -36,7 +36,10 @@ export function PracticeAnswers({ model }) {
         "button",
         {
           type: "button",
-          class: `practice__answer practice__answer--${result.toLowerCase()}`,
+          // a key chose this answer: its border shows it until the answer is given
+          class: () =>
+            `practice__answer practice__answer--${result.toLowerCase()}` +
+            (model.pressed.subscribe() === result ? " practice__answer--pressed" : ""),
           disabled: model.busy,
           onClick: () => model.answer(result),
         },

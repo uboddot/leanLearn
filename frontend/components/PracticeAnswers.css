@@ -59,6 +59,11 @@
   color: inherit;
 }
 
+/* the answer a key chose, for a moment before it is given: a thicker border, drawn inside so nothing moves */
+.practice__answer--pressed {
+  box-shadow: inset 0 0 0 3px currentColor;
+}
+
 /* the key that does the same as the button, shown in its corner while the pointer is on it */
 .practice__answer,
 .practice__reveal {
