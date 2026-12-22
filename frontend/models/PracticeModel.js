@@ -59,6 +59,12 @@ const revealsCard = (key) => key.length === 1 || key === "Enter" || key.startsWi
 /** how many cards a session has at most, until the user chooses another number */
 export const DEFAULT_SIZE = 20;
 
+/** a typed number rounded to a whole one, null if it is empty, not a number or below 1 */
+function wholeNumber(value) {
+  const number = Math.round(Number(value));
+  return String(value).trim() === "" || !Number.isFinite(number) || number < 1 ? null : number;
+}
+
 /** "1 word", "3 phrases" */
 const countOf = (count, kind) => `${count} ${kind}${count === 1 ? "" : "s"}`;
 
@@ -105,7 +111,8 @@ export function highlight(sentence, word) {
  * lines of a phrase; revealed, their translations. A scene card is a role play with its own SceneModel; after its
  * last turn the card counts as revealed, and the answer sets the level of the whole scene.
  *
- * Instead of a level, the recommended session practices every item that is due today, of all levels, see isDue.
+ * Instead of a level, the recommended session practices every item that is due today, of all levels, see isDue, and
+ * a session by tags the items with any of the picked tags, of all levels, up to a number of its own or all of them.
  *
  * The answers to a revealed card: "KNOWN" moves it up a level, "STAY" leaves its level as is, "REDO" changes nothing
  * on the server and puts the card back at the end of the queue, so it comes again. After REDOS_TO_BUMP_DOWN redos
@@ -146,8 +153,10 @@ export function createPracticeModel(
   const source = new State("words"); // what a session practices: "words" | "phrases" | "both"; kept between sessions
   const tag = new State(null); // only items with this tag are practiced, null for all; kept between sessions
   const size = new State(DEFAULT_SIZE); // how many cards a session has at most; kept between sessions
-  const level = new State(null); // the level being practiced, null while choosing or in a recommended session
-  const recommended = new State(false); // whether the recommended session is running, or its summary shows
+  const level = new State(null); // the level being practiced, null while choosing or in a session of all levels
+  const mixed = new State(null); // the session of all levels that runs or shows its summary: "recommended" | "tags"
+  const pickedTags = new State([]); // the tags of a session by tags; kept between sessions
+  const tagSize = new State(DEFAULT_SIZE); // how many cards a session by tags has at most, null for all; kept too
   const queue = new State([]); // the items of the running session, words and phrases mixed
   const index = new State(0);
   const revealed = new State(false);
@@ -189,7 +198,7 @@ export function createPracticeModel(
 
   /** "choose" | "practice" | "done" */
   const phase = () => {
-    if (!recommended.subscribe() && level.subscribe() === null) return "choose";
+    if (mixed.subscribe() === null && level.subscribe() === null) return "choose";
     return index.subscribe() < queue.subscribe().length ? "practice" : "done";
   };
   const current = () => queue.subscribe()[index.subscribe()] ?? null;
@@ -291,8 +300,7 @@ export function createPracticeModel(
    * @param {string | number} value as typed
    */
   function setSize(value) {
-    const number = Math.round(Number(value));
-    size.update(String(value).trim() === "" || !Number.isFinite(number) || number < 1 ? DEFAULT_SIZE : number);
+    size.update(wholeNumber(value) ?? DEFAULT_SIZE);
   }
   /** @param {string | null} chosen a tag, or null for all items */
   function setTag(chosen) {
@@ -314,23 +322,62 @@ export function createPracticeModel(
     const chosen = tag[read]();
     return chosen === null ? items : items.filter((item) => (item.tags ?? []).includes(chosen));
   };
-  /** the items of a source with the chosen tag; "both" mixes words and phrases. read is "peek" or "subscribe" */
-  const itemsOf = (chosen, read) => {
-    if (chosen === "words") return withTag(words[read](), read);
-    if (chosen === "phrases") return withTag(phrases[read](), read);
-    return withTag([...words[read](), ...phrases[read]()], read);
+  /** all items of a source; "both" mixes words and phrases. read is "peek" or "subscribe" */
+  const allOf = (chosen, read) => {
+    if (chosen === "words") return words[read]();
+    if (chosen === "phrases") return phrases[read]();
+    return [...words[read](), ...phrases[read]()];
   };
+  /** the items of a source with the chosen tag. read is "peek" or "subscribe" */
+  const itemsOf = (chosen, read) => withTag(allOf(chosen, read), read);
   const atLevel = (items, lvl) => items.filter((item) => item.level === lvl);
   /** how many items of the chosen source with the chosen tag are at a level */
   const countAt = (lvl) => atLevel(itemsOf(source.subscribe(), "subscribe"), lvl).length;
   /** "12 words", "3 phrases" or "12 words · 3 phrases", after the chosen source */
-  const countLabel = (lvl) => {
+  const kindCounts = (items) => {
     const chosen = source.subscribe();
+    const count = (kind) => countOf(items.filter((item) => item.kind === kind).length, kind);
     const parts = [];
-    if (chosen !== "phrases") parts.push(countOf(atLevel(itemsOf("words", "subscribe"), lvl).length, "word"));
-    if (chosen !== "words") parts.push(countOf(atLevel(itemsOf("phrases", "subscribe"), lvl).length, "phrase"));
+    if (chosen !== "phrases") parts.push(count("word"));
+    if (chosen !== "words") parts.push(count("phrase"));
     return parts.join(" · ");
   };
+  /** what the chosen source has at a level with the chosen tag, see kindCounts */
+  const countLabel = (lvl) => kindCounts(atLevel(itemsOf(source.subscribe(), "subscribe"), lvl));
+
+  /** the tags a session by tags can pick from: every tag of the words and phrases, sorted */
+  const pickableTags = () => tagsOf([...words.subscribe(), ...phrases.subscribe()]);
+  const isPicked = (name) => pickedTags.subscribe().includes(name);
+  /** picks a tag for a session by tags, or drops it again */
+  function togglePicked(name) {
+    const picked = pickedTags.peek();
+    pickedTags.update(picked.includes(name) ? picked.filter((other) => other !== name) : [...picked, name]);
+  }
+  /**
+   * Sets how many cards a session by tags has at most; anything but a number of at least 1 means all.
+   * @param {string | number | null} value as typed
+   */
+  function setTagSize(value) {
+    tagSize.update(value === null ? null : wholeNumber(value));
+  }
+  /**
+   * The items of the chosen source with any of the picked tags. The tag chosen for the levels does not matter here.
+   * read is "peek" or "subscribe"
+   */
+  const pickedItems = (read) => {
+    const picked = pickedTags[read]();
+    return allOf(source[read](), read).filter((item) => (item.tags ?? []).some((name) => picked.includes(name)));
+  };
+  const canPracticeTags = () => pickedItems("subscribe").length > 0;
+  /** how many items have the picked tags, "12 words", or what to do while none is picked */
+  const pickedLabel = () =>
+    pickedTags.subscribe().length === 0 ? "Choose one or more tags" : kindCounts(pickedItems("subscribe"));
+  /** "#food, #work" */
+  const pickedNames = () =>
+    pickedTags
+      .subscribe()
+      .map((name) => `#${name}`)
+      .join(", ");
   /** whether a session can hold word cards; the Word / Sentence toggle only matters for them */
   const practicesWords = () => source.subscribe() !== "phrases";
   /** 1-based number of the current card, for the progress bar */
@@ -362,15 +409,18 @@ export function createPracticeModel(
       .map(({ lvl, count }) => `${count} level ${lvl}`);
     return parts.length > 0 ? parts.join(" · ") : "Nothing due today";
   };
-  /** "Level 1 · Unknown" or "Recommended" for the running session, "" while choosing */
+  /** "Level 1 · Unknown", "Recommended" or "#food, #work" for the running session, "" while choosing */
   const levelLabel = () => {
-    if (recommended.subscribe()) return "Recommended";
+    if (mixed.subscribe() === "recommended") return "Recommended";
+    if (mixed.subscribe() === "tags") return pickedNames();
     const found = LEVELS.find((l) => l.level === level.subscribe());
     return found ? `Level ${found.level} · ${found.label}` : "";
   };
   /** the title of the summary after a session */
-  const doneTitle = () =>
-    recommended.subscribe() ? "Done with today's recommendations!" : `Done with level ${level.subscribe()}!`;
+  const doneTitle = () => {
+    if (mixed.subscribe() === "recommended") return "Done with today's recommendations!";
+    return `Done with ${mixed.subscribe() === "tags" ? pickedNames() : `level ${level.subscribe()}`}!`;
+  };
   let requested = null; // a level to start once the words are loaded, see request()
 
   /** {voci, forms, translation} of the shown forms or null; the translation is null until revealed */
@@ -465,7 +515,15 @@ export function createPracticeModel(
     const due = dueItems("peek");
     if (due.length === 0) return;
     begin(shuffle(due));
-    recommended.update(true);
+    mixed.update("recommended");
+  }
+
+  /** Practices items with any of the picked tags, of every level: a random pick of tagSize, or all. */
+  function startTags() {
+    const items = pickedItems("peek");
+    if (items.length === 0) return;
+    begin(shuffle(items).slice(0, tagSize.peek() ?? items.length));
+    mixed.update("tags");
   }
 
   /** a fresh session with these cards; the caller then sets what is practiced, which shows it */
@@ -559,7 +617,7 @@ export function createPracticeModel(
     clearTimeout(pressTimer); // a key press about to answer is dropped
     pressed.update(null);
     level.update(null);
-    recommended.update(false);
+    mixed.update(null);
     queue.update([]);
     redos.update({});
     index.update(0);
@@ -587,6 +645,8 @@ export function createPracticeModel(
     source.update("words");
     tag.update(null);
     size.update(DEFAULT_SIZE);
+    pickedTags.update([]);
+    tagSize.update(DEFAULT_SIZE);
   }
 
   return {
@@ -643,11 +703,19 @@ export function createPracticeModel(
     hasRecommended,
     recommendedLabel,
     doneTitle,
+    tagSize,
+    pickableTags,
+    isPicked,
+    togglePicked,
+    setTagSize,
+    canPracticeTags,
+    pickedLabel,
     shownForms,
     load,
     request,
     start,
     startRecommended,
+    startTags,
     reveal,
     answer,
     press,

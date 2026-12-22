@@ -1468,3 +1468,81 @@ test("a level session after a recommended one has the level's cards and labels",
   await answerCard(model, "STAY");
   assert.equal(model.doneTitle(), "Done with level 2!");
 });
+
+test("by tags: any of the picked tags counts, of every level and the chosen source", async () => {
+  const model = await withTags();
+  assert.deepEqual(model.pickableTags(), ["dairy", "food", "work"]);
+  assert.equal(model.pickedLabel(), "Choose one or more tags");
+  assert.equal(model.canPracticeTags(), false);
+
+  model.togglePicked("dairy");
+  assert.equal(model.isPicked("dairy"), true);
+  assert.equal(model.pickedLabel(), "1 word");
+  model.togglePicked("food"); // word 3 has both tags and counts once
+  model.togglePicked("work");
+  assert.equal(model.pickedLabel(), "3 words");
+  model.setSource("both");
+  assert.equal(model.pickedLabel(), "3 words · 1 phrase");
+  model.setSource("phrases");
+  model.togglePicked("food");
+  assert.equal(model.pickedLabel(), "0 phrases");
+  assert.equal(model.canPracticeTags(), false);
+});
+
+test("by tags: a session has items of all levels, whatever tag the levels are limited to", async () => {
+  const model = await withTags();
+  model.setTag("work");
+  model.togglePicked("food");
+  model.togglePicked("dairy");
+
+  model.startTags();
+
+  assert.equal(model.phase(), "practice");
+  assert.equal(model.cardCount(), 2);
+  assert.equal(model.current().id, "1");
+  assert.equal(model.levelLabel(), "#food, #dairy");
+  assert.equal(model.doneTitle(), "Done with #food, #dairy!");
+
+  model.back();
+  assert.equal(model.phase(), "choose");
+  assert.equal(model.isPicked("food"), true, "kept for the next session");
+  model.start(1);
+  assert.equal(model.levelLabel(), "Level 1 · Unknown");
+});
+
+test("by tags: the number of cards cuts the shuffled items, all takes every one", async () => {
+  const vocis = Array.from({ length: 25 }, (_, i) => dueWord(String(i), 1, december(1), ["food"]));
+  const model = await recommending(vocis, { shuffle: (items) => [...items].reverse() });
+  model.togglePicked("food");
+
+  model.startTags();
+  assert.equal(model.cardCount(), 20, "the default");
+  model.back();
+
+  model.setTagSize("2");
+  model.startTags();
+  assert.equal(model.cardCount(), 2);
+  assert.equal(model.current().id, "24", "shuffled before the cut");
+  model.back();
+
+  for (const all of [null, "", "0", "abc"]) {
+    model.setTagSize("2");
+    model.setTagSize(all);
+    assert.equal(model.tagSize.peek(), null, `${all}`);
+  }
+  model.startTags();
+  assert.equal(model.cardCount(), 25);
+  assert.equal(model.size.peek(), 20, "the size of level sessions is its own");
+});
+
+test("by tags: nothing starts without a match, clear drops the picked tags and the number", async () => {
+  const model = await withTags();
+  model.startTags();
+  assert.equal(model.phase(), "choose");
+
+  model.togglePicked("food");
+  model.setTagSize(3);
+  model.clear();
+  assert.equal(model.isPicked("food"), false);
+  assert.equal(model.tagSize.peek(), 20);
+});
