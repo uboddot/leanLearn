@@ -18,12 +18,52 @@ const PROMPTS = [
   { mode: "sentence", label: "Sentence" },
 ];
 
-/** the counts of a running session, each with its own bar out of all its cards */
-const TALLY = [
-  { key: "todo", label: "To do" },
-  { key: "redo", label: "Redo" },
-  { key: "done", label: "Done" },
-];
+/** a count of the session as a bar out of all its cards; dir "rtl" fills it from the right */
+const TallyBar = ({ model, part, label, dir = "ltr" }) =>
+  h("progress", {
+    class: `practice__bar practice__bar--${part}`,
+    dir,
+    max: () => Math.max(model.tally().total, 1),
+    value: () => model.tally()[part],
+    "aria-label": () => `${label}: ${model.tally()[part]} of ${model.tally().total}`,
+  });
+
+/** a label with its count, e.g. "To do 12" */
+const TallyCount = ({ model, part, label }) =>
+  h(
+    "span",
+    { class: `practice__tally-count practice__tally-count--${part}` },
+    label,
+    h("strong", {}, () => model.tally()[part]),
+  );
+
+/**
+ * The progress of a running session: the cards still to come in one bar, those not shown yet filling it from
+ * the left and the redone ones from the right; next to it the cards done, in a bar of their own.
+ */
+const SessionProgress = ({ model }) =>
+  h(
+    "ul",
+    { class: "practice__progress", "aria-label": "Progress" },
+    h(
+      "li",
+      { class: "practice__tally practice__tally--open" },
+      h(TallyCount, { model, part: "todo", label: "To do" }),
+      h(TallyCount, { model, part: "redo", label: "Redo" }),
+      h(
+        "span",
+        { class: "practice__bars" },
+        h(TallyBar, { model, part: "todo", label: "To do" }),
+        h(TallyBar, { model, part: "redo", label: "Redo", dir: "rtl" }),
+      ),
+    ),
+    h(
+      "li",
+      { class: "practice__tally practice__tally--done" },
+      h(TallyCount, { model, part: "done", label: "Done" }),
+      h(TallyBar, { model, part: "done", label: "Done" }),
+    ),
+  );
 
 /** a group of buttons of which one is pressed, like Word / Sentence */
 const Toggle = ({ label, options, pressed, onPick }) =>
@@ -201,23 +241,7 @@ function Session({ model }) {
         h("button", { type: "button", class: "button button--outline", onClick: model.back }, "Stop"),
       ),
     ),
-    h(
-      "ul",
-      { class: "practice__progress", "aria-label": "Progress" },
-      TALLY.map(({ key, label }) =>
-        h(
-          "li",
-          { class: `practice__tally practice__tally--${key}` },
-          h("span", { class: "practice__tally-label" }, label),
-          h("strong", { class: "practice__tally-count" }, () => model.tally()[key]),
-          h("progress", {
-            max: () => Math.max(model.tally().total, 1),
-            value: () => model.tally()[key],
-            "aria-label": () => `${label}: ${model.tally()[key]} of ${model.tally().total}`,
-          }),
-        ),
-      ),
-    ),
+    h(SessionProgress, { model }),
     () => {
       if (model.currentKind() === "word") return h(WordCard, { model });
       return model.currentIsScene() ? h(SceneCard, { model }) : h(PhraseCard, { model });
