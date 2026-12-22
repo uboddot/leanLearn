@@ -10,8 +10,10 @@ import org.springframework.stereotype.Service;
 import org.jspecify.annotations.Nullable;
 
 /**
- * {@link LlmClient} backed by Spring AI's {@link ChatClient}. The model and its options come from the
- * {@code spring.ai.*} properties. Without a chat model ({@code spring.ai.model.chat: none}) or without an API key
+ * {@link LlmClient} backed by Spring AI's {@link ChatClient}. The model and its
+ * options come from the
+ * {@code spring.ai.*} properties. Without a chat model
+ * ({@code spring.ai.model.chat: none}) or without an API key
  * LLM features are off and the app runs as before.
  */
 @Service
@@ -25,12 +27,13 @@ public class SpringAiLlmClient implements LlmClient {
     /**
      * Creates the client from the auto-configured {@link ChatClient.Builder}.
      *
-     * @param builder the builder Spring AI configures for the chat model; missing if no chat model is configured
-     * @param apiKey Gemini API key; blank switches LLM features off
+     * @param builder the builder Spring AI configures for the chat model; missing
+     *                if no chat model is configured
+     * @param apiKey  Gemini API key; blank switches LLM features off
      */
     @Autowired
     public SpringAiLlmClient(ObjectProvider<ChatClient.Builder> builder,
-                             @Value("${spring.ai.google.genai.api-key:}") String apiKey) {
+            @Value("${spring.ai.google.genai.api-key:}") String apiKey) {
         this(chatClientOrNull(builder.getIfAvailable(), apiKey));
     }
 
@@ -48,7 +51,7 @@ public class SpringAiLlmClient implements LlmClient {
             LOG.info("LLM features are off: spring.ai.model.chat is none");
             return null;
         }
-        if (apiKey.isBlank()) {
+        if (apiKey.isBlank() || "none".equals(apiKey)) {
             LOG.info("LLM features are off: GEMINI_API_KEY is not set");
             return null;
         }
