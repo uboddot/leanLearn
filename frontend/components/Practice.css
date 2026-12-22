@@ -40,6 +40,34 @@
   gap: 0.75rem var(--space-m);
 }
 
+/* Words / Phrases / Both and how many cards */
+.practice__config {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s) var(--space-m);
+}
+
+.practice__size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.practice__size input {
+  box-sizing: border-box;
+  width: 4.5rem;
+  min-height: var(--tap);
+  padding: 0 var(--space-s);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background-color: var(--color-primary);
+  color: var(--color-text);
+  font: inherit;
+}
+
 .practice__levels {
   margin: 0;
   padding: 0;

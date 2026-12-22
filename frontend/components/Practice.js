@@ -45,12 +45,32 @@ function ChooseLevel({ model }) {
       "div",
       { class: "practice__choose-head" },
       h("p", { class: "practice__lead" }, "Which level do you want to practice?"),
-      h(Toggle, {
-        label: "What to practice",
-        options: SOURCES.map(({ source, label }) => ({ value: source, label })),
-        pressed: () => model.source.subscribe(),
-        onPick: model.setSource,
-      }),
+      h(
+        "div",
+        { class: "practice__config" },
+        h(Toggle, {
+          label: "What to practice",
+          options: SOURCES.map(({ source, label }) => ({ value: source, label })),
+          pressed: () => model.source.subscribe(),
+          onPick: model.setSource,
+        }),
+        h(
+          "label",
+          { class: "practice__size", title: "How many cards a session has at most" },
+          h("span", {}, "Cards"),
+          h("input", {
+            type: "number",
+            min: 1,
+            step: 1,
+            inputmode: "numeric",
+            value: model.size,
+            onChange: (e) => {
+              model.setSize(e.target.value);
+              e.target.value = model.size.peek(); // shows the number in use, also after an invalid entry
+            },
+          }),
+        ),
+      ),
     ),
     // only once the user has tags; "All" practises every item
     h(TagFilter, {

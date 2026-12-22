@@ -34,6 +34,9 @@ export const SOURCES = [
   { source: "both", label: "Both" },
 ];
 
+/** how many cards a session has at most, until the user chooses another number */
+export const DEFAULT_SIZE = 20;
+
 /** "1 word", "3 phrases" */
 const countOf = (count, kind) => `${count} ${kind}${count === 1 ? "" : "s"}`;
 
@@ -73,8 +76,8 @@ export function highlight(sentence, word) {
 }
 
 /**
- * Presentation model of the practice page: choose a level, what to practice (words, phrases or both) and a tag, go
- * through its items in random order, then see a summary. Every item is tagged with its kind, "word" or
+ * Presentation model of the practice page: choose a level, what to practice (words, phrases or both), a tag and how
+ * many cards at most, go through a random pick of its items in random order, then see a summary. Every item is tagged with its kind, "word" or
  * "phrase", which says how it is shown and practiced. A word card shows either the word or one of its example
  * sentences; revealed, it shows the main translation and, on request, the other ones. A phrase card shows the
  * lines of a phrase; revealed, their translations. A scene card is a role play with its own SceneModel; after its
@@ -114,6 +117,7 @@ export function createPracticeModel(
   const phrases = new State([]); // all phrases and scenes of the user, kind "phrase"
   const source = new State("words"); // what a session practices: "words" | "phrases" | "both"; kept between sessions
   const tag = new State(null); // only items with this tag are practiced, null for all; kept between sessions
+  const size = new State(DEFAULT_SIZE); // how many cards a session has at most; kept between sessions
   const level = new State(null); // the level being practiced, null while choosing
   const queue = new State([]); // the items of the running session, words and phrases mixed
   const index = new State(0);
@@ -250,6 +254,15 @@ export function createPracticeModel(
   function setSource(chosen) {
     source.update(chosen);
   }
+  /**
+   * Sets how many cards a session has at most: a whole number of at least 1. Anything else, an empty field
+   * included, goes back to DEFAULT_SIZE.
+   * @param {string | number} value as typed
+   */
+  function setSize(value) {
+    const number = Math.round(Number(value));
+    size.update(String(value).trim() === "" || !Number.isFinite(number) || number < 1 ? DEFAULT_SIZE : number);
+  }
   /** @param {string | null} chosen a tag, or null for all items */
   function setTag(chosen) {
     tag.update(chosen);
@@ -382,7 +395,8 @@ export function createPracticeModel(
   function start(lvl) {
     const selected = atLevel(itemsOf(source.peek(), "peek"), lvl);
     if (selected.length === 0) return;
-    queue.update(shuffle(selected));
+    // shuffled before it is cut, so a larger level gives a random pick each session
+    queue.update(shuffle(selected).slice(0, size.peek()));
     redos.update({});
     autoShuffled = false;
     results.update(NO_RESULTS);
@@ -466,6 +480,7 @@ export function createPracticeModel(
     prompt.update("word");
     source.update("words");
     tag.update(null);
+    size.update(DEFAULT_SIZE);
   }
 
   return {
@@ -473,6 +488,7 @@ export function createPracticeModel(
     phrases,
     source,
     tag,
+    size,
     level,
     revealed,
     busy,
@@ -507,6 +523,7 @@ export function createPracticeModel(
     toggleAllTranslations,
     setPrompt,
     setSource,
+    setSize,
     setTag,
     tagOptions,
     isTag,

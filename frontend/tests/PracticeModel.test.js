@@ -1151,3 +1151,51 @@ test("tagOptions is empty without tags and keeps a chosen tag no item has any mo
     [null, "gone"],
   );
 });
+
+test("a session has at most size cards, picked at random from the level", async () => {
+  let shuffled;
+  const model = createPracticeModel(fakeService(), {}, (items) => {
+    shuffled = items;
+    return [...items].reverse();
+  });
+  await model.load();
+  assert.equal(model.size.peek(), 20);
+
+  model.setSize(1);
+  model.start(1);
+
+  assert.deepEqual(shuffled.map((w) => w.id), ["1", "2"], "the whole level is shuffled before the cut");
+  assert.equal(model.cardCount(), 1);
+  assert.equal(model.current().id, "2");
+});
+
+test("a size larger than the level practices the whole level", async () => {
+  const model = await loaded();
+  model.setSize(50);
+  model.start(1);
+  assert.equal(model.cardCount(), 2);
+});
+
+test("setSize takes whole numbers of at least 1 and falls back to the default", async () => {
+  const model = await loaded();
+  model.setSize("7");
+  assert.equal(model.size.peek(), 7);
+  model.setSize("2.6");
+  assert.equal(model.size.peek(), 3);
+  for (const bad of ["", "  ", "abc", "0", "-3"]) {
+    model.setSize("7");
+    model.setSize(bad);
+    assert.equal(model.size.peek(), 20, `"${bad}"`);
+  }
+});
+
+test("the size is kept between sessions and reset by clear", async () => {
+  const model = await loaded();
+  model.setSize(1);
+  model.start(1);
+  model.back();
+  assert.equal(model.size.peek(), 1);
+
+  model.clear();
+  assert.equal(model.size.peek(), 20);
+});
