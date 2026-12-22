@@ -1218,7 +1218,7 @@ test("press: any key reveals the card, but not a modifier, Tab, Escape or a func
   assert.equal(model.revealed.peek(), true);
 });
 
-test("press: the arrow keys answer a revealed card, left redo, down knew it, right leave as is", async () => {
+test("press: the arrow keys answer a revealed card, left redo, down leave as is, right knew it", async () => {
   const calls = [];
   const model = createPracticeModel(fakeService(calls), {}, keepOrder);
   await model.load();
@@ -1232,12 +1232,12 @@ test("press: the arrow keys answer a revealed card, left redo, down knew it, rig
   assert.deepEqual(model.tally(), { todo: 1, redo: 1, done: 0, total: 2 });
 
   model.press("Enter");
-  assert.equal(model.press("ArrowDown"), true);
+  assert.equal(model.press("ArrowRight"), true);
   await new Promise((resolve) => setTimeout(resolve));
   assert.deepEqual(calls, [["2", "KNOWN"]]);
 
   model.press("a");
-  assert.equal(model.press("ArrowRight"), true);
+  assert.equal(model.press("ArrowDown"), true);
   await new Promise((resolve) => setTimeout(resolve));
   assert.deepEqual(calls, [["2", "KNOWN"], ["1", "STAY"]]);
   assert.equal(model.phase(), "done");

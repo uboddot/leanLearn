@@ -221,19 +221,8 @@ const meantForElse = (event) =>
   ((event.key === "Enter" || event.key === " ") && Boolean(event.target.closest?.("button, a")));
 
 function Session({ model }) {
-  let session = null;
-  // practicing without the mouse: keys go to the model, see press(); the listener goes once the session is gone
-  const onKey = (event) => {
-    if (session && !session.isConnected) {
-      document.removeEventListener("keydown", onKey);
-      return;
-    }
-    if (!session || meantForElse(event) || model.edit.editing.peek() || model.shownForms()) return;
-    if (model.press(event.key)) event.preventDefault();
-  };
-  document.addEventListener("keydown", onKey);
-
-  session = h(
+  // rendered here, so the listener below has the DOM node to check; h() alone only describes the element
+  const session = h(
     "div",
     { class: "practice__session" },
     h(
@@ -271,8 +260,20 @@ function Session({ model }) {
       if (model.currentKind() === "word") return h(WordCard, { model });
       return model.currentIsScene() ? h(SceneCard, { model }) : h(PhraseCard, { model });
     },
-  );
-  return session;
+  ).render();
+
+  // practicing without the mouse: keys go to the model, see press(). The view is built anew for every card, so
+  // a listener whose session left the page removes itself and leaves the key to the current one.
+  const onKey = (event) => {
+    if (!session.isConnected) {
+      document.removeEventListener("keydown", onKey);
+      return;
+    }
+    if (meantForElse(event) || model.edit.editing.peek() || model.shownForms()) return;
+    if (model.press(event.key)) event.preventDefault();
+  };
+  document.addEventListener("keydown", onKey);
+  return h(null, {}, session);
 }
 
 /** the card of a word: the word or one of its sentences; revealed, its translations */

@@ -35,7 +35,7 @@ export const SOURCES = [
 ];
 
 /** the arrow key of each answer, for practicing without the mouse; "RESET" has none */
-export const ANSWER_KEYS = { REDO: "ArrowLeft", KNOWN: "ArrowDown", STAY: "ArrowRight" };
+export const ANSWER_KEYS = { REDO: "ArrowLeft", STAY: "ArrowDown", KNOWN: "ArrowRight" };
 
 /**
  * whether a key reveals a card: a character, Space, Enter or an arrow. Not modifiers, Tab, Escape or function
