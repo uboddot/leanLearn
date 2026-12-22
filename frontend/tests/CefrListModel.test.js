@@ -373,3 +373,15 @@ test("the A–Z index has the letters of the level shown and starts over with an
   model.query.update("nothing like this");
   assert.equal(model.letterIndex.shown(), false);
 });
+
+test("selecting a level, another or the same again, and clear close the open groups", async () => {
+  const model = createCefrListModel(stub(), myWords());
+  await model.load();
+
+  for (const close of [() => model.select("A2"), () => model.select("A2"), () => model.load(), () => model.clear()]) {
+    model.groupLimit.toggle("T");
+    assert.equal(model.groupLimit.isOpen("T"), true);
+    await close();
+    assert.equal(model.groupLimit.isOpen("T"), false);
+  }
+});

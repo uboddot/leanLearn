@@ -1,5 +1,6 @@
 import { State } from "../laf/index.js";
 import { firstTranslation, headwordsOf, moreLabel, otherTranslations } from "./dictionary.js";
+import { createGroupLimit } from "./GroupLimitModel.js";
 import { createLetterIndex } from "./LetterIndexModel.js";
 import { groupByLetter, withHeadwords } from "./VociListModel.js";
 
@@ -129,6 +130,9 @@ export function createCefrListModel(service, myWords) {
   /** the A–Z index beside the list, once a level's words are there */
   const letterIndex = createLetterIndex(groups, () => !loading.subscribe());
 
+  /** only the first words of a long group are shown until it is opened */
+  const groupLimit = createGroupLimit();
+
   /** numbered senses, pronunciation and grammar of a headword, like the user's words */
   const headwords = headwordsOf(() => words.subscribe());
 
@@ -169,6 +173,7 @@ export function createCefrListModel(service, myWords) {
   /** Shows the list of a level, loaded once. A slower answer for an earlier choice is ignored. */
   async function select(name) {
     level.update(name);
+    groupLimit.clear();
     letterIndex.clear(); // another list starts at its first letter
     error.update(null);
     importResult.update(null);
@@ -242,6 +247,7 @@ export function createCefrListModel(service, myWords) {
     expanded.update(new Set());
     cache.clear();
     letterIndex.clear();
+    groupLimit.clear();
   }
 
   return {
@@ -265,6 +271,7 @@ export function createCefrListModel(service, myWords) {
     canImport,
     groups,
     letterIndex, // the A–Z index, see LetterIndexModel.js
+    groupLimit, // the first words of long groups, see GroupLimitModel.js
     isHeadwordOwned,
     isNumbered: headwords.isNumbered,
     senseNumber: headwords.senseNumber,

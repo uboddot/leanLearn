@@ -754,3 +754,35 @@ test("the A–Z index is shown for the letter groups only and follows the search
   model.clear();
   assert.equal(model.letterIndex.current.peek(), null);
 });
+
+test("a long group is limited, but groups and count cover all words", async () => {
+  const many = Array.from({ length: 12 }, (_, i) => word(`talo${i}`));
+  const model = createVociListModel({ getVocis: async () => many });
+  await model.load();
+
+  const [group] = model.groups();
+  assert.equal(model.count(), 12);
+  assert.equal(group.headwords.length, 12);
+  assert.equal(model.groupLimit.first(group).length, 10);
+  assert.equal(model.groupLimit.rest(group).length, 2);
+});
+
+test("an open group stays open while searching and adding, and closes on clear and when the page is reopened", async () => {
+  const model = createVociListModel({
+    getVocis: async () => [word("talo")],
+    createVoci: async (voci) => word(voci.original),
+  });
+  await model.load();
+
+  model.groupLimit.toggle("T");
+  model.query.update("ta");
+  await model.addWord({ original: "tie", translations: [] });
+  assert.equal(model.groupLimit.isOpen("T"), true);
+
+  await model.load();
+  assert.equal(model.groupLimit.isOpen("T"), false);
+
+  model.groupLimit.toggle("T");
+  model.clear();
+  assert.equal(model.groupLimit.isOpen("T"), false);
+});

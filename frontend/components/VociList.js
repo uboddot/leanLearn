@@ -177,11 +177,16 @@ function WordCard({ model, headword }) {
 }
 
 /**
- * a heading and its words, in a box that scrolls once it holds more than about ten; Card shows one headword,
- * a word card of the user's words by default
+ * a heading and its words, in a box that scrolls once it holds more than about ten; of a long group only the first
+ * words are rendered until it is opened, see GroupLimitModel.js. Card shows one headword, a word card of the user's
+ * words by default
  */
 export function Group({ model, group, Card = WordCard }) {
   const id = `voci-group-${group.key}`;
+  const wordsId = `voci-words-${group.key}`;
+  const limit = model.groupLimit;
+  const rest = limit.rest(group);
+  const card = (headword) => h(Card, { model, headword });
   return h(
     "section",
     { class: "voci-list__group", "aria-labelledby": id, "data-key": group.key },
@@ -193,9 +198,23 @@ export function Group({ model, group, Card = WordCard }) {
     ),
     h(
       "ul",
-      { class: "voci-list__words" },
-      group.headwords.map((headword) => h(Card, { model, headword })),
+      { id: wordsId, class: "voci-list__words" },
+      limit.first(group).map(card),
+      // on its own, so the first cards and the scroll position stay when the group is opened
+      () => limit.isOpen(group.key) && rest.map(card),
     ),
+    rest.length > 0 &&
+      h(
+        "button",
+        {
+          type: "button",
+          class: "voci-list__show-all",
+          "aria-expanded": () => String(limit.isOpen(group.key)),
+          "aria-controls": wordsId,
+          onClick: () => limit.toggle(group.key),
+        },
+        () => limit.label(group),
+      ),
   );
 }
 
