@@ -14,7 +14,7 @@ title leanLearn architecture (dev compose stack)
 actor User
 node "Browser" as browser {
   rectangle "frontend app (LAF, plain ES modules)" as spa {
-    component "components/\n(views)" as components
+    component "components/<page>/ + shared/\n(views)" as components
     component "models/\n(presentation models, State)" as models
     component "services/\n(fetch only)" as fsvc
     components -down-> models : events -> actions

@@ -11,15 +11,15 @@ import {
   VerbGroupsContext,
   VociListContext,
 } from "./contexts.js";
-import { AppHeader } from "./components/AppHeader.js";
-import { CefrLists } from "./components/CefrLists.js";
-import { Home } from "./components/Home.js";
-import { Landing } from "./components/Landing.js";
-import { PhraseList } from "./components/PhraseList.js";
-import { Practice } from "./components/Practice.js";
-import { SearchPage } from "./components/SearchPage.js";
-import { VerbGroups } from "./components/VerbGroups.js";
-import { VociList } from "./components/VociList.js";
+import { AppHeader } from "./components/app/AppHeader.js";
+import { CefrLists } from "./components/word-lists/CefrLists.js";
+import { Home } from "./components/home/Home.js";
+import { Landing } from "./components/landing/Landing.js";
+import { PhraseList } from "./components/phrases/PhraseList.js";
+import { Practice } from "./components/practice/Practice.js";
+import { SearchPage } from "./components/search/SearchPage.js";
+import { VerbGroups } from "./components/grammar/VerbGroups.js";
+import { VociList } from "./components/vocabulary/VociList.js";
 import { createAuthModel } from "./models/AuthModel.js";
 import { createCefrListModel } from "./models/CefrListModel.js";
 import { createHomeModel } from "./models/HomeModel.js";
