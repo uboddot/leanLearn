@@ -103,10 +103,10 @@ test("after the last word the summary counts the answers", async () => {
   model.reveal();
   await model.answer("STAY");
   model.reveal();
-  await model.answer("RESET");
+  await model.answer("KNOWN");
 
   assert.equal(model.phase(), "done");
-  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 1, RESET: 1 });
+  assert.deepEqual(model.results.peek(), { KNOWN: 1, STAY: 1, RESET: 0, REDO: 0 });
 });
 
 test("answer keeps the word and sets error on failure", async () => {
@@ -132,7 +132,159 @@ test("a new session starts with fresh results", async () => {
 
   model.start(1);
 
-  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 0, RESET: 0 });
+  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 0, RESET: 0, REDO: 0 });
+});
+
+/** a session of the level 1 words "1" and "2" whose shuffles are recorded and reverse the cards */
+async function recording(calls = []) {
+  const shuffles = [];
+  const model = createPracticeModel(fakeService(calls), {}, (items) => {
+    shuffles.push(items.map((w) => w.id));
+    return [...items].reverse();
+  });
+  await model.load();
+  model.start(1); // reversed: 2, 1
+  shuffles.length = 0;
+  return { model, shuffles };
+}
+
+/** reveals the current card and answers it */
+async function answerCard(model, result) {
+  model.reveal();
+  await model.answer(result);
+}
+
+test("redo puts the card at the end of the queue without telling the server", async () => {
+  const calls = [];
+  const model = await loaded(fakeService(calls));
+  model.start(1); // 1, 2
+
+  await answerCard(model, "REDO");
+
+  assert.deepEqual(calls, []);
+  assert.equal(model.current().id, "2");
+  assert.equal(model.progress(), "2 / 3");
+  assert.equal(model.revealed.peek(), false);
+  assert.equal(model.results.peek().REDO, 1);
+
+  await answerCard(model, "KNOWN");
+  assert.equal(model.current().id, "1", "the redone card comes again");
+  assert.equal(model.currentRedos(), 1);
+
+  await answerCard(model, "STAY");
+  assert.equal(model.phase(), "done");
+  assert.deepEqual(calls, [["2", "KNOWN"], ["1", "STAY"]]);
+});
+
+test("redo does nothing before the reveal", async () => {
+  const model = await loaded();
+  model.start(1);
+
+  await model.answer("REDO");
+
+  assert.equal(model.current().id, "1");
+  assert.equal(model.cardCount(), 2);
+});
+
+test("bump down is offered only after four redos of the same card", async () => {
+  const calls = [];
+  const model = await loaded(fakeService(calls));
+  model.start(3); // only "3"
+  assert.deepEqual(model.answers(), ["REDO", "STAY", "KNOWN"]);
+
+  for (let i = 1; i < 4; i++) {
+    await answerCard(model, "REDO");
+    assert.equal(model.currentRedos(), i);
+    assert.equal(model.canBumpDown(), false);
+  }
+  model.reveal();
+  await model.answer("RESET");
+  assert.deepEqual(calls, [], "no bump down before the fourth redo");
+  assert.equal(model.cardCount(), 4);
+
+  await model.answer("REDO");
+  assert.equal(model.canBumpDown(), true);
+  assert.deepEqual(model.answers(), ["REDO", "RESET", "STAY", "KNOWN"]);
+
+  await answerCard(model, "RESET");
+  assert.deepEqual(calls, [["3", "RESET"]]);
+  assert.equal(model.countAt(1), 3);
+  assert.equal(model.phase(), "done");
+  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 0, RESET: 1, REDO: 4 });
+});
+
+test("the redos of a card count per session", async () => {
+  const model = await loaded();
+  model.start(3);
+  await answerCard(model, "REDO");
+  model.back();
+
+  model.start(3);
+
+  assert.equal(model.currentRedos(), 0);
+});
+
+test("the queue shuffles itself once, just before the first redone card comes again", async () => {
+  const { model, shuffles } = await recording();
+
+  await answerCard(model, "REDO"); // 2 goes to the end: 2 | 1, 2
+  assert.deepEqual(shuffles, [], "not yet: the first pass is still running");
+
+  await answerCard(model, "REDO"); // 1 goes to the end: 2, 1 | 2, 1, and 2 is next again
+  assert.deepEqual(shuffles, [["2", "1"]]);
+  assert.equal(model.current().id, "1", "the rest is shuffled before it is shown");
+
+  await answerCard(model, "REDO"); // 1 again: ... | 2, 1
+  await answerCard(model, "REDO"); // 2 again: ... | 1, 2
+  assert.deepEqual(shuffles, [["2", "1"]], "only the first time");
+});
+
+test("a session without redos never shuffles itself", async () => {
+  const { model, shuffles } = await recording();
+
+  await answerCard(model, "KNOWN");
+  await answerCard(model, "STAY");
+
+  assert.equal(model.phase(), "done");
+  assert.deepEqual(shuffles, []);
+});
+
+test("a new session shuffles itself again", async () => {
+  const { model, shuffles } = await recording();
+  await answerCard(model, "REDO");
+  await answerCard(model, "REDO");
+  model.back();
+  model.start(1);
+  shuffles.length = 0;
+
+  await answerCard(model, "REDO");
+  await answerCard(model, "REDO");
+
+  assert.equal(shuffles.length, 1);
+});
+
+test("shuffleRest shuffles the cards still to come and shows the new current card unrevealed", async () => {
+  const { model, shuffles } = await recording();
+  model.reveal();
+
+  model.shuffleRest();
+
+  assert.deepEqual(shuffles, [["2", "1"]]);
+  assert.equal(model.current().id, "1");
+  assert.equal(model.revealed.peek(), false);
+  assert.equal(model.progress(), "1 / 2");
+});
+
+test("shuffleRest keeps the cards already done and needs two cards to come", async () => {
+  const { model, shuffles } = await recording();
+  await answerCard(model, "KNOWN"); // 2 done, 1 is the last card
+  assert.equal(model.canShuffle(), false);
+
+  model.shuffleRest();
+
+  assert.deepEqual(shuffles, []);
+  assert.equal(model.current().id, "1");
+  assert.equal(model.progress(), "2 / 2");
 });
 
 test("back returns to choosing, clear also drops the words", async () => {
@@ -724,14 +876,14 @@ test("answer practices a word or a phrase by its kind and updates it in its own 
   assert.equal(model.words.peek().length, 3, "the words are left alone");
 
   model.reveal();
-  await model.answer("RESET"); // the word 1
-  assert.deepEqual(wordCalls, [["1", "RESET"]]);
+  await model.answer("STAY"); // the word 1
+  assert.deepEqual(wordCalls, [["1", "STAY"]]);
   assert.deepEqual(phraseCalls, [["p1", "KNOWN"]]);
   assert.equal(model.words.peek().find((w) => w.id === "1").kind, "word");
 
   assert.equal(model.countAt(1), 2); // the words 1 and 2; p1 moved on to level 2
   assert.equal(model.countLabel(2), "0 words · 2 phrases");
-  assert.deepEqual(model.results.peek(), { KNOWN: 1, STAY: 0, RESET: 1 });
+  assert.deepEqual(model.results.peek(), { KNOWN: 1, STAY: 1, RESET: 0, REDO: 0 });
 });
 
 test("a phrase card has no word derivations: no senses, sentence, grammar, forms or editor", async () => {
