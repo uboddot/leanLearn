@@ -69,7 +69,8 @@ public class PhraseService {
     /** Applies a practice answer to the phrase as a whole, see {@link LevelService#practice}. */
     public PhraseDTO practice(String userId, String id, PracticeResult result) {
         Phrase phrase = find(userId, id);
-        return PhraseDTO.from(levelService.practice(phrase, result) ? phraseRepository.save(phrase) : phrase);
+        levelService.practice(phrase, result);
+        return PhraseDTO.from(phraseRepository.save(phrase));
     }
 
     private Phrase find(String userId, String id) {

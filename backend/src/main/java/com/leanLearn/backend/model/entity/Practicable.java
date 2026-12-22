@@ -51,6 +51,7 @@ public abstract class Practicable {
         return level;
     }
 
+    /** When it was last answered in practice, also if its level stayed, or when it was added. */
     public Instant getLevelChangedAt() {
         return levelChangedAt;
     }
@@ -59,6 +60,7 @@ public abstract class Practicable {
         return createdAt;
     }
 
+    /** Sets the level an answer gave, which may be the same as before, and when it was answered. */
     public void setLevel(int level, Instant now) {
         this.level = level;
         this.levelChangedAt = now;

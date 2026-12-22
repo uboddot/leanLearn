@@ -240,14 +240,14 @@ class VociServiceTest {
     }
 
     @Test
-    void stayKeepsLevelAndTime() {
-        wordAtLevel(3);
+    void stayKeepsLevelStampsTimeAndSaves() {
+        Voci voci = wordAtLevel(3);
 
         VociDTO practiced = vociService.practice("u1", "1", PracticeResult.STAY);
 
         assertEquals(3, practiced.level());
-        assertEquals(LONG_AGO, practiced.levelChangedAt());
-        verify(vociRepository, never()).save(any());
+        assertTrue(practiced.levelChangedAt().isAfter(LONG_AGO));
+        verify(vociRepository).save(voci);
     }
 
     @Test

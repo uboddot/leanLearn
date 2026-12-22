@@ -12,7 +12,8 @@
  *   examples: string[],
  *   createdAt: string,
  *   tags: string[],
- * }} Voci level 1 (unknown) ... 4 (well practiced), levelChangedAt and createdAt are ISO timestamps,
+ * }} Voci level 1 (unknown) ... 4 (well practiced), levelChangedAt and createdAt are ISO timestamps:
+ *   when the word was last answered in practice, or added, and when it was added;
  *   examples are sentences using the word, possibly none. pos is the part of speech, e.g. "noun", or null;
  *   translations are in the user's order, the first is the main one, never empty. ipa and grammar come
  *   from the dictionary. Words with the same original are the senses of one word, ordered by sensePosition.

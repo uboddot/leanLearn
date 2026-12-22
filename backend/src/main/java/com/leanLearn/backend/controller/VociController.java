@@ -174,7 +174,7 @@ public class VociController {
     @PostMapping("/{id}/practice")
     @Operation(summary = "Answer a practiced word",
             description = "KNOWN moves the word up one level (at most 4), STAY keeps its level, RESET puts it "
-                    + "back to level 1. KNOWN and RESET also set levelChangedAt to now.")
+                    + "back to level 1. Each answer sets levelChangedAt to now.")
     @ApiResponse(responseCode = "200", description = "The word with its new level",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = VociDTO.class)))

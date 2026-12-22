@@ -1,7 +1,6 @@
 package com.leanLearn.backend.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -77,7 +76,7 @@ class LevelServiceTest {
     void knownMovesUpOneLevelStampsTheTimeAndRecordsIt() {
         Phrase phrase = phraseAtLevel(2);
 
-        assertTrue(levelService.practice(phrase, PracticeResult.KNOWN));
+        levelService.practice(phrase, PracticeResult.KNOWN);
 
         assertEquals(3, phrase.getLevel());
         assertTrue(phrase.getLevelChangedAt().isAfter(LONG_AGO));
@@ -89,7 +88,7 @@ class LevelServiceTest {
     void knownAtTheTopLevelStampsTheTimeButRecordsNothing() {
         Phrase phrase = phraseAtLevel(Practicable.MAX_LEVEL);
 
-        assertTrue(levelService.practice(phrase, PracticeResult.KNOWN));
+        levelService.practice(phrase, PracticeResult.KNOWN);
 
         assertEquals(Practicable.MAX_LEVEL, phrase.getLevel());
         assertTrue(phrase.getLevelChangedAt().isAfter(LONG_AGO));
@@ -100,7 +99,7 @@ class LevelServiceTest {
     void resetGoesBackToTheFirstLevelAndRecordsIt() {
         Phrase phrase = phraseAtLevel(3);
 
-        assertTrue(levelService.practice(phrase, PracticeResult.RESET));
+        levelService.practice(phrase, PracticeResult.RESET);
 
         assertEquals(Practicable.MIN_LEVEL, phrase.getLevel());
         verify(levelChangeRepository).save(argThat(change -> change.getLevel() == Practicable.MIN_LEVEL));
@@ -110,20 +109,20 @@ class LevelServiceTest {
     void resetAtTheFirstLevelRecordsNothing() {
         Phrase phrase = phraseAtLevel(Practicable.MIN_LEVEL);
 
-        assertTrue(levelService.practice(phrase, PracticeResult.RESET));
+        levelService.practice(phrase, PracticeResult.RESET);
 
         assertTrue(phrase.getLevelChangedAt().isAfter(LONG_AGO));
         verify(levelChangeRepository, never()).save(any());
     }
 
     @Test
-    void stayChangesNothing() {
+    void stayKeepsTheLevelStampsTheTimeAndRecordsNothing() {
         Phrase phrase = phraseAtLevel(3);
 
-        assertFalse(levelService.practice(phrase, PracticeResult.STAY));
+        levelService.practice(phrase, PracticeResult.STAY);
 
         assertEquals(3, phrase.getLevel());
-        assertEquals(LONG_AGO, phrase.getLevelChangedAt());
+        assertTrue(phrase.getLevelChangedAt().isAfter(LONG_AGO));
         verify(levelChangeRepository, never()).save(any());
     }
 }

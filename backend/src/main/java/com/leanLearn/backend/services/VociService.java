@@ -205,7 +205,8 @@ public class VociService {
     /** Applies a practice answer to the word, see {@link LevelService#practice}. */
     public VociDTO practice(String userId, String id, PracticeResult result) {
         Voci voci = find(userId, id);
-        return VociDTO.from(levelService.practice(voci, result) ? vociRepository.save(voci) : voci);
+        levelService.practice(voci, result);
+        return VociDTO.from(vociRepository.save(voci));
     }
 
     /** Like {@link #find}, but locks the word until the transaction ends, for changes built from what it has. */

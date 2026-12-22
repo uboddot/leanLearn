@@ -19,7 +19,7 @@ public record PhraseDTO(
                 + "phrase. Never empty."))
         List<PhraseLineDTO> lines,
         @Schema(description = "1 = unknown ... 4 = well practiced", minimum = "1", maximum = "4") int level,
-        @Schema(description = "When the level was last set") Instant levelChangedAt,
+        @Schema(description = "When the phrase was last answered in practice, or added") Instant levelChangedAt,
         @Schema(description = "When the phrase was added") Instant createdAt,
         @ArraySchema(schema = @Schema(example = "food"),
                 arraySchema = @Schema(description = "Tags in alphabetical order, may be empty"))

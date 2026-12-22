@@ -26,16 +26,11 @@ public class LevelService {
     }
 
     /**
-     * Applies a practice answer, see {@link PracticeResult#nextLevel}: {@code KNOWN} and {@code RESET} set the level
-     * and stamp the time it was set, {@code STAY} changes nothing. Only a level that really changes is recorded in
-     * the level history, so {@code KNOWN} at the top level records nothing.
-     *
-     * @return whether the item changed and has to be saved
+     * Applies a practice answer, see {@link PracticeResult#nextLevel}, and stamps the time it was answered, also for
+     * {@code STAY}, which keeps the level. Only a level that really changes is recorded in the level history, so
+     * {@code STAY} and {@code KNOWN} at the top level record nothing.
      */
-    public boolean practice(Practicable item, PracticeResult result) {
-        if (result == PracticeResult.STAY) {
-            return false;
-        }
+    public void practice(Practicable item, PracticeResult result) {
         Instant now = Instant.now();
         int level = result.nextLevel(item.getLevel());
         boolean changed = level != item.getLevel();
@@ -43,6 +38,5 @@ public class LevelService {
         if (changed) {
             levelChangeRepository.save(item.levelChange(now));
         }
-        return true;
     }
 }

@@ -25,7 +25,7 @@ public record VociDTO(
         @Schema(description = "The order of this sense among the words with the same original, from 0",
                 example = "0") int sensePosition,
         @Schema(description = "1 = unknown ... 4 = well practiced", minimum = "1", maximum = "4") int level,
-        @Schema(description = "When the level was last set") Instant levelChangedAt,
+        @Schema(description = "When the word was last answered in practice, or added") Instant levelChangedAt,
         @Schema(description = "Example sentences in their order, may be empty") List<String> examples,
         @Schema(description = "When the word was added") Instant createdAt,
         @ArraySchema(schema = @Schema(example = "food"),
