@@ -22,7 +22,10 @@ export const LEVELS = [
   { level: 4, label: "Well practiced" },
 ];
 
-const NO_RESULTS = { KNOWN: 0, STAY: 0, RESET: 0 };
+const NO_RESULTS = { KNOWN: 0, STAY: 0, RESET: 0, REDO: 0 };
+
+/** after this many redos of one card in a session, the card can also be bumped down */
+export const REDOS_TO_BUMP_DOWN = 4;
 
 /** what a session practices; kept between sessions */
 export const SOURCES = [
@@ -30,6 +33,21 @@ export const SOURCES = [
   { source: "phrases", label: "Phrases" },
   { source: "both", label: "Both" },
 ];
+
+/** the arrow key of each answer, for practicing without the mouse; "RESET" has none */
+export const ANSWER_KEYS = { REDO: "ArrowLeft", STAY: "ArrowDown", KNOWN: "ArrowRight" };
+
+/** how long the button of an answer chosen with a key shows it before the answer is given */
+const PRESS_FEEDBACK_MS = 200;
+
+/**
+ * whether a key reveals a card: a character, Space, Enter or an arrow. Not modifiers, Tab, Escape or function
+ * keys like F5, which the browser and the page keep for themselves
+ */
+const revealsCard = (key) => key.length === 1 || key === "Enter" || key.startsWith("Arrow");
+
+/** how many cards a session has at most, until the user chooses another number */
+export const DEFAULT_SIZE = 20;
 
 /** "1 word", "3 phrases" */
 const countOf = (count, kind) => `${count} ${kind}${count === 1 ? "" : "s"}`;
@@ -70,12 +88,17 @@ export function highlight(sentence, word) {
 }
 
 /**
- * Presentation model of the practice page: choose a level, what to practice (words, phrases or both) and a tag, go
- * through its items in random order, then see a summary. Every item is tagged with its kind, "word" or
+ * Presentation model of the practice page: choose a level, what to practice (words, phrases or both), a tag and how
+ * many cards at most, go through a random pick of its items in random order, then see a summary. Every item is tagged with its kind, "word" or
  * "phrase", which says how it is shown and practiced. A word card shows either the word or one of its example
  * sentences; revealed, it shows the main translation and, on request, the other ones. A phrase card shows the
  * lines of a phrase; revealed, their translations. A scene card is a role play with its own SceneModel; after its
  * last turn the card counts as revealed, and the answer sets the level of the whole scene.
+ *
+ * The answers to a revealed card: "KNOWN" moves it up a level, "STAY" leaves its level as is, "REDO" changes nothing
+ * on the server and puts the card back at the end of the queue, so it comes again. After REDOS_TO_BUMP_DOWN redos
+ * of a card, "RESET" can bump it down to level 1. The cards still to come can be shuffled at any time; the first
+ * time a redone card is about to come again, they are shuffled once on their own.
  * @param {{
  *   getVocis: () => Promise<object[]>,
  *   practiceVoci: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
@@ -93,6 +116,7 @@ export function highlight(sentence, word) {
  *   getPhrases: () => Promise<object[]>,
  *   practicePhrase: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
  * }} [phraseService] for the phrases; without it only words are practiced
+ * @param {number} pressDelay ms between a key choosing an answer and giving it, so its button can show it; for tests
  */
 export function createPracticeModel(
   service,
@@ -101,11 +125,13 @@ export function createPracticeModel(
   random = Math.random,
   ai,
   phraseService,
+  pressDelay = PRESS_FEEDBACK_MS,
 ) {
   const words = new State([]); // all words of the user, kind "word", for the counts per level and the other senses
   const phrases = new State([]); // all phrases and scenes of the user, kind "phrase"
   const source = new State("words"); // what a session practices: "words" | "phrases" | "both"; kept between sessions
   const tag = new State(null); // only items with this tag are practiced, null for all; kept between sessions
+  const size = new State(DEFAULT_SIZE); // how many cards a session has at most; kept between sessions
   const level = new State(null); // the level being practiced, null while choosing
   const queue = new State([]); // the items of the running session, words and phrases mixed
   const index = new State(0);
@@ -117,6 +143,10 @@ export function createPracticeModel(
   const prompt = new State("word"); // what a card shows: "word" | "sentence"; kept between sessions
   const sentencePick = new State(0); // in [0, 1), chooses the sentence of the card; new per card
   const scene = new State(null); // the role play of the current scene card, see SceneModel.js; null for other cards
+  const redos = new State({}); // how often each card of the session was redone, by keyOf(item)
+  const pressed = new State(null); // the answer a key chose, shown on its button until it is given; else null
+  let pressTimer = 0;
+  let autoShuffled = false; // whether the session shuffled itself before the first card came again
   const forms = createSavedWordForms(dictionary);
   const asWord = (voci) => ({ ...voci, kind: "word" });
   const asPhrase = (phrase) => ({ ...phrase, kind: "phrase" });
@@ -125,6 +155,8 @@ export function createPracticeModel(
     word: { list: words, tag: asWord, practice: (id, result) => service.practiceVoci(id, result) },
     phrase: { list: phrases, tag: asPhrase, practice: (id, result) => phraseService.practicePhrase(id, result) },
   };
+  /** an item's key in the session; a word and a phrase may share an id */
+  const keyOf = (item) => `${item.kind}:${item.id}`;
   const replace = (list, updated) =>
     list.map((item) => (item.kind === updated.kind && item.id === updated.id ? updated : item));
   // the session goes on with the edited word; its level is unchanged
@@ -146,6 +178,17 @@ export function createPracticeModel(
     return index.subscribe() < queue.subscribe().length ? "practice" : "done";
   };
   const current = () => queue.subscribe()[index.subscribe()] ?? null;
+  /** how often the current card was redone in this session */
+  const currentRedos = () => {
+    const item = current();
+    return item ? (redos.subscribe()[keyOf(item)] ?? 0) : 0;
+  };
+  /** whether the current card can be bumped down: only after enough redos */
+  const canBumpDown = () => currentRedos() >= REDOS_TO_BUMP_DOWN;
+  /** the answers to the current card from worst to best; "RESET" only once it can be bumped down */
+  const answers = () => (canBumpDown() ? ["REDO", "RESET", "STAY", "KNOWN"] : ["REDO", "STAY", "KNOWN"]);
+  /** shuffling needs at least two cards to come, the current one included */
+  const canShuffle = () => queue.subscribe().length - index.subscribe() > 1;
   /** "word" | "phrase": which card the view shows for the current item; null without one */
   const currentKind = () => current()?.kind ?? null;
   /** the current item if it is a word, else null; the word-only derivations below build on it */
@@ -227,6 +270,15 @@ export function createPracticeModel(
   function setSource(chosen) {
     source.update(chosen);
   }
+  /**
+   * Sets how many cards a session has at most: a whole number of at least 1. Anything else, an empty field
+   * included, goes back to DEFAULT_SIZE.
+   * @param {string | number} value as typed
+   */
+  function setSize(value) {
+    const number = Math.round(Number(value));
+    size.update(String(value).trim() === "" || !Number.isFinite(number) || number < 1 ? DEFAULT_SIZE : number);
+  }
   /** @param {string | null} chosen a tag, or null for all items */
   function setTag(chosen) {
     tag.update(chosen);
@@ -267,9 +319,20 @@ export function createPracticeModel(
   /** whether a session can hold word cards; the Word / Sentence toggle only matters for them */
   const practicesWords = () => source.subscribe() !== "phrases";
   /** 1-based number of the current card, for the progress bar */
-  const cardNumber = () => Math.min(index.subscribe() + 1, queue.subscribe().length);
-  const cardCount = () => queue.subscribe().length;
-  const progress = () => `${cardNumber()} / ${cardCount()}`;
+  /** how many different cards the session has; a redone card counts once */
+  const cardCount = () => new Set(queue.subscribe().map(keyOf)).size;
+  /**
+   * Where the session stands, for the progress: the cards not shown yet (todo), the redone ones still to come
+   * again (redo) and the answered ones (done), which add up to total. The current card counts as still to come.
+   * @returns {{todo: number, redo: number, done: number, total: number}}
+   */
+  const tally = () => {
+    const redone = redos.subscribe();
+    const upcoming = queue.subscribe().slice(index.subscribe()); // each card at most once: a redo moves it
+    const redo = upcoming.filter((item) => (redone[keyOf(item)] ?? 0) > 0).length;
+    const total = cardCount();
+    return { todo: upcoming.length - redo, redo, done: total - upcoming.length, total };
+  };
   /** "Level 1 · Unknown" for the running session, "" while choosing */
   const levelLabel = () => {
     const found = LEVELS.find((l) => l.level === level.subscribe());
@@ -286,6 +349,35 @@ export function createPracticeModel(
 
   /** the current item, read without subscribing */
   const peekCurrent = () => queue.peek()[index.peek()] ?? null;
+
+  /** shuffles the queue from a position on; the cards before it stay in place */
+  const shuffleFrom = (at) => {
+    const items = queue.peek();
+    queue.update([...items.slice(0, at), ...shuffle(items.slice(at))]);
+  };
+
+  /** shows the card at a position, fresh and unrevealed */
+  function showCard(at) {
+    revealed.update(false);
+    allTranslations.update(false);
+    sentencePick.update(random());
+    index.update(at);
+    playScene();
+  }
+
+  /**
+   * Goes on to the next card. Just before the first redone card would come again, the cards still to come are
+   * shuffled, once per session, so the redone cards do not come back in the order they were redone.
+   */
+  function next() {
+    const at = index.peek() + 1;
+    const upcoming = queue.peek()[at];
+    if (!autoShuffled && upcoming && (redos.peek()[keyOf(upcoming)] ?? 0) > 0) {
+      autoShuffled = true;
+      shuffleFrom(at);
+    }
+    showCard(at);
+  }
 
   /** a new role play when the current card is a scene; its end reveals the card, so the answers follow */
   function playScene() {
@@ -330,14 +422,13 @@ export function createPracticeModel(
   function start(lvl) {
     const selected = atLevel(itemsOf(source.peek(), "peek"), lvl);
     if (selected.length === 0) return;
-    queue.update(shuffle(selected));
-    sentencePick.update(random());
-    index.update(0);
-    revealed.update(false);
-    allTranslations.update(false);
+    // shuffled before it is cut, so a larger level gives a random pick each session
+    queue.update(shuffle(selected).slice(0, size.peek()));
+    redos.update({});
+    autoShuffled = false;
     results.update(NO_RESULTS);
     error.update(null);
-    playScene();
+    showCard(0);
     level.update(lvl);
   }
 
@@ -345,22 +436,39 @@ export function createPracticeModel(
     revealed.update(true);
   }
 
-  /** @param {"KNOWN" | "STAY" | "RESET"} result */
+  const count = (result) => results.update({ ...results.peek(), [result]: results.peek()[result] + 1 });
+
+  /**
+   * Answers the revealed card, see answers(). REDO stays in the session: the card goes to the end of the queue.
+   * The others go to the server, and the card is done. Ignored while a key press is about to answer.
+   * @param {"KNOWN" | "STAY" | "RESET" | "REDO"} result
+   */
   async function answer(result) {
+    if (pressed.peek() === null) await give(result);
+  }
+
+  /** @param {"KNOWN" | "STAY" | "RESET" | "REDO"} result */
+  async function give(result) {
     const item = peekCurrent();
     if (!item || !revealed.peek() || busy.peek()) return;
+    if (result === "RESET" && !canBumpDown()) return;
+    if (result === "REDO") {
+      const key = keyOf(item);
+      redos.update({ ...redos.peek(), [key]: (redos.peek()[key] ?? 0) + 1 });
+      queue.update([...queue.peek(), item]);
+      count(result);
+      error.update(null);
+      next();
+      return;
+    }
     busy.update(true);
     try {
       const { list, tag, practice } = kinds[item.kind];
       const updated = tag(await practice(item.id, result));
       list.update(replace(list.peek(), updated));
-      results.update({ ...results.peek(), [result]: results.peek()[result] + 1 });
+      count(result);
       error.update(null);
-      revealed.update(false);
-      allTranslations.update(false);
-      sentencePick.update(random());
-      index.update(index.peek() + 1);
-      playScene();
+      next();
     } catch (e) {
       error.update(e.message);
     } finally {
@@ -368,10 +476,45 @@ export function createPracticeModel(
     }
   }
 
+  /**
+   * A key press during a session, for practicing without the mouse: before the reveal almost any key shows the
+   * translation, except on a scene card, which is revealed by playing it; after it the arrow keys answer, see
+   * ANSWER_KEYS. An answer is first marked as pressed, so its button shows which one it was, and given a moment
+   * later. The view leaves out presses meant for something else, like typing in a field.
+   * @param {string} key as in KeyboardEvent.key
+   * @returns {boolean} whether the press did something, so the view can keep the browser from acting on it too
+   */
+  function press(key) {
+    if (phase() !== "practice" || busy.peek() || pressed.peek() !== null) return false;
+    if (!revealed.peek()) {
+      if (!revealsCard(key) || isScene(peekCurrent())) return false;
+      reveal();
+      return true;
+    }
+    const result = Object.keys(ANSWER_KEYS).find((answerKey) => ANSWER_KEYS[answerKey] === key);
+    if (!result) return false;
+    pressed.update(result);
+    pressTimer = setTimeout(async () => {
+      await give(result);
+      pressed.update(null);
+    }, pressDelay);
+    return true;
+  }
+
+  /** Shuffles the cards still to come, the current one included, and shows the new current card unrevealed. */
+  function shuffleRest() {
+    if (!canShuffle() || busy.peek()) return;
+    shuffleFrom(index.peek());
+    showCard(index.peek());
+  }
+
   /** Back to choosing a level, from a running session or the summary. */
   function back() {
+    clearTimeout(pressTimer); // a key press about to answer is dropped
+    pressed.update(null);
     level.update(null);
     queue.update([]);
+    redos.update({});
     index.update(0);
     revealed.update(false);
     allTranslations.update(false);
@@ -396,6 +539,7 @@ export function createPracticeModel(
     prompt.update("word");
     source.update("words");
     tag.update(null);
+    size.update(DEFAULT_SIZE);
   }
 
   return {
@@ -403,14 +547,20 @@ export function createPracticeModel(
     phrases,
     source,
     tag,
+    size,
     level,
     revealed,
+    pressed,
     busy,
     results,
     error,
     phase,
     current,
     currentKind,
+    currentRedos,
+    canBumpDown,
+    answers,
+    canShuffle,
     currentPhrase,
     currentLines,
     currentIsScene,
@@ -433,15 +583,15 @@ export function createPracticeModel(
     toggleAllTranslations,
     setPrompt,
     setSource,
+    setSize,
     setTag,
     tagOptions,
     isTag,
     practicesWords,
     countAt,
     countLabel,
-    cardNumber,
+    tally,
     cardCount,
-    progress,
     levelLabel,
     shownForms,
     load,
@@ -449,6 +599,8 @@ export function createPracticeModel(
     start,
     reveal,
     answer,
+    press,
+    shuffleRest,
     back,
     showForms,
     closeForms: forms.close,

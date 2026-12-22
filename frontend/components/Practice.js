@@ -4,7 +4,7 @@ import { LEVELS, SOURCES } from "../models/PracticeModel.js";
 import { EditDialog } from "./EditDialog.js";
 import { FormsDialog } from "./FormsDialog.js";
 import { PhraseCard } from "./PhraseCard.js";
-import { PracticeAnswers } from "./PracticeAnswers.js";
+import { PracticeAnswers, RevealButton } from "./PracticeAnswers.js";
 import { SceneCard } from "./SceneCard.js";
 import { TagFilter } from "./TagChips.js";
 import { SentencePractice, SentenceStart } from "./SentencePractice.js";
@@ -17,6 +17,56 @@ const PROMPTS = [
   { mode: "word", label: "Word" },
   { mode: "sentence", label: "Sentence" },
 ];
+
+/** the parts of a session in the order the progress shows them, left to right */
+const TALLY = [
+  { part: "todo", label: "To do" },
+  { part: "redo", label: "Redo" },
+  { part: "done", label: "Done" },
+];
+
+/**
+ * One layer of the progress bar, out of all cards of the session; the layers lie on top of each other.
+ * dir "rtl" fills it from the right.
+ */
+const BarLayer = ({ model, part, value, dir = "ltr" }) =>
+  h("progress", {
+    class: `practice__bar practice__bar--${part}`,
+    dir,
+    "aria-hidden": "true",
+    max: () => Math.max(model.tally().total, 1),
+    value,
+  });
+
+/**
+ * The progress of a running session: the counts, then one bar of all cards with those to do from the left,
+ * then the redone ones, then those done at the right end. As cards are done, their part grows and the others
+ * shrink. Each part is a layer filled from its end: done from the right, redo from the right under it.
+ */
+const SessionProgress = ({ model }) =>
+  h(
+    "div",
+    { class: "practice__progress" },
+    h(
+      "ul",
+      { class: "practice__tally", "aria-label": "Progress" },
+      TALLY.map(({ part, label }) =>
+        h(
+          "li",
+          { class: `practice__tally-count practice__tally-count--${part}` },
+          label,
+          h("strong", {}, () => model.tally()[part]),
+        ),
+      ),
+    ),
+    h(
+      "div",
+      { class: "practice__bars" },
+      h(BarLayer, { model, part: "redo", dir: "rtl", value: () => model.tally().redo + model.tally().done }),
+      h(BarLayer, { model, part: "done", dir: "rtl", value: () => model.tally().done }),
+      h(BarLayer, { model, part: "todo", value: () => model.tally().todo }),
+    ),
+  );
 
 /** a group of buttons of which one is pressed, like Word / Sentence */
 const Toggle = ({ label, options, pressed, onPick }) =>
@@ -45,12 +95,32 @@ function ChooseLevel({ model }) {
       "div",
       { class: "practice__choose-head" },
       h("p", { class: "practice__lead" }, "Which level do you want to practice?"),
-      h(Toggle, {
-        label: "What to practice",
-        options: SOURCES.map(({ source, label }) => ({ value: source, label })),
-        pressed: () => model.source.subscribe(),
-        onPick: model.setSource,
-      }),
+      h(
+        "div",
+        { class: "practice__config" },
+        h(Toggle, {
+          label: "What to practice",
+          options: SOURCES.map(({ source, label }) => ({ value: source, label })),
+          pressed: () => model.source.subscribe(),
+          onPick: model.setSource,
+        }),
+        h(
+          "label",
+          { class: "practice__size", title: "How many cards a session has at most" },
+          h("span", {}, "Cards"),
+          h("input", {
+            type: "number",
+            min: 1,
+            step: 1,
+            inputmode: "numeric",
+            value: model.size,
+            onChange: (e) => {
+              model.setSize(e.target.value);
+              e.target.value = model.size.peek(); // shows the number in use, also after an invalid entry
+            },
+          }),
+        ),
+      ),
     ),
     // only once the user has tags; "All" practises every item
     h(TagFilter, {
@@ -140,8 +210,19 @@ function revealed(model) {
 }
 
 /** a session: head, progress and the card of the current word or phrase */
+/** whether a key press is meant for something other than the card: typing, a shortcut, a focused control */
+const meantForElse = (event) =>
+  event.defaultPrevented ||
+  event.repeat ||
+  event.ctrlKey ||
+  event.altKey ||
+  event.metaKey ||
+  Boolean(event.target.closest?.("input, textarea, select, [contenteditable]")) ||
+  ((event.key === "Enter" || event.key === " ") && Boolean(event.target.closest?.("button, a")));
+
 function Session({ model }) {
-  return h(
+  // rendered here, so the listener below has the DOM node to check; h() alone only describes the element
+  const session = h(
     "div",
     { class: "practice__session" },
     h(
@@ -157,19 +238,42 @@ function Session({ model }) {
           pressed: () => model.prompt.subscribe(),
           onPick: model.setPrompt,
         }),
-      h("button", { type: "button", class: "button button--outline", onClick: model.back }, "Stop"),
+      h(
+        "div",
+        { class: "practice__session-actions" },
+        h(
+          "button",
+          {
+            type: "button",
+            class: "button button--outline",
+            title: "Shuffle the cards still to come",
+            disabled: () => !model.canShuffle() || model.busy.subscribe(),
+            onClick: model.shuffleRest,
+          },
+          "Shuffle",
+        ),
+        h("button", { type: "button", class: "button button--outline", onClick: model.back }, "Stop"),
+      ),
     ),
-    h(
-      "div",
-      { class: "practice__progress" },
-      h("progress", { max: model.cardCount, value: model.cardNumber, "aria-label": "Cards done" }),
-      h("span", {}, model.progress),
-    ),
+    h(SessionProgress, { model }),
     () => {
       if (model.currentKind() === "word") return h(WordCard, { model });
       return model.currentIsScene() ? h(SceneCard, { model }) : h(PhraseCard, { model });
     },
-  );
+  ).render();
+
+  // practicing without the mouse: keys go to the model, see press(). The view is built anew for every card, so
+  // a listener whose session left the page removes itself and leaves the key to the current one.
+  const onKey = (event) => {
+    if (!session.isConnected) {
+      document.removeEventListener("keydown", onKey);
+      return;
+    }
+    if (meantForElse(event) || model.edit.editing.peek() || model.shownForms()) return;
+    if (model.press(event.key)) event.preventDefault();
+  };
+  document.addEventListener("keydown", onKey);
+  return h(null, {}, session);
 }
 
 /** the card of a word: the word or one of its sentences; revealed, its translations */
@@ -218,14 +322,7 @@ function WordCard({ model }) {
       { type: "button", class: "button button--quiet practice__forms", onClick: model.showForms },
       "Show forms",
     ),
-    () =>
-      model.revealed.subscribe()
-        ? revealed(model)
-        : h(
-            "button",
-            { type: "button", class: "button button--accent practice__reveal", onClick: model.reveal },
-            "Show translation",
-          ),
+    () => (model.revealed.subscribe() ? revealed(model) : h(RevealButton, { model })),
   );
 }
 
@@ -240,8 +337,9 @@ function Summary({ model }) {
       "ul",
       { class: "practice__results" },
       h("li", { class: "practice__result practice__result--known" }, h("strong", {}, () => r().KNOWN), "Knew it"),
-      h("li", { class: "practice__result practice__result--stay" }, h("strong", {}, () => r().STAY), "Almost"),
-      h("li", { class: "practice__result practice__result--reset" }, h("strong", {}, () => r().RESET), "Didn't know"),
+      h("li", { class: "practice__result practice__result--stay" }, h("strong", {}, () => r().STAY), "Left as is"),
+      h("li", { class: "practice__result practice__result--redo" }, h("strong", {}, () => r().REDO), "Redos"),
+      h("li", { class: "practice__result practice__result--reset" }, h("strong", {}, () => r().RESET), "Bumped down"),
     ),
     h("button", { type: "button", class: "button button--accent practice__again", onClick: model.back }, "Practice again"),
   );
