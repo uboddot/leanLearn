@@ -303,9 +303,20 @@ export function createPracticeModel(
   /** whether a session can hold word cards; the Word / Sentence toggle only matters for them */
   const practicesWords = () => source.subscribe() !== "phrases";
   /** 1-based number of the current card, for the progress bar */
-  const cardNumber = () => Math.min(index.subscribe() + 1, queue.subscribe().length);
-  const cardCount = () => queue.subscribe().length;
-  const progress = () => `${cardNumber()} / ${cardCount()}`;
+  /** how many different cards the session has; a redone card counts once */
+  const cardCount = () => new Set(queue.subscribe().map(keyOf)).size;
+  /**
+   * Where the session stands, for the progress: the cards not shown yet (todo), the redone ones still to come
+   * again (redo) and the answered ones (done), which add up to total. The current card counts as still to come.
+   * @returns {{todo: number, redo: number, done: number, total: number}}
+   */
+  const tally = () => {
+    const redone = redos.subscribe();
+    const upcoming = queue.subscribe().slice(index.subscribe()); // each card at most once: a redo moves it
+    const redo = upcoming.filter((item) => (redone[keyOf(item)] ?? 0) > 0).length;
+    const total = cardCount();
+    return { todo: upcoming.length - redo, redo, done: total - upcoming.length, total };
+  };
   /** "Level 1 · Unknown" for the running session, "" while choosing */
   const levelLabel = () => {
     const found = LEVELS.find((l) => l.level === level.subscribe());
@@ -530,9 +541,8 @@ export function createPracticeModel(
     practicesWords,
     countAt,
     countLabel,
-    cardNumber,
+    tally,
     cardCount,
-    progress,
     levelLabel,
     shownForms,
     load,

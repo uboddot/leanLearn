@@ -60,7 +60,7 @@ test("start practices only the words of the chosen level, shuffled", async () =>
   assert.deepEqual(shuffled.map((w) => w.id), ["1", "2"]);
   assert.equal(model.phase(), "practice");
   assert.equal(model.current().id, "2");
-  assert.equal(model.progress(), "1 / 2");
+  assert.deepEqual(model.tally(), { todo: 2, redo: 0, done: 0, total: 2 });
   assert.equal(model.revealed.peek(), false);
 });
 
@@ -163,7 +163,7 @@ test("redo puts the card at the end of the queue without telling the server", as
 
   assert.deepEqual(calls, []);
   assert.equal(model.current().id, "2");
-  assert.equal(model.progress(), "2 / 3");
+  assert.deepEqual(model.tally(), { todo: 1, redo: 1, done: 0, total: 2 });
   assert.equal(model.revealed.peek(), false);
   assert.equal(model.results.peek().REDO, 1);
 
@@ -200,7 +200,7 @@ test("bump down is offered only after four redos of the same card", async () => 
   model.reveal();
   await model.answer("RESET");
   assert.deepEqual(calls, [], "no bump down before the fourth redo");
-  assert.equal(model.cardCount(), 4);
+  assert.equal(model.tally().redo, 1, "one card, redone three times");
 
   await model.answer("REDO");
   assert.equal(model.canBumpDown(), true);
@@ -272,7 +272,7 @@ test("shuffleRest shuffles the cards still to come and shows the new current car
   assert.deepEqual(shuffles, [["2", "1"]]);
   assert.equal(model.current().id, "1");
   assert.equal(model.revealed.peek(), false);
-  assert.equal(model.progress(), "1 / 2");
+  assert.deepEqual(model.tally(), { todo: 2, redo: 0, done: 0, total: 2 });
 });
 
 test("shuffleRest keeps the cards already done and needs two cards to come", async () => {
@@ -284,7 +284,7 @@ test("shuffleRest keeps the cards already done and needs two cards to come", asy
 
   assert.deepEqual(shuffles, []);
   assert.equal(model.current().id, "1");
-  assert.equal(model.progress(), "2 / 2");
+  assert.deepEqual(model.tally(), { todo: 1, redo: 0, done: 1, total: 2 });
 });
 
 test("back returns to choosing, clear also drops the words", async () => {
@@ -480,18 +480,24 @@ test("levelLabel names the running level and is empty while choosing", async () 
   assert.equal(model.levelLabel(), "Level 3 · Familiar");
 });
 
-test("cardNumber and cardCount give the position for the progress bar", async () => {
+test("tally counts the cards to do, to redo and done, which add up to the session", async () => {
   const model = await loaded();
-  model.start(1);
-  assert.equal(model.cardNumber(), 1);
-  assert.equal(model.cardCount(), 2);
+  model.start(1); // 1, 2
+  assert.deepEqual(model.tally(), { todo: 2, redo: 0, done: 0, total: 2 });
+
   model.reveal();
-  await model.answer("KNOWN");
-  assert.equal(model.cardNumber(), 2);
+  await model.answer("REDO"); // 1 comes again
+  assert.deepEqual(model.tally(), { todo: 1, redo: 1, done: 0, total: 2 });
+  assert.equal(model.cardCount(), 2, "a redone card counts once");
+
   model.reveal();
-  await model.answer("KNOWN");
+  await model.answer("KNOWN"); // 2 done, 1 is the current card again
+  assert.deepEqual(model.tally(), { todo: 0, redo: 1, done: 1, total: 2 });
+
+  model.reveal();
+  await model.answer("STAY");
   assert.equal(model.phase(), "done");
-  assert.equal(model.cardNumber(), 2, "stays at the last card once done");
+  assert.deepEqual(model.tally(), { todo: 0, redo: 0, done: 2, total: 2 });
 });
 
 test("a requested level starts once the words are loaded", async () => {

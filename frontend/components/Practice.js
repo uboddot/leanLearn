@@ -18,6 +18,13 @@ const PROMPTS = [
   { mode: "sentence", label: "Sentence" },
 ];
 
+/** the counts of a running session, each with its own bar out of all its cards */
+const TALLY = [
+  { key: "todo", label: "To do" },
+  { key: "redo", label: "Redo" },
+  { key: "done", label: "Done" },
+];
+
 /** a group of buttons of which one is pressed, like Word / Sentence */
 const Toggle = ({ label, options, pressed, onPick }) =>
   h(
@@ -195,10 +202,21 @@ function Session({ model }) {
       ),
     ),
     h(
-      "div",
-      { class: "practice__progress" },
-      h("progress", { max: model.cardCount, value: model.cardNumber, "aria-label": "Cards done" }),
-      h("span", {}, model.progress),
+      "ul",
+      { class: "practice__progress", "aria-label": "Progress" },
+      TALLY.map(({ key, label }) =>
+        h(
+          "li",
+          { class: `practice__tally practice__tally--${key}` },
+          h("span", { class: "practice__tally-label" }, label),
+          h("strong", { class: "practice__tally-count" }, () => model.tally()[key]),
+          h("progress", {
+            max: () => Math.max(model.tally().total, 1),
+            value: () => model.tally()[key],
+            "aria-label": () => `${label}: ${model.tally()[key]} of ${model.tally().total}`,
+          }),
+        ),
+      ),
     ),
     () => {
       if (model.currentKind() === "word") return h(WordCard, { model });
