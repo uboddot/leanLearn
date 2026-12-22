@@ -11,6 +11,7 @@ import {
   sensesOf,
   translationTexts,
 } from "./dictionary.js";
+import { createGroupLimit } from "./GroupLimitModel.js";
 import { createLetterIndex } from "./LetterIndexModel.js";
 import { LEVELS } from "./PracticeModel.js";
 import { createExampleDraft } from "./ExampleDraftModel.js";
@@ -218,6 +219,8 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
   const groups = () => GROUPINGS[sort.subscribe()](matches(), now()).map(withHeadwords);
   /** the A–Z index beside the list, while it is grouped by letter */
   const letterIndex = createLetterIndex(groups, () => sort.subscribe() === "letter");
+  /** only the first words of a long group are shown until it is opened */
+  const groupLimit = createGroupLimit();
   /** all senses of a word, also those in other groups or not matching the search */
   const headwords = headwordsOf(() => vocis.subscribe());
   const { allSenses } = headwords;
@@ -229,7 +232,9 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
     return tagged ? "No words match your search and tags." : "No words match your search.";
   };
 
+  /** Loads the words when a page is opened; the list starts with its long groups closed. */
   async function load() {
+    groupLimit.clear();
     try {
       vocis.update(await service.getVocis());
       error.update(null);
@@ -366,6 +371,7 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
     expanded.update(new Set());
     sort.update(SORTS[0].sort);
     letterIndex.clear();
+    groupLimit.clear();
   }
 
   return {
@@ -424,6 +430,7 @@ export function createVociListModel(service, dictionary, now = () => new Date(),
     edit, // the word editor, see WordEditModel.js
     timeline, // words per level over time, see LevelTimelineModel.js; load it on the word list page
     letterIndex, // the A–Z index, see LetterIndexModel.js
+    groupLimit, // the first words of long groups, see GroupLimitModel.js
     clear,
   };
 }

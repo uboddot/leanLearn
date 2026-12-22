@@ -136,6 +136,18 @@
   }
 }
 
+/* shows the rest of a long group, or hides it again */
+.voci-list__show-all {
+  min-height: var(--tap);
+  padding: 0 var(--space-s);
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
 /* one word, like an entry in a dictionary: the headword, then its senses */
 .word-card {
   padding: var(--space-s) var(--space-m) var(--space-s) 0;
