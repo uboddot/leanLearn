@@ -18,50 +18,53 @@ const PROMPTS = [
   { mode: "sentence", label: "Sentence" },
 ];
 
-/** a count of the session as a bar out of all its cards; dir "rtl" fills it from the right */
-const TallyBar = ({ model, part, label, dir = "ltr" }) =>
+/** the parts of a session in the order the progress shows them, left to right */
+const TALLY = [
+  { part: "todo", label: "To do" },
+  { part: "redo", label: "Redo" },
+  { part: "done", label: "Done" },
+];
+
+/**
+ * One layer of the progress bar, out of all cards of the session; the layers lie on top of each other.
+ * dir "rtl" fills it from the right.
+ */
+const BarLayer = ({ model, part, value, dir = "ltr" }) =>
   h("progress", {
     class: `practice__bar practice__bar--${part}`,
     dir,
+    "aria-hidden": "true",
     max: () => Math.max(model.tally().total, 1),
-    value: () => model.tally()[part],
-    "aria-label": () => `${label}: ${model.tally()[part]} of ${model.tally().total}`,
+    value,
   });
 
-/** a label with its count, e.g. "To do 12" */
-const TallyCount = ({ model, part, label }) =>
-  h(
-    "span",
-    { class: `practice__tally-count practice__tally-count--${part}` },
-    label,
-    h("strong", {}, () => model.tally()[part]),
-  );
-
 /**
- * The progress of a running session: the cards still to come in one bar, those not shown yet filling it from
- * the left and the redone ones from the right; next to it the cards done, in a bar of their own.
+ * The progress of a running session: the counts, then one bar of all cards with those to do from the left,
+ * then the redone ones, then those done at the right end. As cards are done, their part grows and the others
+ * shrink. Each part is a layer filled from its end: done from the right, redo from the right under it.
  */
 const SessionProgress = ({ model }) =>
   h(
-    "ul",
-    { class: "practice__progress", "aria-label": "Progress" },
+    "div",
+    { class: "practice__progress" },
     h(
-      "li",
-      { class: "practice__tally practice__tally--open" },
-      h(TallyCount, { model, part: "todo", label: "To do" }),
-      h(TallyCount, { model, part: "redo", label: "Redo" }),
-      h(
-        "span",
-        { class: "practice__bars" },
-        h(TallyBar, { model, part: "todo", label: "To do" }),
-        h(TallyBar, { model, part: "redo", label: "Redo", dir: "rtl" }),
+      "ul",
+      { class: "practice__tally", "aria-label": "Progress" },
+      TALLY.map(({ part, label }) =>
+        h(
+          "li",
+          { class: `practice__tally-count practice__tally-count--${part}` },
+          label,
+          h("strong", {}, () => model.tally()[part]),
+        ),
       ),
     ),
     h(
-      "li",
-      { class: "practice__tally practice__tally--done" },
-      h(TallyCount, { model, part: "done", label: "Done" }),
-      h(TallyBar, { model, part: "done", label: "Done" }),
+      "div",
+      { class: "practice__bars" },
+      h(BarLayer, { model, part: "redo", dir: "rtl", value: () => model.tally().redo + model.tally().done }),
+      h(BarLayer, { model, part: "done", dir: "rtl", value: () => model.tally().done }),
+      h(BarLayer, { model, part: "todo", value: () => model.tally().todo }),
     ),
   );
 
