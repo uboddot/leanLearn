@@ -22,6 +22,16 @@ export const LEVELS = [
   { level: 4, label: "Well practiced" },
 ];
 
+/** after how many days an item of each level is due for repetition, counted from its last answer */
+const DAYS_UNTIL_DUE = { 1: 1, 2: 2, 3: 3, 4: 7 };
+
+/**
+ * The calendar day of a time in the local time zone, as a day number. Built from the local date, so the
+ * difference of two days is whole also when the clocks change in between.
+ * @param {Date} date
+ */
+const localDay = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+
 const NO_RESULTS = { KNOWN: 0, STAY: 0, RESET: 0, REDO: 0 };
 
 /** after this many redos of one card in a session, the card can also be bumped down */
@@ -95,6 +105,8 @@ export function highlight(sentence, word) {
  * lines of a phrase; revealed, their translations. A scene card is a role play with its own SceneModel; after its
  * last turn the card counts as revealed, and the answer sets the level of the whole scene.
  *
+ * Instead of a level, the recommended session practices every item that is due today, of all levels, see isDue.
+ *
  * The answers to a revealed card: "KNOWN" moves it up a level, "STAY" leaves its level as is, "REDO" changes nothing
  * on the server and puts the card back at the end of the queue, so it comes again. After REDOS_TO_BUMP_DOWN redos
  * of a card, "RESET" can bump it down to level 1. The cards still to come can be shuffled at any time; the first
@@ -117,6 +129,7 @@ export function highlight(sentence, word) {
  *   practicePhrase: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
  * }} [phraseService] for the phrases; without it only words are practiced
  * @param {number} pressDelay ms between a key choosing an answer and giving it, so its button can show it; for tests
+ * @param {() => Date} now the current time, decides what is due; injectable for tests
  */
 export function createPracticeModel(
   service,
@@ -126,13 +139,15 @@ export function createPracticeModel(
   ai,
   phraseService,
   pressDelay = PRESS_FEEDBACK_MS,
+  now = () => new Date(),
 ) {
   const words = new State([]); // all words of the user, kind "word", for the counts per level and the other senses
   const phrases = new State([]); // all phrases and scenes of the user, kind "phrase"
   const source = new State("words"); // what a session practices: "words" | "phrases" | "both"; kept between sessions
   const tag = new State(null); // only items with this tag are practiced, null for all; kept between sessions
   const size = new State(DEFAULT_SIZE); // how many cards a session has at most; kept between sessions
-  const level = new State(null); // the level being practiced, null while choosing
+  const level = new State(null); // the level being practiced, null while choosing or in a recommended session
+  const recommended = new State(false); // whether the recommended session is running, or its summary shows
   const queue = new State([]); // the items of the running session, words and phrases mixed
   const index = new State(0);
   const revealed = new State(false);
@@ -174,7 +189,7 @@ export function createPracticeModel(
 
   /** "choose" | "practice" | "done" */
   const phase = () => {
-    if (level.subscribe() === null) return "choose";
+    if (!recommended.subscribe() && level.subscribe() === null) return "choose";
     return index.subscribe() < queue.subscribe().length ? "practice" : "done";
   };
   const current = () => queue.subscribe()[index.subscribe()] ?? null;
@@ -333,11 +348,29 @@ export function createPracticeModel(
     const total = cardCount();
     return { todo: upcoming.length - redo, redo, done: total - upcoming.length, total };
   };
-  /** "Level 1 · Unknown" for the running session, "" while choosing */
+  /** whether an item is due: enough calendar days have passed since its last answer; it stays due until answered */
+  const isDue = (item) =>
+    localDay(now()) - localDay(new Date(item.levelChangedAt)) >= DAYS_UNTIL_DUE[item.level];
+  /** the due items of the chosen source with the chosen tag. read is "peek" or "subscribe" */
+  const dueItems = (read) => itemsOf(source[read](), read).filter(isDue);
+  const hasRecommended = () => dueItems("subscribe").length > 0;
+  /** what is due per level, "10 level 1 · 4 level 2", or "Nothing due today" */
+  const recommendedLabel = () => {
+    const due = dueItems("subscribe");
+    const parts = LEVELS.map(({ level: lvl }) => ({ lvl, count: atLevel(due, lvl).length }))
+      .filter(({ count }) => count > 0)
+      .map(({ lvl, count }) => `${count} level ${lvl}`);
+    return parts.length > 0 ? parts.join(" · ") : "Nothing due today";
+  };
+  /** "Level 1 · Unknown" or "Recommended" for the running session, "" while choosing */
   const levelLabel = () => {
+    if (recommended.subscribe()) return "Recommended";
     const found = LEVELS.find((l) => l.level === level.subscribe());
     return found ? `Level ${found.level} · ${found.label}` : "";
   };
+  /** the title of the summary after a session */
+  const doneTitle = () =>
+    recommended.subscribe() ? "Done with today's recommendations!" : `Done with level ${level.subscribe()}!`;
   let requested = null; // a level to start once the words are loaded, see request()
 
   /** {voci, forms, translation} of the shown forms or null; the translation is null until revealed */
@@ -423,13 +456,26 @@ export function createPracticeModel(
     const selected = atLevel(itemsOf(source.peek(), "peek"), lvl);
     if (selected.length === 0) return;
     // shuffled before it is cut, so a larger level gives a random pick each session
-    queue.update(shuffle(selected).slice(0, size.peek()));
+    begin(shuffle(selected).slice(0, size.peek()));
+    level.update(lvl);
+  }
+
+  /** Practices all items that are due, of every level; the session size does not cut them. */
+  function startRecommended() {
+    const due = dueItems("peek");
+    if (due.length === 0) return;
+    begin(shuffle(due));
+    recommended.update(true);
+  }
+
+  /** a fresh session with these cards; the caller then sets what is practiced, which shows it */
+  function begin(cards) {
+    queue.update(cards);
     redos.update({});
     autoShuffled = false;
     results.update(NO_RESULTS);
     error.update(null);
     showCard(0);
-    level.update(lvl);
   }
 
   function reveal() {
@@ -513,6 +559,7 @@ export function createPracticeModel(
     clearTimeout(pressTimer); // a key press about to answer is dropped
     pressed.update(null);
     level.update(null);
+    recommended.update(false);
     queue.update([]);
     redos.update({});
     index.update(0);
@@ -593,10 +640,14 @@ export function createPracticeModel(
     tally,
     cardCount,
     levelLabel,
+    hasRecommended,
+    recommendedLabel,
+    doneTitle,
     shownForms,
     load,
     request,
     start,
+    startRecommended,
     reveal,
     answer,
     press,

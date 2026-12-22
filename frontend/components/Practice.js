@@ -106,7 +106,7 @@ function ChooseLevel({ model }) {
         }),
         h(
           "label",
-          { class: "practice__size", title: "How many cards a session has at most" },
+          { class: "practice__size", title: "How many cards a level session has at most" },
           h("span", {}, "Cards"),
           h("input", {
             type: "number",
@@ -132,6 +132,21 @@ function ChooseLevel({ model }) {
     h(
       "ul",
       { class: "practice__levels" },
+      h(
+        "li",
+        {},
+        h(
+          "button",
+          {
+            type: "button",
+            class: "practice__level practice__level--recommended",
+            disabled: () => !model.hasRecommended(),
+            onClick: model.startRecommended,
+          },
+          h("span", { class: "practice__level-name" }, "Practice recommended"),
+          h("span", { class: "practice__count" }, model.recommendedLabel),
+        ),
+      ),
       LEVELS.map(({ level, label }) =>
         h(
           "li",
@@ -331,7 +346,7 @@ function Summary({ model }) {
   return h(
     "div",
     { class: "practice__card practice__summary" },
-    h("h2", { class: "practice__summary-title" }, "Done with level ", model.level, "!"),
+    h("h2", { class: "practice__summary-title" }, model.doneTitle),
     h("p", { class: "practice__lead" }, "Here is how it went."),
     h(
       "ul",

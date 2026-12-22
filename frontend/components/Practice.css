@@ -119,6 +119,23 @@
   font-size: 0.95rem;
 }
 
+/* the cards due today: the summary goes below the title */
+.practice__level--recommended {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-xs);
+}
+
+.practice__level--recommended .practice__level-name {
+  flex-grow: 0;
+}
+
+.practice__level--recommended:not(:disabled) {
+  border-color: var(--color-accent);
+  background-color: var(--color-secondary);
+}
+
 /* a session: head, progress and the card */
 .practice__session {
   display: flex;
