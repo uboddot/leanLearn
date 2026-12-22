@@ -8,7 +8,8 @@
  *   createdAt: string,
  *   tags: string[],
  * }} Phrase a sentence with its translation, or a scene: a short dialogue practised as one unit. level 1
- *   (unknown) ... 4 (well practiced), levelChangedAt and createdAt are ISO timestamps. lines are in the order
+ *   (unknown) ... 4 (well practiced), levelChangedAt and createdAt are ISO timestamps: when
+ *   the phrase was last answered in practice, or added, and when it was added. lines are in the order
  *   they are said, never empty; a plain phrase has one line and no title. tags are topics such as "food",
  *   lowercase and sorted, possibly none
  * @typedef {{speaker: string | null, text: string, translation: string}} PhraseLine speaker is who says the

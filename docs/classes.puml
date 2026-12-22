@@ -89,7 +89,7 @@ package services {
   }
   class LevelService <<Service>> {
     +recordFirst(Practicable, at)
-    +practice(Practicable, PracticeResult) : boolean
+    +practice(Practicable, PracticeResult) : void
   }
   interface DictionaryService {
     +lookup(lang, word, guessingUserId) : List<DictionaryEntryDTO>

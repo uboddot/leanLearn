@@ -87,6 +87,66 @@ const Toggle = ({ label, options, pressed, onPick }) =>
     ),
   );
 
+/** practicing by tags: which tags, how many cards or all, and the start */
+const ChooseTags = ({ model }) =>
+  h(
+    "li",
+    { class: "practice__tags" },
+    h(
+      "div",
+      { class: "practice__tags-head" },
+      h("h2", { class: "practice__tags-title" }, "Practice by tags"),
+      h("span", { class: "practice__count" }, model.pickedLabel),
+    ),
+    h(TagFilter, {
+      label: "Tags to practice",
+      options: () => model.pickableTags().map((name) => ({ value: name, label: name })),
+      isSelected: model.isPicked,
+      onToggle: model.togglePicked,
+    }),
+    h(
+      "div",
+      { class: "practice__tags-start" },
+      h(
+        "label",
+        { class: "practice__size", title: "How many cards a session by tags has at most" },
+        h("span", {}, "Cards"),
+        h("input", {
+          type: "number",
+          min: 1,
+          step: 1,
+          inputmode: "numeric",
+          placeholder: "All",
+          value: () => model.tagSize.subscribe() ?? "",
+          onChange: (e) => {
+            model.setTagSize(e.target.value);
+            e.target.value = model.tagSize.peek() ?? ""; // shows the number in use, also after an invalid entry
+          },
+        }),
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "tag-chip tag-chip--toggle tag-chip--all",
+          "aria-pressed": () => String(model.tagSize.subscribe() === null),
+          onClick: () => model.setTagSize(null),
+        },
+        "All",
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "button button--accent practice__tags-button",
+          disabled: () => !model.canPracticeTags(),
+          onClick: model.startTags,
+        },
+        "Start",
+      ),
+    ),
+  );
+
 function ChooseLevel({ model }) {
   return h(
     "div",
@@ -106,7 +166,7 @@ function ChooseLevel({ model }) {
         }),
         h(
           "label",
-          { class: "practice__size", title: "How many cards a session has at most" },
+          { class: "practice__size", title: "How many cards a level session has at most" },
           h("span", {}, "Cards"),
           h("input", {
             type: "number",
@@ -132,6 +192,23 @@ function ChooseLevel({ model }) {
     h(
       "ul",
       { class: "practice__levels" },
+      h(
+        "li",
+        {},
+        h(
+          "button",
+          {
+            type: "button",
+            class: "practice__level practice__level--recommended",
+            disabled: () => !model.hasRecommended(),
+            onClick: model.startRecommended,
+          },
+          h("span", { class: "practice__level-name" }, "Practice recommended"),
+          h("span", { class: "practice__count" }, model.recommendedLabel),
+        ),
+      ),
+      // only once the user has tags
+      () => model.pickableTags().length > 0 && h(ChooseTags, { model }),
       LEVELS.map(({ level, label }) =>
         h(
           "li",
@@ -331,7 +408,7 @@ function Summary({ model }) {
   return h(
     "div",
     { class: "practice__card practice__summary" },
-    h("h2", { class: "practice__summary-title" }, "Done with level ", model.level, "!"),
+    h("h2", { class: "practice__summary-title" }, model.doneTitle),
     h("p", { class: "practice__lead" }, "Here is how it went."),
     h(
       "ul",

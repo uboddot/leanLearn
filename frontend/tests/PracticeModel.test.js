@@ -1308,3 +1308,241 @@ test("back drops a key press that is about to answer", async () => {
   assert.deepEqual(calls, []);
   assert.equal(model.pressed.peek(), null);
 });
+
+/** a local time in December 2026, as the ISO timestamp the server sends */
+const december = (day, hour = 12, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString();
+
+const dueWord = (id, level, levelChangedAt, tags = []) => ({
+  id,
+  original: `sana${id}`,
+  translations: [{ text: `word${id}` }],
+  level,
+  levelChangedAt,
+  tags,
+});
+
+/** a model at a local time; an answer applies the level rules and stamps that time, like the backend */
+async function recommending(vocis, { now = new Date(2026, 11, 22, 9), saved = [], shuffle = keepOrder } = {}) {
+  const practice = (items) => async (id, result) => {
+    const item = items.find((i) => i.id === id);
+    const level = { KNOWN: Math.min(item.level + 1, 4), STAY: item.level, RESET: 1 }[result];
+    return { ...item, level, levelChangedAt: now.toISOString() };
+  };
+  const model = createPracticeModel(
+    { getVocis: async () => vocis, practiceVoci: practice(vocis) },
+    {},
+    shuffle,
+    () => 0,
+    undefined,
+    { getPhrases: async () => saved, practicePhrase: practice(saved) },
+    0,
+    () => now,
+  );
+  await model.load();
+  return model;
+}
+
+for (const [level, days] of [[1, 1], [2, 2], [3, 3], [4, 7]]) {
+  test(`a level ${level} item is due ${days} calendar day(s) after its last answer and stays due`, async () => {
+    const vocis = [dueWord("1", level, december(1, 20))];
+    const at = async (...time) => (await recommending(vocis, { now: new Date(2026, 11, ...time) })).hasRecommended();
+
+    assert.equal(await at(1 + days - 1, 23, 59), false, "the day before");
+    assert.equal(await at(1 + days, 0, 0), true, "from midnight, although answered in the evening");
+    assert.equal(await at(1 + days + 14, 12), true, "overdue");
+  });
+}
+
+test("days are counted right when the clocks change in between", async () => {
+  const zone = process.env.TZ;
+  process.env.TZ = "Europe/Helsinki"; // changes on 29 March and 25 October 2026
+  try {
+    for (const [month, day] of [[2, 28], [9, 24]]) {
+      const vocis = [dueWord("1", 2, new Date(2026, month, day, 23, 30).toISOString())];
+      const before = await recommending(vocis, { now: new Date(2026, month, day + 1, 23, 59) });
+      assert.equal(before.hasRecommended(), false);
+      const due = await recommending(vocis, { now: new Date(2026, month, day + 2, 0, 0) });
+      assert.equal(due.hasRecommended(), true);
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
+});
+
+test("the recommendation sums up what is due per level, without levels that have nothing due", async () => {
+  const model = await recommending([
+    dueWord("1", 1, december(21)),
+    dueWord("2", 1, december(20)),
+    dueWord("3", 1, december(22, 8)), // today
+    dueWord("4", 2, december(21)), // due tomorrow
+    dueWord("5", 4, december(15)),
+  ]);
+  assert.equal(model.recommendedLabel(), "2 level 1 · 1 level 4");
+});
+
+test("with nothing due the recommendation says so and does not start", async () => {
+  const model = await recommending([dueWord("1", 1, december(22, 8))]);
+  assert.equal(model.hasRecommended(), false);
+  assert.equal(model.recommendedLabel(), "Nothing due today");
+
+  model.startRecommended();
+
+  assert.equal(model.phase(), "choose");
+});
+
+test("the recommendation follows the source and the tag", async () => {
+  const phrase = { ...phrases[0], levelChangedAt: december(1), tags: ["food"] };
+  const model = await recommending(
+    [dueWord("1", 1, december(1), ["food"]), dueWord("2", 2, december(1))],
+    { saved: [phrase] },
+  );
+  assert.equal(model.recommendedLabel(), "1 level 1 · 1 level 2");
+  model.setSource("both");
+  assert.equal(model.recommendedLabel(), "2 level 1 · 1 level 2");
+  model.setTag("food");
+  assert.equal(model.recommendedLabel(), "2 level 1");
+  model.setSource("phrases");
+  assert.equal(model.recommendedLabel(), "1 level 1");
+
+  model.startRecommended();
+  assert.equal(model.cardCount(), 1);
+  assert.equal(model.currentPhrase().id, "p1");
+});
+
+test("a recommended session shuffles all due items of every level together, whatever the size", async () => {
+  const model = await recommending(
+    [
+      dueWord("1", 1, december(1)),
+      dueWord("2", 2, december(1)),
+      dueWord("3", 3, december(22, 8)),
+      dueWord("4", 4, december(1)),
+    ],
+    { shuffle: (items) => [...items].reverse() },
+  );
+  model.setSize(1);
+
+  model.startRecommended();
+
+  assert.equal(model.phase(), "practice");
+  assert.equal(model.levelLabel(), "Recommended");
+  assert.equal(model.cardCount(), 3);
+  const seen = [];
+  while (model.phase() === "practice") {
+    seen.push(model.current().id);
+    await answerCard(model, "KNOWN");
+  }
+  assert.deepEqual(seen, ["4", "2", "1"]);
+  assert.equal(model.doneTitle(), "Done with today's recommendations!");
+
+  model.back();
+  assert.equal(model.phase(), "choose");
+  assert.equal(model.levelLabel(), "");
+  assert.equal(model.hasRecommended(), false);
+});
+
+test("after Stop only unanswered items are recommended; left as is counts as answered, redo does not", async () => {
+  const model = await recommending([
+    dueWord("1", 1, december(1)),
+    dueWord("2", 2, december(1)),
+    dueWord("3", 3, december(1)),
+  ]);
+  model.startRecommended();
+  await answerCard(model, "STAY"); // 1
+  await answerCard(model, "REDO"); // 2
+
+  model.back();
+
+  assert.equal(model.recommendedLabel(), "1 level 2 · 1 level 3");
+});
+
+test("a level session after a recommended one has the level's cards and labels", async () => {
+  const model = await recommending([dueWord("1", 1, december(1)), dueWord("2", 2, december(22, 8))]);
+  model.startRecommended();
+  model.back();
+
+  model.start(2);
+
+  assert.equal(model.current().id, "2");
+  assert.equal(model.levelLabel(), "Level 2 · Learning");
+  await answerCard(model, "STAY");
+  assert.equal(model.doneTitle(), "Done with level 2!");
+});
+
+test("by tags: any of the picked tags counts, of every level and the chosen source", async () => {
+  const model = await withTags();
+  assert.deepEqual(model.pickableTags(), ["dairy", "food", "work"]);
+  assert.equal(model.pickedLabel(), "Choose one or more tags");
+  assert.equal(model.canPracticeTags(), false);
+
+  model.togglePicked("dairy");
+  assert.equal(model.isPicked("dairy"), true);
+  assert.equal(model.pickedLabel(), "1 word");
+  model.togglePicked("food"); // word 3 has both tags and counts once
+  model.togglePicked("work");
+  assert.equal(model.pickedLabel(), "3 words");
+  model.setSource("both");
+  assert.equal(model.pickedLabel(), "3 words · 1 phrase");
+  model.setSource("phrases");
+  model.togglePicked("food");
+  assert.equal(model.pickedLabel(), "0 phrases");
+  assert.equal(model.canPracticeTags(), false);
+});
+
+test("by tags: a session has items of all levels, whatever tag the levels are limited to", async () => {
+  const model = await withTags();
+  model.setTag("work");
+  model.togglePicked("food");
+  model.togglePicked("dairy");
+
+  model.startTags();
+
+  assert.equal(model.phase(), "practice");
+  assert.equal(model.cardCount(), 2);
+  assert.equal(model.current().id, "1");
+  assert.equal(model.levelLabel(), "#food, #dairy");
+  assert.equal(model.doneTitle(), "Done with #food, #dairy!");
+
+  model.back();
+  assert.equal(model.phase(), "choose");
+  assert.equal(model.isPicked("food"), true, "kept for the next session");
+  model.start(1);
+  assert.equal(model.levelLabel(), "Level 1 · Unknown");
+});
+
+test("by tags: the number of cards cuts the shuffled items, all takes every one", async () => {
+  const vocis = Array.from({ length: 25 }, (_, i) => dueWord(String(i), 1, december(1), ["food"]));
+  const model = await recommending(vocis, { shuffle: (items) => [...items].reverse() });
+  model.togglePicked("food");
+
+  model.startTags();
+  assert.equal(model.cardCount(), 20, "the default");
+  model.back();
+
+  model.setTagSize("2");
+  model.startTags();
+  assert.equal(model.cardCount(), 2);
+  assert.equal(model.current().id, "24", "shuffled before the cut");
+  model.back();
+
+  for (const all of [null, "", "0", "abc"]) {
+    model.setTagSize("2");
+    model.setTagSize(all);
+    assert.equal(model.tagSize.peek(), null, `${all}`);
+  }
+  model.startTags();
+  assert.equal(model.cardCount(), 25);
+  assert.equal(model.size.peek(), 20, "the size of level sessions is its own");
+});
+
+test("by tags: nothing starts without a match, clear drops the picked tags and the number", async () => {
+  const model = await withTags();
+  model.startTags();
+  assert.equal(model.phase(), "choose");
+
+  model.togglePicked("food");
+  model.setTagSize(3);
+  model.clear();
+  assert.equal(model.isPicked("food"), false);
+  assert.equal(model.tagSize.peek(), 20);
+});

@@ -104,8 +104,8 @@ public class PhraseController {
     @PostMapping("/{id}/practice")
     @Operation(summary = "Answer a practiced phrase",
             description = "Applies to the phrase as a whole, also to every line of a scene. KNOWN moves it up one "
-                    + "level (at most 4), STAY keeps its level, RESET puts it back to level 1. KNOWN and RESET also "
-                    + "set levelChangedAt to now.")
+                    + "level (at most 4), STAY keeps its level, RESET puts it back to level 1. Each answer "
+                    + "sets levelChangedAt to now.")
     @ApiResponse(responseCode = "200", description = "The phrase with its new level",
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = PhraseDTO.class)))

@@ -224,14 +224,14 @@ class PhraseServiceTest {
     }
 
     @Test
-    void stayKeepsLevelAndTimeAndSavesNothing() {
-        phraseAtLevel(3);
+    void stayKeepsLevelStampsTimeAndSavesWithoutRecording() {
+        Phrase phrase = phraseAtLevel(3);
 
         PhraseDTO practiced = phraseService.practice("u1", "1", PracticeResult.STAY);
 
         assertEquals(3, practiced.level());
-        assertEquals(LONG_AGO, practiced.levelChangedAt());
-        verify(phraseRepository, never()).save(any());
+        assertTrue(practiced.levelChangedAt().isAfter(LONG_AGO));
+        verify(phraseRepository).save(phrase);
         verify(levelChangeRepository, never()).save(any());
     }
 }
