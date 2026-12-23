@@ -19,7 +19,8 @@
   font-size: 1.25rem;
 }
 
-.levels-off-dialog__text {
-  margin: var(--space-s) 0 var(--space-m);
+/* the dialog sits in .practice, whose paragraphs have no margin */
+.levels-off-dialog .levels-off-dialog__text {
+  margin: var(--space-s) 0 1.5rem;
   color: var(--color-text-muted);
 }
