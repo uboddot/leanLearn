@@ -1,6 +1,6 @@
 ---
 name: start-feature
-description: Build a feature or bug fix in its own worktree, start its stack and stop for review. Finish later with /finish-feature.
+description: Plan a feature or bug fix in plan mode and, once the user approves, build it in its own worktree, start its stack and stop for review. Finish later with /finish-feature.
 argument-hint: <feature or bug description>
 disable-model-invocation: true
 allowed-tools:
@@ -24,6 +24,11 @@ allowed-tools:
 Task: $ARGUMENTS
 
 Build this task in an isolated worktree and stop for the user's review. Don't merge. The user typing `/start-feature` is the instruction to use a worktree.
+
+0. **Plan.** Skip this if an approved plan for the task is already in the conversation.
+   - Call `EnterPlanMode`, explore the code and ask the user about open questions.
+   - Start the plan with: "Execute via `.claude/skills/start-feature/SKILL.md`, steps 1–4: worktree, implement, start stack, hand off."
+   - Call `ExitPlanMode`. Approval is the handoff: continue with step 1. Until then, create no worktree and edit nothing.
 
 1. **Isolate.** Derive a short kebab-case name from the task (e.g. `fix-empty-word-crash`, `add-word-search`). Call `EnterWorktree` with that name. The `WorktreeCreate` hook creates `feature/<name>` from `dev`, and the post-checkout hook writes a `.env` with free dev ports.
 
