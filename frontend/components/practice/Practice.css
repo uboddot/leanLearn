@@ -294,10 +294,33 @@
   gap: var(--space-m);
 }
 
+/* a button that opens the overview of its cards; the margin keeps the text in line with the bar */
 .practice__tally-count {
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-xs);
+  min-height: var(--tap);
+  margin: 0 calc(-1 * var(--space-s));
+  padding: var(--space-s);
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.practice__tally-count:not(:disabled):hover {
+  background-color: var(--color-secondary);
+}
+
+.practice__tally-count:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.practice__tally-count:disabled {
+  cursor: default;
 }
 
 /* a dot in the color of its part of the bar */
@@ -316,7 +339,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.practice__tally-count--done {
+.practice__tally-item--done {
   justify-self: end;
 }
 
