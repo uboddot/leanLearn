@@ -8,7 +8,7 @@ A map of the Claude Code setup in this repo. Rules and conventions live in `CLAU
 
 | Skill | What it does | What it calls |
 |-------|--------------|---------------|
-| `/start-feature <task>` | Builds the task in its own worktree, starts that worktree's stack and stops for review | `EnterWorktree`, which runs the `WorktreeCreate` hook |
+| `/start-feature <task>` | Plans the task in plan mode and, once the plan is approved, builds it in its own worktree, starts that worktree's stack and stops for review | `EnterPlanMode`/`ExitPlanMode`, then `EnterWorktree`, which runs the `WorktreeCreate` hook |
 | `/finish-feature [name]` | Commits leftovers, updates the READMEs and checks the `docs/*.puml` diagrams against the diff, rebases on `dev`, runs the tests, merges into `dev` with one `--no-ff` merge commit per feature, removes the stack, worktree and branch | Starts a fresh agent for a security review when the diff is security-relevant |
 | `/autopilot <task>` | start-feature + finish-feature in one go, without review (runs in a fork) | start-feature steps 1–2, then finish-feature steps 2–7. Stops before merging if a hard-stop case comes up |
 | `/ask <question>` | Answers a question directly | Read-only: Read/Grep/Glob and read-only git commands |
@@ -31,4 +31,4 @@ A map of the Claude Code setup in this repo. Rules and conventions live in `CLAU
 ## Typical flow
 
 - A lead session on `dev` hands small tasks to background agents or `/autopilot`.
-- A bigger feature gets its own session: `/start-feature`, then review in the browser, then `/finish-feature`.
+- A bigger feature gets its own session: `/start-feature`, approve the plan, then review in the browser, then `/finish-feature`.
