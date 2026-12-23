@@ -44,6 +44,13 @@ export const SOURCES = [
   { source: "both", label: "Both" },
 ];
 
+/** which language a card shows first, the other one is asked; kept between sessions */
+export const DIRECTIONS = [
+  { direction: "finnish", label: "Finnish first" },
+  { direction: "translation", label: "Translation first" },
+  { direction: "mixed", label: "Mixed" },
+];
+
 /**
  * the arrow key of each answer, for practicing without the mouse; "RESET" has none. "KNOWN" and "DONE" share one,
  * as a card never offers both
@@ -117,6 +124,10 @@ export function highlight(sentence, word) {
  * Instead of a level, the recommended session practices every item that is due today, of all levels, see isDue, and
  * a session by tags the items with any of the picked tags, of all levels, up to a number of its own or all of them.
  *
+ * The direction says which language a card shows first: Finnish, the translation, or a random one per card, which
+ * the card keeps for the session. A translation-first card shows nothing that gives the Finnish away until it is
+ * revealed. A scene, which asks both ways already, and a word without translation are never translation-first.
+ *
  * The answers to a revealed card: "KNOWN" moves it up a level, "STAY" leaves its level as is, "REDO" changes nothing
  * on the server and puts the card back at the end of the queue, so it comes again. After REDOS_TO_BUMP_DOWN redos
  * of a card, "RESET" can bump it down to level 1. The cards still to come can be shuffled at any time; the first
@@ -160,6 +171,7 @@ export function createPracticeModel(
   const words = new State([]); // all words of the user, kind "word", for the counts per level and the other senses
   const phrases = new State([]); // all phrases and scenes of the user, kind "phrase"
   const source = new State("words"); // what a session practices: "words" | "phrases" | "both"; kept between sessions
+  const direction = new State("finnish"); // "finnish" | "translation" | "mixed", see DIRECTIONS; kept between sessions
   const tag = new State(null); // only items with this tag are practiced, null for all; kept between sessions
   const size = new State(DEFAULT_SIZE); // how many cards a session has at most; kept between sessions
   const level = new State(null); // the level being practiced, null while choosing or in a session of all levels
@@ -169,6 +181,7 @@ export function createPracticeModel(
   const progression = new State(true); // whether answers change levels; off for one session at most, see back()
   const levelsOffNotice = new State(false); // whether a session without progression waits for the user to see that
   const queue = new State([]); // the items of the running session, words and phrases mixed
+  const translationFirst = new State(new Set()); // the cards of the session that ask for the Finnish, by keyOf(item)
   const index = new State(0);
   const revealed = new State(false);
   const allTranslations = new State(false); // whether the revealed card shows all translations; new per card
@@ -244,6 +257,14 @@ export function createPracticeModel(
   const currentIsScene = () => (currentPhrase() ? isScene(currentPhrase()) : false);
   /** the role play of the current scene card, null for a word or plain phrase */
   const currentScene = () => scene.subscribe();
+  /** whether the current card shows the translation and asks for the Finnish, instead of the other way round */
+  const asksFinnish = () => {
+    const item = current();
+    if (!item || !translationFirst.subscribe().has(keyOf(item))) return false;
+    return item.kind === "word" ? mainTranslation(item) !== "" : !isScene(item);
+  };
+  /** whether the current card may show Finnish: always, unless it asks for it and is not revealed yet */
+  const showsFinnish = () => !asksFinnish() || revealed.subscribe();
   /** all senses of the current word, the current one included, in their order */
   const currentSenses = () => (currentWord() ? sensesOf(words.subscribe(), currentWord().original) : []);
   /** "sense 2 of 2", which meaning of its word an item is; "" for a word with one sense */
@@ -251,15 +272,19 @@ export function createPracticeModel(
     const count = sensesOf(words.subscribe(), word.original).length;
     return count > 1 ? `sense ${senseNumber(words.subscribe(), word)} of ${count}` : "";
   };
-  /** the sense of the current word before the reveal, so the user knows which meaning is asked, see senseLabelOf */
-  const currentSenseLabel = () => (currentWord() ? senseLabelOf(currentWord()) : "");
+  /**
+   * the sense of the current word before the reveal, so the user knows which meaning is asked, see senseLabelOf;
+   * "" on a card that shows the meaning and asks for the word
+   */
+  const currentSenseLabel = () => (currentWord() && !asksFinnish() ? senseLabelOf(currentWord()) : "");
   /**
    * Which meaning a card of a word with several senses asks for, as the sense's first example sentence with
    * the word in bold: `as in "Aurinko paistaa."`. Null for a word with one sense, a sense without examples
-   * (then the card says "sense 2 of 2") or a card that shows a sentence already.
+   * (then the card says "sense 2 of 2") or a card that shows a sentence already or asks for the word.
    * @returns {{text: string, bold: boolean}[] | null}
    */
   const currentSenseExample = () => {
+    if (asksFinnish()) return null;
     const example = currentExamples()[0];
     if (currentSenses().length < 2 || !example || cardSentence()) return null;
     return highlight(example, currentWord().original);
@@ -274,18 +299,21 @@ export function createPracticeModel(
   const currentExamples = () => currentWord()?.examples ?? [];
   /**
    * The sentence shown instead of the word, split into parts with the word in bold; null when the card
-   * shows the word, also for a word without sentences. Stays the same for a card, also after an edit.
+   * shows the word, also for a word without sentences, or asks for it. Stays the same for a card, also after an edit.
    * @returns {{text: string, bold: boolean}[] | null}
    */
   const cardSentence = () => {
     const examples = currentExamples();
-    if (prompt.subscribe() !== "sentence" || examples.length === 0) return null;
+    if (prompt.subscribe() !== "sentence" || examples.length === 0 || asksFinnish()) return null;
     const sentence = examples[Math.floor(sentencePick.subscribe() * examples.length)];
     return highlight(sentence, currentWord().original);
   };
-  /** in sentence mode, the current word has no sentence to show */
+  /** in sentence mode, the current word has no sentence to show; not on a card that asks for the word */
   const noSentence = () =>
-    currentWord() !== null && prompt.subscribe() === "sentence" && currentExamples().length === 0;
+    currentWord() !== null &&
+    prompt.subscribe() === "sentence" &&
+    currentExamples().length === 0 &&
+    !asksFinnish();
 
   /** the first translation of the current word, shown large once revealed */
   const currentTranslation = () => (currentWord() ? mainTranslation(currentWord()) : "");
@@ -314,6 +342,10 @@ export function createPracticeModel(
   /** @param {"words" | "phrases" | "both"} chosen */
   function setSource(chosen) {
     source.update(chosen);
+  }
+  /** @param {"finnish" | "translation" | "mixed"} chosen for the next session */
+  function setDirection(chosen) {
+    direction.update(chosen);
   }
   /**
    * Sets how many cards a session has at most: a whole number of at least 1. Anything else, an empty field
@@ -407,8 +439,10 @@ export function createPracticeModel(
       .subscribe()
       .map((name) => `#${name}`)
       .join(", ");
-  /** whether a session can hold word cards; the Word / Sentence toggle only matters for them */
+  /** whether a session can hold word cards */
   const practicesWords = () => source.subscribe() !== "phrases";
+  /** whether the Word / Sentence toggle matters: only for word cards that show Finnish first */
+  const choosesPrompt = () => practicesWords() && direction.subscribe() !== "translation";
   /** 1-based number of the current card, for the progress bar */
   /** how many different cards the session has; a redone card counts once */
   const cardCount = () => new Set(queue.subscribe().map(keyOf)).size;
@@ -563,8 +597,9 @@ export function createPracticeModel(
     overviewOpened.update(opened.includes(key) ? opened.filter((other) => other !== key) : [...opened, key]);
   }
 
-  /** shows the forms of the current word; resolves once they are loaded */
+  /** shows the forms of the current word, unless they would give it away; resolves once they are loaded */
   async function showForms() {
+    if (!showsFinnish()) return;
     const word = peekCurrent();
     if (word?.kind === "word") await forms.show(word);
   }
@@ -621,8 +656,13 @@ export function createPracticeModel(
     mixed.update("tags");
   }
 
+  /** whether a card of the next session shows its translation first; random for each card when mixed */
+  const drawsTranslationFirst = () =>
+    direction.peek() === "mixed" ? random() < 0.5 : direction.peek() === "translation";
+
   /** a fresh session with these cards; the caller then sets what is practiced, which shows it */
   function begin(cards) {
+    translationFirst.update(new Set(cards.filter(drawsTranslationFirst).map(keyOf)));
     queue.update(cards);
     redos.update({});
     autoShuffled = false;
@@ -725,6 +765,7 @@ export function createPracticeModel(
     level.update(null);
     mixed.update(null);
     queue.update([]);
+    translationFirst.update(new Set());
     redos.update({});
     index.update(0);
     revealed.update(false);
@@ -752,6 +793,7 @@ export function createPracticeModel(
     results.update(NO_RESULTS);
     prompt.update("word");
     source.update("words");
+    direction.update("finnish");
     tag.update(null);
     size.update(DEFAULT_SIZE);
     pickedTags.update([]);
@@ -762,6 +804,7 @@ export function createPracticeModel(
     words,
     phrases,
     source,
+    direction,
     tag,
     size,
     progression,
@@ -783,6 +826,8 @@ export function createPracticeModel(
     currentLines,
     currentIsScene,
     currentScene,
+    asksFinnish,
+    showsFinnish,
     currentExamples,
     prompt,
     cardSentence,
@@ -801,6 +846,7 @@ export function createPracticeModel(
     toggleAllTranslations,
     setPrompt,
     setSource,
+    setDirection,
     setSize,
     toggleProgression,
     acknowledgeLevelsOff,
@@ -808,6 +854,7 @@ export function createPracticeModel(
     tagOptions,
     isTag,
     practicesWords,
+    choosesPrompt,
     countAt,
     countLabel,
     tally,
