@@ -345,6 +345,9 @@ function Session({ model }) {
       ),
     ),
     h(SessionProgress, { model }),
+    () =>
+      !model.progression.subscribe() &&
+      h("p", { class: "practice__levels-off", role: "status" }, "Level progression turned off"),
     () => {
       if (model.currentKind() === "word") return h(WordCard, { model });
       return model.currentIsScene() ? h(SceneCard, { model }) : h(PhraseCard, { model });

@@ -250,6 +250,13 @@
   font-size: 0.95rem;
 }
 
+/* above the card while the answers do not change levels */
+.practice__levels-off {
+  color: var(--color-info);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
 .practice__prompt {
   display: flex;
   padding: var(--space-xs);
