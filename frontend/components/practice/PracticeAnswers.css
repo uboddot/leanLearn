@@ -49,13 +49,15 @@
   background-color: var(--color-secondary);
 }
 
-.practice__answer--known {
+.practice__answer--known,
+.practice__answer--done {
   background-color: var(--color-accent);
   color: var(--color-on-accent);
   font-weight: 700;
 }
 
-.practice__answer--known small {
+.practice__answer--known small,
+.practice__answer--done small {
   color: inherit;
 }
 

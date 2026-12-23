@@ -3,6 +3,7 @@ import { PracticeContext, SentenceContext } from "../../contexts.js";
 import { LEVELS, SOURCES } from "../../models/PracticeModel.js";
 import { EditDialog } from "../shared/EditDialog.js";
 import { FormsDialog } from "../shared/FormsDialog.js";
+import { LevelsOffDialog } from "./LevelsOffDialog.js";
 import { PhraseCard } from "./PhraseCard.js";
 import { PracticeAnswers, RevealButton } from "./PracticeAnswers.js";
 import { SceneCard } from "./SceneCard.js";
@@ -179,6 +180,18 @@ function ChooseLevel({ model }) {
               e.target.value = model.size.peek(); // shows the number in use, also after an invalid entry
             },
           }),
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            class: "practice__switch",
+            role: "switch",
+            title: "Off: practice with Redo and Done only, levels stay as they are",
+            "aria-checked": () => String(model.progression.subscribe()),
+            onClick: model.toggleProgression,
+          },
+          "Level progression",
         ),
       ),
     ),
@@ -403,20 +416,35 @@ function WordCard({ model }) {
   );
 }
 
+/** the answers the summary counts, with and without level progression */
+const RESULTS = [
+  { result: "KNOWN", label: "Knew it" },
+  { result: "STAY", label: "Left as is" },
+  { result: "REDO", label: "Redos" },
+  { result: "RESET", label: "Bumped down" },
+];
+const RESULTS_LEVELS_OFF = [
+  { result: "DONE", label: "Done" },
+  { result: "REDO", label: "Redos" },
+];
+
 function Summary({ model }) {
-  const r = () => model.results.subscribe();
   return h(
     "div",
     { class: "practice__card practice__summary" },
     h("h2", { class: "practice__summary-title" }, model.doneTitle),
-    h("p", { class: "practice__lead" }, "Here is how it went."),
-    h(
-      "ul",
-      { class: "practice__results" },
-      h("li", { class: "practice__result practice__result--known" }, h("strong", {}, () => r().KNOWN), "Knew it"),
-      h("li", { class: "practice__result practice__result--stay" }, h("strong", {}, () => r().STAY), "Left as is"),
-      h("li", { class: "practice__result practice__result--redo" }, h("strong", {}, () => r().REDO), "Redos"),
-      h("li", { class: "practice__result practice__result--reset" }, h("strong", {}, () => r().RESET), "Bumped down"),
+    h("p", { class: "practice__lead" }, () =>
+      model.progression.subscribe() ? "Here is how it went." : "Levels stay as they were.",
+    ),
+    h("ul", { class: "practice__results" }, () =>
+      (model.progression.subscribe() ? RESULTS : RESULTS_LEVELS_OFF).map(({ result, label }) =>
+        h(
+          "li",
+          { class: `practice__result practice__result--${result.toLowerCase()}` },
+          h("strong", {}, () => model.results.subscribe()[result]),
+          label,
+        ),
+      ),
     ),
     h("button", { type: "button", class: "button button--accent practice__again", onClick: model.back }, "Practice again"),
   );
@@ -441,5 +469,6 @@ export function Practice() {
       return shown && modal(h(FormsDialog, { ...shown, onClose: model.closeForms }));
     },
     () => model.edit.editing.subscribe() && modal(h(EditDialog, { editor: model.edit })),
+    () => model.levelsOffNotice.subscribe() && modal(h(LevelsOffDialog, { onAcknowledge: model.acknowledgeLevelsOff })),
   );
 }

@@ -106,7 +106,7 @@ test("after the last word the summary counts the answers", async () => {
   await model.answer("KNOWN");
 
   assert.equal(model.phase(), "done");
-  assert.deepEqual(model.results.peek(), { KNOWN: 1, STAY: 1, RESET: 0, REDO: 0 });
+  assert.deepEqual(model.results.peek(), { KNOWN: 1, STAY: 1, RESET: 0, REDO: 0, DONE: 0 });
 });
 
 test("answer keeps the word and sets error on failure", async () => {
@@ -132,7 +132,7 @@ test("a new session starts with fresh results", async () => {
 
   model.start(1);
 
-  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 0, RESET: 0, REDO: 0 });
+  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 0, RESET: 0, REDO: 0, DONE: 0 });
 });
 
 /** a session of the level 1 words "1" and "2" whose shuffles are recorded and reverse the cards */
@@ -210,7 +210,7 @@ test("bump down is offered only after four redos of the same card", async () => 
   assert.deepEqual(calls, [["3", "RESET"]]);
   assert.equal(model.countAt(1), 3);
   assert.equal(model.phase(), "done");
-  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 0, RESET: 1, REDO: 4 });
+  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 0, RESET: 1, REDO: 4, DONE: 0 });
 });
 
 test("the redos of a card count per session", async () => {
@@ -889,7 +889,7 @@ test("answer practices a word or a phrase by its kind and updates it in its own 
 
   assert.equal(model.countAt(1), 2); // the words 1 and 2; p1 moved on to level 2
   assert.equal(model.countLabel(2), "0 words · 2 phrases");
-  assert.deepEqual(model.results.peek(), { KNOWN: 1, STAY: 1, RESET: 0, REDO: 0 });
+  assert.deepEqual(model.results.peek(), { KNOWN: 1, STAY: 1, RESET: 0, REDO: 0, DONE: 0 });
 });
 
 test("a phrase card has no word derivations: no senses, sentence, grammar, forms or editor", async () => {
@@ -1545,4 +1545,166 @@ test("by tags: nothing starts without a match, clear drops the picked tags and t
   model.clear();
   assert.equal(model.isPicked("food"), false);
   assert.equal(model.tagSize.peek(), 20);
+});
+
+test("levels off: a card only offers redo and done, also after many redos", async () => {
+  const model = await loaded();
+  model.toggleProgression();
+  model.start(3); // only word 3
+  assert.deepEqual(model.answers(), ["REDO", "DONE"]);
+
+  for (let i = 0; i < 4; i++) await answerCard(model, "REDO");
+  assert.deepEqual(model.answers(), ["REDO", "DONE"]);
+});
+
+test("levels off: done finishes a word or phrase without telling the server", async () => {
+  const wordCalls = [];
+  const phraseCalls = [];
+  const model = await withPhrases({ wordCalls, phraseCalls });
+  model.setSource("both");
+  model.toggleProgression();
+  model.start(1); // words 1 and 2, phrase p1
+
+  for (const id of ["1", "2", "p1"]) {
+    assert.equal(model.current().id, id);
+    await answerCard(model, "DONE");
+  }
+
+  assert.equal(model.phase(), "done");
+  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 0, RESET: 0, REDO: 0, DONE: 3 });
+  assert.deepEqual([wordCalls, phraseCalls], [[], []]);
+  assert.equal(model.countAt(1), 3);
+});
+
+test("levels off: a redone card comes again until it is done", async () => {
+  const model = await loaded();
+  model.toggleProgression();
+  model.start(1);
+
+  await answerCard(model, "REDO"); // 1
+  await answerCard(model, "DONE"); // 2
+  assert.equal(model.current().id, "1");
+  assert.deepEqual(model.tally(), { todo: 0, redo: 1, done: 1, total: 2 });
+  await answerCard(model, "DONE");
+
+  assert.equal(model.phase(), "done");
+  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 0, RESET: 0, REDO: 1, DONE: 2 });
+});
+
+test("a session ignores the answers it does not offer", async () => {
+  const calls = [];
+  const model = await loaded(fakeService(calls));
+  model.start(1);
+  await answerCard(model, "DONE");
+  assert.equal(model.current().id, "1", "done needs the levels off");
+  model.back();
+
+  model.toggleProgression();
+  model.start(1);
+  for (const result of ["KNOWN", "STAY", "RESET"]) {
+    await answerCard(model, result);
+    assert.equal(model.current().id, "1", result);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("levels off: left redoes, right is done, down does nothing", async () => {
+  const calls = [];
+  const model = createPracticeModel(fakeService(calls), {}, keepOrder, Math.random, undefined, undefined, 0);
+  await model.load();
+  model.toggleProgression();
+  model.start(1);
+  model.acknowledgeLevelsOff();
+
+  model.press(" ");
+  assert.equal(model.press("ArrowDown"), false);
+  assert.equal(model.press("ArrowLeft"), true);
+  await settle();
+  assert.equal(model.current().id, "2");
+
+  model.press(" ");
+  assert.equal(model.press("ArrowRight"), true);
+  assert.equal(model.pressed.peek(), "DONE");
+  await settle();
+  assert.equal(model.current().id, "1");
+  assert.deepEqual(model.results.peek(), { KNOWN: 0, STAY: 0, RESET: 0, REDO: 1, DONE: 1 });
+  assert.deepEqual(calls, []);
+});
+
+test("levels off: recommended and tag sessions change nothing, so due items stay due", async () => {
+  const model = await recommending([dueWord("1", 1, december(1), ["food"]), dueWord("2", 2, december(1), ["food"])]);
+  const before = model.words.peek();
+  model.togglePicked("food");
+
+  for (const [start, label] of [
+    [model.startRecommended, "Recommended · Levels off"],
+    [model.startTags, "#food · Levels off"],
+  ]) {
+    model.toggleProgression();
+    start();
+    assert.equal(model.levelLabel(), label);
+    await answerCard(model, "DONE");
+    await answerCard(model, "DONE");
+    assert.equal(model.phase(), "done");
+    model.back();
+    assert.deepEqual(model.words.peek(), before);
+    assert.equal(model.recommendedLabel(), "1 level 1 · 1 level 2");
+  }
+});
+
+test("the level progression is only switched while choosing and is back on after the session", async () => {
+  const model = await loaded();
+  assert.equal(model.progression.peek(), true);
+  model.start(3);
+  model.toggleProgression();
+  assert.equal(model.progression.peek(), true, "not during a session");
+  assert.equal(model.levelLabel(), "Level 3 · Familiar");
+  model.back();
+
+  model.toggleProgression();
+  assert.equal(model.levelLabel(), "", "no label while choosing");
+  model.start(3);
+  assert.equal(model.levelLabel(), "Level 3 · Familiar · Levels off");
+  await answerCard(model, "DONE");
+  model.toggleProgression();
+  assert.equal(model.phase(), "done");
+  assert.equal(model.progression.peek(), false, "stays off in the summary");
+  model.back();
+  assert.equal(model.progression.peek(), true);
+
+  model.toggleProgression();
+  model.clear();
+  assert.equal(model.progression.peek(), true);
+
+  model.toggleProgression();
+  model.request(1);
+  await model.load();
+  assert.equal(model.phase(), "practice");
+  assert.equal(model.progression.peek(), true, "a requested level changes levels");
+});
+
+test("levels off: every session starts with a notice, and keys wait until it is acknowledged", async () => {
+  const model = await loaded();
+  model.start(1);
+  assert.equal(model.levelsOffNotice.peek(), false, "not with level progression");
+  model.back();
+
+  for (let session = 0; session < 2; session++) {
+    model.toggleProgression();
+    assert.equal(model.levelsOffNotice.peek(), false, "not while choosing");
+    model.start(1);
+    assert.equal(model.levelsOffNotice.peek(), true);
+    assert.equal(model.press(" "), false);
+    assert.equal(model.revealed.peek(), false);
+
+    model.acknowledgeLevelsOff();
+    assert.equal(model.levelsOffNotice.peek(), false);
+    assert.equal(model.press(" "), true);
+    model.back();
+  }
+
+  model.toggleProgression();
+  model.start(1);
+  model.back();
+  assert.equal(model.levelsOffNotice.peek(), false, "stopping drops it");
 });

@@ -32,7 +32,7 @@ const DAYS_UNTIL_DUE = { 1: 1, 2: 2, 3: 3, 4: 7 };
  */
 const localDay = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
 
-const NO_RESULTS = { KNOWN: 0, STAY: 0, RESET: 0, REDO: 0 };
+const NO_RESULTS = { KNOWN: 0, STAY: 0, RESET: 0, REDO: 0, DONE: 0 };
 
 /** after this many redos of one card in a session, the card can also be bumped down */
 export const REDOS_TO_BUMP_DOWN = 4;
@@ -44,8 +44,11 @@ export const SOURCES = [
   { source: "both", label: "Both" },
 ];
 
-/** the arrow key of each answer, for practicing without the mouse; "RESET" has none */
-export const ANSWER_KEYS = { REDO: "ArrowLeft", STAY: "ArrowDown", KNOWN: "ArrowRight" };
+/**
+ * the arrow key of each answer, for practicing without the mouse; "RESET" has none. "KNOWN" and "DONE" share one,
+ * as a card never offers both
+ */
+export const ANSWER_KEYS = { REDO: "ArrowLeft", STAY: "ArrowDown", KNOWN: "ArrowRight", DONE: "ArrowRight" };
 
 /** how long the button of an answer chosen with a key shows it before the answer is given */
 const PRESS_FEEDBACK_MS = 200;
@@ -118,6 +121,9 @@ export function highlight(sentence, word) {
  * on the server and puts the card back at the end of the queue, so it comes again. After REDOS_TO_BUMP_DOWN redos
  * of a card, "RESET" can bump it down to level 1. The cards still to come can be shuffled at any time; the first
  * time a redone card is about to come again, they are shuffled once on their own.
+ *
+ * With the level progression switched off, a session only repeats: the answers are "REDO" and "DONE", which
+ * finishes the card for this session, and nothing goes to the server. The switch is back on after the session.
  * @param {{
  *   getVocis: () => Promise<object[]>,
  *   practiceVoci: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
@@ -157,6 +163,8 @@ export function createPracticeModel(
   const mixed = new State(null); // the session of all levels that runs or shows its summary: "recommended" | "tags"
   const pickedTags = new State([]); // the tags of a session by tags; kept between sessions
   const tagSize = new State(DEFAULT_SIZE); // how many cards a session by tags has at most, null for all; kept too
+  const progression = new State(true); // whether answers change levels; off for one session at most, see back()
+  const levelsOffNotice = new State(false); // whether a session without progression waits for the user to see that
   const queue = new State([]); // the items of the running session, words and phrases mixed
   const index = new State(0);
   const revealed = new State(false);
@@ -209,8 +217,14 @@ export function createPracticeModel(
   };
   /** whether the current card can be bumped down: only after enough redos */
   const canBumpDown = () => currentRedos() >= REDOS_TO_BUMP_DOWN;
-  /** the answers to the current card from worst to best; "RESET" only once it can be bumped down */
-  const answers = () => (canBumpDown() ? ["REDO", "RESET", "STAY", "KNOWN"] : ["REDO", "STAY", "KNOWN"]);
+  /**
+   * the answers to the current card from worst to best; "RESET" only once it can be bumped down. Without level
+   * progression only "REDO" and "DONE"
+   */
+  const answers = () => {
+    if (!progression.subscribe()) return ["REDO", "DONE"];
+    return canBumpDown() ? ["REDO", "RESET", "STAY", "KNOWN"] : ["REDO", "STAY", "KNOWN"];
+  };
   /** shuffling needs at least two cards to come, the current one included */
   const canShuffle = () => queue.subscribe().length - index.subscribe() > 1;
   /** "word" | "phrase": which card the view shows for the current item; null without one */
@@ -301,6 +315,14 @@ export function createPracticeModel(
    */
   function setSize(value) {
     size.update(wholeNumber(value) ?? DEFAULT_SIZE);
+  }
+  /** switches the level progression of the next session off or on again; not during a session or its summary */
+  function toggleProgression() {
+    if (phase() === "choose") progression.update(!progression.peek());
+  }
+  /** the user has seen that the session does not change levels, see begin() */
+  function acknowledgeLevelsOff() {
+    levelsOffNotice.update(false);
   }
   /** @param {string | null} chosen a tag, or null for all items */
   function setTag(chosen) {
@@ -409,12 +431,17 @@ export function createPracticeModel(
       .map(({ lvl, count }) => `${count} level ${lvl}`);
     return parts.length > 0 ? parts.join(" · ") : "Nothing due today";
   };
-  /** "Level 1 · Unknown", "Recommended" or "#food, #work" for the running session, "" while choosing */
-  const levelLabel = () => {
+  /** what the running session practices: "Level 1 · Unknown", "Recommended" or "#food, #work"; "" while choosing */
+  const sessionLabel = () => {
     if (mixed.subscribe() === "recommended") return "Recommended";
     if (mixed.subscribe() === "tags") return pickedNames();
     const found = LEVELS.find((l) => l.level === level.subscribe());
     return found ? `Level ${found.level} · ${found.label}` : "";
+  };
+  /** the sessionLabel, saying so when the levels stay as they are: "Recommended · Levels off" */
+  const levelLabel = () => {
+    const label = sessionLabel();
+    return label === "" || progression.subscribe() ? label : `${label} · Levels off`;
   };
   /** the title of the summary after a session */
   const doneTitle = () => {
@@ -533,6 +560,7 @@ export function createPracticeModel(
     autoShuffled = false;
     results.update(NO_RESULTS);
     error.update(null);
+    levelsOffNotice.update(!progression.peek());
     showCard(0);
   }
 
@@ -544,22 +572,29 @@ export function createPracticeModel(
 
   /**
    * Answers the revealed card, see answers(). REDO stays in the session: the card goes to the end of the queue.
-   * The others go to the server, and the card is done. Ignored while a key press is about to answer.
-   * @param {"KNOWN" | "STAY" | "RESET" | "REDO"} result
+   * DONE finishes the card without telling the server. The others go to the server, and the card is done.
+   * Ignored while a key press is about to answer.
+   * @param {"KNOWN" | "STAY" | "RESET" | "REDO" | "DONE"} result
    */
   async function answer(result) {
     if (pressed.peek() === null) await give(result);
   }
 
-  /** @param {"KNOWN" | "STAY" | "RESET" | "REDO"} result */
+  /** @param {"KNOWN" | "STAY" | "RESET" | "REDO" | "DONE"} result */
   async function give(result) {
     const item = peekCurrent();
     if (!item || !revealed.peek() || busy.peek()) return;
-    if (result === "RESET" && !canBumpDown()) return;
+    if (!answers().includes(result)) return;
     if (result === "REDO") {
       const key = keyOf(item);
       redos.update({ ...redos.peek(), [key]: (redos.peek()[key] ?? 0) + 1 });
       queue.update([...queue.peek(), item]);
+      count(result);
+      error.update(null);
+      next();
+      return;
+    }
+    if (result === "DONE") {
       count(result);
       error.update(null);
       next();
@@ -584,18 +619,19 @@ export function createPracticeModel(
    * A key press during a session, for practicing without the mouse: before the reveal almost any key shows the
    * translation, except on a scene card, which is revealed by playing it; after it the arrow keys answer, see
    * ANSWER_KEYS. An answer is first marked as pressed, so its button shows which one it was, and given a moment
-   * later. The view leaves out presses meant for something else, like typing in a field.
+   * later. The view leaves out presses meant for something else, like typing in a field. Keys do nothing until
+   * the notice that levels are off is acknowledged.
    * @param {string} key as in KeyboardEvent.key
    * @returns {boolean} whether the press did something, so the view can keep the browser from acting on it too
    */
   function press(key) {
-    if (phase() !== "practice" || busy.peek() || pressed.peek() !== null) return false;
+    if (phase() !== "practice" || levelsOffNotice.peek() || busy.peek() || pressed.peek() !== null) return false;
     if (!revealed.peek()) {
       if (!revealsCard(key) || isScene(peekCurrent())) return false;
       reveal();
       return true;
     }
-    const result = Object.keys(ANSWER_KEYS).find((answerKey) => ANSWER_KEYS[answerKey] === key);
+    const result = answers().find((answerKey) => ANSWER_KEYS[answerKey] === key);
     if (!result) return false;
     pressed.update(result);
     pressTimer = setTimeout(async () => {
@@ -612,7 +648,7 @@ export function createPracticeModel(
     showCard(index.peek());
   }
 
-  /** Back to choosing a level, from a running session or the summary. */
+  /** Back to choosing a level, from a running session or the summary; the next session changes levels again. */
   function back() {
     clearTimeout(pressTimer); // a key press about to answer is dropped
     pressed.update(null);
@@ -625,6 +661,8 @@ export function createPracticeModel(
     allTranslations.update(false);
     scene.update(null);
     error.update(null);
+    progression.update(true);
+    levelsOffNotice.update(false);
   }
 
   /** opens the editor for the current word */
@@ -655,6 +693,8 @@ export function createPracticeModel(
     source,
     tag,
     size,
+    progression,
+    levelsOffNotice,
     level,
     revealed,
     pressed,
@@ -691,6 +731,8 @@ export function createPracticeModel(
     setPrompt,
     setSource,
     setSize,
+    toggleProgression,
+    acknowledgeLevelsOff,
     setTag,
     tagOptions,
     isTag,

@@ -11,6 +11,8 @@ const ANSWERS = {
   RESET: { label: "Bump down", hint: "back to level 1" },
   STAY: { label: "Leave as is", hint: "roughly, level stays" },
   KNOWN: { label: "Knew it", hint: "next level" },
+  // instead of the ones above but Redo, when the level progression is off
+  DONE: { label: "Done", hint: "not again this session" },
 };
 
 const KEY_SYMBOLS = { ArrowLeft: "←", ArrowDown: "↓", ArrowRight: "→" };
