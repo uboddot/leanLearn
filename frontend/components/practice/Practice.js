@@ -3,6 +3,7 @@ import { PracticeContext, SentenceContext } from "../../contexts.js";
 import { LEVELS, SOURCES } from "../../models/PracticeModel.js";
 import { EditDialog } from "../shared/EditDialog.js";
 import { FormsDialog } from "../shared/FormsDialog.js";
+import { LevelsOffDialog } from "./LevelsOffDialog.js";
 import { PhraseCard } from "./PhraseCard.js";
 import { PracticeAnswers, RevealButton } from "./PracticeAnswers.js";
 import { SceneCard } from "./SceneCard.js";
@@ -345,9 +346,6 @@ function Session({ model }) {
       ),
     ),
     h(SessionProgress, { model }),
-    () =>
-      !model.progression.subscribe() &&
-      h("p", { class: "practice__levels-off", role: "status" }, "Level progression turned off"),
     () => {
       if (model.currentKind() === "word") return h(WordCard, { model });
       return model.currentIsScene() ? h(SceneCard, { model }) : h(PhraseCard, { model });
@@ -471,5 +469,6 @@ export function Practice() {
       return shown && modal(h(FormsDialog, { ...shown, onClose: model.closeForms }));
     },
     () => model.edit.editing.subscribe() && modal(h(EditDialog, { editor: model.edit })),
+    () => model.levelsOffNotice.subscribe() && modal(h(LevelsOffDialog, { onAcknowledge: model.acknowledgeLevelsOff })),
   );
 }

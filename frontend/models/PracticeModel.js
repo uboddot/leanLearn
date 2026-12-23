@@ -164,6 +164,7 @@ export function createPracticeModel(
   const pickedTags = new State([]); // the tags of a session by tags; kept between sessions
   const tagSize = new State(DEFAULT_SIZE); // how many cards a session by tags has at most, null for all; kept too
   const progression = new State(true); // whether answers change levels; off for one session at most, see back()
+  const levelsOffNotice = new State(false); // whether a session without progression waits for the user to see that
   const queue = new State([]); // the items of the running session, words and phrases mixed
   const index = new State(0);
   const revealed = new State(false);
@@ -318,6 +319,10 @@ export function createPracticeModel(
   /** switches the level progression of the next session off or on again; not during a session or its summary */
   function toggleProgression() {
     if (phase() === "choose") progression.update(!progression.peek());
+  }
+  /** the user has seen that the session does not change levels, see begin() */
+  function acknowledgeLevelsOff() {
+    levelsOffNotice.update(false);
   }
   /** @param {string | null} chosen a tag, or null for all items */
   function setTag(chosen) {
@@ -555,6 +560,7 @@ export function createPracticeModel(
     autoShuffled = false;
     results.update(NO_RESULTS);
     error.update(null);
+    levelsOffNotice.update(!progression.peek());
     showCard(0);
   }
 
@@ -613,12 +619,13 @@ export function createPracticeModel(
    * A key press during a session, for practicing without the mouse: before the reveal almost any key shows the
    * translation, except on a scene card, which is revealed by playing it; after it the arrow keys answer, see
    * ANSWER_KEYS. An answer is first marked as pressed, so its button shows which one it was, and given a moment
-   * later. The view leaves out presses meant for something else, like typing in a field.
+   * later. The view leaves out presses meant for something else, like typing in a field. Keys do nothing until
+   * the notice that levels are off is acknowledged.
    * @param {string} key as in KeyboardEvent.key
    * @returns {boolean} whether the press did something, so the view can keep the browser from acting on it too
    */
   function press(key) {
-    if (phase() !== "practice" || busy.peek() || pressed.peek() !== null) return false;
+    if (phase() !== "practice" || levelsOffNotice.peek() || busy.peek() || pressed.peek() !== null) return false;
     if (!revealed.peek()) {
       if (!revealsCard(key) || isScene(peekCurrent())) return false;
       reveal();
@@ -655,6 +662,7 @@ export function createPracticeModel(
     scene.update(null);
     error.update(null);
     progression.update(true);
+    levelsOffNotice.update(false);
   }
 
   /** opens the editor for the current word */
@@ -686,6 +694,7 @@ export function createPracticeModel(
     tag,
     size,
     progression,
+    levelsOffNotice,
     level,
     revealed,
     pressed,
@@ -723,6 +732,7 @@ export function createPracticeModel(
     setSource,
     setSize,
     toggleProgression,
+    acknowledgeLevelsOff,
     setTag,
     tagOptions,
     isTag,

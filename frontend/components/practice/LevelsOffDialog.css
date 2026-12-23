@@ -1,0 +1,25 @@
+.levels-off-dialog {
+  box-sizing: border-box;
+  width: min(100% - 2 * var(--space-m), 24rem);
+  padding: var(--space-l) var(--space-m);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-l);
+  background-color: var(--color-primary);
+  color: var(--color-text);
+  font-family: var(--font);
+  text-align: center;
+}
+
+.levels-off-dialog::backdrop {
+  background-color: var(--color-backdrop);
+}
+
+.levels-off-dialog__title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.levels-off-dialog__text {
+  margin: var(--space-s) 0 var(--space-m);
+  color: var(--color-text-muted);
+}

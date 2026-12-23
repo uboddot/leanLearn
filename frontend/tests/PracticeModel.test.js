@@ -1614,6 +1614,7 @@ test("levels off: left redoes, right is done, down does nothing", async () => {
   await model.load();
   model.toggleProgression();
   model.start(1);
+  model.acknowledgeLevelsOff();
 
   model.press(" ");
   assert.equal(model.press("ArrowDown"), false);
@@ -1680,4 +1681,30 @@ test("the level progression is only switched while choosing and is back on after
   await model.load();
   assert.equal(model.phase(), "practice");
   assert.equal(model.progression.peek(), true, "a requested level changes levels");
+});
+
+test("levels off: every session starts with a notice, and keys wait until it is acknowledged", async () => {
+  const model = await loaded();
+  model.start(1);
+  assert.equal(model.levelsOffNotice.peek(), false, "not with level progression");
+  model.back();
+
+  for (let session = 0; session < 2; session++) {
+    model.toggleProgression();
+    assert.equal(model.levelsOffNotice.peek(), false, "not while choosing");
+    model.start(1);
+    assert.equal(model.levelsOffNotice.peek(), true);
+    assert.equal(model.press(" "), false);
+    assert.equal(model.revealed.peek(), false);
+
+    model.acknowledgeLevelsOff();
+    assert.equal(model.levelsOffNotice.peek(), false);
+    assert.equal(model.press(" "), true);
+    model.back();
+  }
+
+  model.toggleProgression();
+  model.start(1);
+  model.back();
+  assert.equal(model.levelsOffNotice.peek(), false, "stopping drops it");
 });
