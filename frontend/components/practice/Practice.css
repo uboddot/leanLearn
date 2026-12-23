@@ -442,6 +442,20 @@
   font-weight: 600;
 }
 
+/* a card that asks for the word: the translation is the prompt, the word the answer */
+.practice__card--translation-first .practice__translation {
+  color: inherit;
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.practice__card--translation-first .practice__word {
+  color: var(--color-accent);
+  font-size: 2.5rem;
+}
+
 /* pronunciation and part of speech under the word, before the reveal */
 .practice__word-info {
   display: flex;
@@ -606,6 +620,11 @@
     font-size: 2rem;
   }
 
+  /* the three directions fit on one line of a phone */
+  .practice__config .practice__toggle {
+    padding: 0 var(--space-s);
+  }
+
   .practice__level {
     min-height: 4rem;
     padding: 0 1.125rem;
@@ -644,6 +663,14 @@
 
   .practice__translation {
     font-size: 1.6rem;
+  }
+
+  .practice__card--translation-first .practice__translation {
+    font-size: 2.25rem;
+  }
+
+  .practice__card--translation-first .practice__word {
+    font-size: 2rem;
   }
 
   .practice__summary-title {
