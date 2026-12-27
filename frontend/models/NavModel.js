@@ -1,6 +1,6 @@
 import { State } from "../laf/index.js";
 
-export const PAGES = ["home", "words", "phrases", "lists", "practice", "grammar"];
+export const PAGES = ["home", "words", "phrases", "lists", "practice", "grammar", "profile"];
 
 /** the pages behind the More menu instead of their own nav link */
 const MENU_PAGES = ["words", "phrases", "lists", "grammar"];

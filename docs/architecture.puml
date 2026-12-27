@@ -41,7 +41,7 @@ node "Spring Boot backend (compose service backend)\nport 8080 (host BACKEND_POR
   controllers -down-> bsvc
   bsvc -down-> repos
   bsvc -right-> dict
-  bsvc -down-> llm : only if app_user.uses_ai_features
+  bsvc -down-> llm : only if app_user.uses_ai_features\n(set by the user on the profile page)
   dict -down-> llm : lemma guess\n(only if uses_ai_features)
   bsvc ..> limiter : tryAcquire(userId)
 }

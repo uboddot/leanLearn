@@ -6,6 +6,7 @@ import {
   NavContext,
   PhraseListContext,
   PracticeContext,
+  ProfileContext,
   SearchContext,
   SentenceContext,
   VerbGroupsContext,
@@ -17,6 +18,7 @@ import { Home } from "./components/home/Home.js";
 import { Landing } from "./components/landing/Landing.js";
 import { PhraseList } from "./components/phrases/PhraseList.js";
 import { Practice } from "./components/practice/Practice.js";
+import { Profile } from "./components/profile/Profile.js";
 import { SearchPage } from "./components/search/SearchPage.js";
 import { VerbGroups } from "./components/grammar/VerbGroups.js";
 import { VociList } from "./components/vocabulary/VociList.js";
@@ -26,6 +28,7 @@ import { createHomeModel } from "./models/HomeModel.js";
 import { createNavModel } from "./models/NavModel.js";
 import { createPhraseListModel } from "./models/PhraseListModel.js";
 import { createPracticeModel } from "./models/PracticeModel.js";
+import { createProfileModel } from "./models/ProfileModel.js";
 import { createSearchModel } from "./models/SearchModel.js";
 import { createSentenceModel } from "./models/SentenceModel.js";
 import { createVerbGroupsModel } from "./models/VerbGroupsModel.js";
@@ -40,6 +43,7 @@ import * as vociService from "./services/vociService.js";
 
 const auth = createAuthModel(authService);
 const nav = createNavModel(location.hash);
+const profile = createProfileModel(auth, authService);
 const usesAi = () => auth.user.subscribe()?.usesAiFeatures === true;
 // example sentences the AI suggests in the word editor
 const exampleAi = { available: usesAi, suggestExample: sentenceService.suggestExample };
@@ -73,9 +77,15 @@ new Effect(() => {
   if (search.open.subscribe()) location.hash = SEARCH_HASH;
 });
 
+// an error on the profile page is gone once the page is left or the user logs out
+new Effect(() => {
+  if (!auth.loggedIn.subscribe() || !nav.isActive("profile")) profile.clear();
+});
+
 // words and phrases are only available to logged in users; (re)load them when a page is opened
 new Effect(() => {
-  if (!auth.user.subscribe()) {
+  // loggedIn, not user: changing a setting of the user must not reload anything
+  if (!auth.loggedIn.subscribe()) {
     vociList.clear();
     phrases.clear();
     cefrLists.clear();
@@ -88,17 +98,25 @@ new Effect(() => {
   } else {
     sentences.close();
     // the phrases page loads only phrases, the word lists page the lists and the user's words (see
-    // CefrListModel.js); the grammar page is static
+    // CefrListModel.js); the grammar and profile pages need no words
     if (nav.page.peek() === "phrases") phrases.load();
     else if (nav.page.peek() === "lists") cefrLists.load();
-    else if (nav.page.peek() !== "grammar") vociList.load();
+    else if (!["grammar", "profile"].includes(nav.page.peek())) vociList.load();
     // the level history is only shown on the word list; reloading it there also picks up practice
     if (nav.page.peek() === "words") vociList.timeline.load();
   }
 });
 auth.init();
 
-const pages = { home: Home, words: VociList, phrases: PhraseList, lists: CefrLists, practice: Practice, grammar: VerbGroups };
+const pages = {
+  home: Home,
+  words: VociList,
+  phrases: PhraseList,
+  lists: CefrLists,
+  practice: Practice,
+  grammar: VerbGroups,
+  profile: Profile,
+};
 
 function App() {
   return h(
@@ -128,17 +146,21 @@ function App() {
                   h(
                     Provider,
                     { context: VerbGroupsContext, value: verbGroups },
-                    h(Provider, { context: SearchContext, value: search }, () => {
-                      if (!auth.ready.subscribe()) return null;
-                      if (!auth.user.subscribe()) return h(Landing);
-                      return [
-                        h(AppHeader),
-                        // a real element, so the outer swap removes whatever page is shown
-                        h("main", { class: "page" }, () =>
-                          search.open.subscribe() ? h(SearchPage) : h(pages[nav.page.subscribe()]),
-                        ),
-                      ];
-                    }),
+                    h(
+                      Provider,
+                      { context: ProfileContext, value: profile },
+                      h(Provider, { context: SearchContext, value: search }, () => {
+                        if (!auth.ready.subscribe()) return null;
+                        if (!auth.loggedIn.subscribe()) return h(Landing);
+                        return [
+                          h(AppHeader),
+                          // a real element, so the outer swap removes whatever page is shown
+                          h("main", { class: "page" }, () =>
+                            search.open.subscribe() ? h(SearchPage) : h(pages[nav.page.subscribe()]),
+                          ),
+                        ];
+                      }),
+                    ),
                   ),
                 ),
               ),
