@@ -1708,3 +1708,150 @@ test("levels off: every session starts with a notice, and keys wait until it is 
   model.back();
   assert.equal(model.levelsOffNotice.peek(), false, "stopping drops it");
 });
+
+/** the texts of the overview of each part, which must be as many as tally() counts; closes the overview again */
+function overviewTexts(model) {
+  const texts = {};
+  for (const part of ["todo", "redo", "done"]) {
+    model.openOverview(part);
+    texts[part] = model.overviewEntries().map((entry) => entry.text);
+    model.closeOverview();
+    assert.equal(texts[part].length, model.tally()[part], part);
+  }
+  return texts;
+}
+
+test("overview: lists the cards of each part in the order they come up or were finished", async () => {
+  const { model } = await recording(); // Haus, danke
+  assert.deepEqual(overviewTexts(model), { todo: ["Haus", "danke"], redo: [], done: [] });
+
+  await answerCard(model, "REDO"); // Haus comes again
+  assert.deepEqual(overviewTexts(model), { todo: ["danke"], redo: ["Haus"], done: [] });
+
+  await answerCard(model, "REDO"); // both redone, shuffled: danke, Haus
+  assert.equal(model.current().original, "danke");
+  assert.deepEqual(overviewTexts(model), { todo: [], redo: ["danke", "Haus"], done: [] });
+
+  await answerCard(model, "KNOWN");
+  assert.deepEqual(overviewTexts(model), { todo: [], redo: ["Haus"], done: ["danke"] });
+});
+
+test("overview: a redone card is listed once as done, in the order the cards were finished", async () => {
+  const model = await withPhrases();
+  model.setSource("both");
+  model.start(1); // danke, Haus, Hyvää huomenta!
+
+  await answerCard(model, "REDO"); // danke
+  await answerCard(model, "KNOWN"); // Haus
+  await answerCard(model, "KNOWN"); // Hyvää huomenta!
+  assert.deepEqual(overviewTexts(model), { todo: [], redo: ["danke"], done: ["Haus", "Hyvää huomenta!"] });
+});
+
+test("overview: follows a shuffle of the cards still to come", async () => {
+  const { model } = await recording();
+  model.shuffleRest();
+  assert.deepEqual(overviewTexts(model).todo, ["danke", "Haus"]);
+});
+
+test("overview: works without level progression", async () => {
+  const model = await loaded();
+  model.toggleProgression();
+  model.start(1);
+  model.acknowledgeLevelsOff();
+  await answerCard(model, "DONE");
+  assert.deepEqual(overviewTexts(model), { todo: ["Haus"], redo: [], done: ["danke"] });
+});
+
+test("overview: entries show and hide their translation, all hidden when it opens again", async () => {
+  const model = await loaded();
+  model.start(1);
+  model.openOverview("todo");
+  const [first, second] = model.overviewEntries().map((entry) => entry.key);
+  assert.equal(model.isOverviewOpened(first), false);
+
+  model.toggleOverviewEntry(first);
+  model.toggleOverviewEntry(second);
+  assert.equal(model.isOverviewOpened(first), true);
+  assert.equal(model.isOverviewOpened(second), true);
+
+  model.toggleOverviewEntry(first);
+  assert.equal(model.isOverviewOpened(first), false);
+  assert.equal(model.isOverviewOpened(second), true);
+
+  model.closeOverview();
+  assert.deepEqual(model.overviewEntries(), []);
+  model.openOverview("todo");
+  assert.equal(model.isOverviewOpened(second), false);
+});
+
+test("overview: opens only in a session, for a part with cards and not while an answer is given", async () => {
+  let finish;
+  const service = { ...fakeService(), practiceVoci: () => new Promise((resolve) => (finish = resolve)) };
+  const model = await loaded(service);
+  model.openOverview("todo");
+  assert.equal(model.overview.peek(), null, "not while choosing");
+
+  model.start(1);
+  model.openOverview("done");
+  assert.equal(model.overview.peek(), null, "nothing done yet");
+
+  const answering = answerCard(model, "KNOWN");
+  model.openOverview("todo");
+  assert.equal(model.overview.peek(), null, "not while an answer is given");
+  finish({ ...words[0], level: 2 });
+  await answering;
+
+  model.openOverview("done");
+  assert.equal(model.overview.peek(), "done");
+  model.back();
+  assert.equal(model.overview.peek(), null, "stopping closes it");
+});
+
+test("overview: looking changes nothing in the session, and keys do nothing meanwhile", async () => {
+  const calls = [];
+  const model = await loaded(fakeService(calls));
+  model.start(1);
+  model.openOverview("todo");
+  model.toggleOverviewEntry(model.overviewEntries()[0].key);
+
+  assert.equal(model.press(" "), false);
+  assert.equal(model.revealed.peek(), false);
+  assert.equal(model.current().id, "1");
+  assert.deepEqual(calls, []);
+
+  model.closeOverview();
+  assert.equal(model.press(" "), true);
+});
+
+test("overview: a word has all its translations and says which sense it is", async () => {
+  const vocis = [
+    { id: "1", original: "kuusi", translations: [{ text: "six" }], sensePosition: 0, level: 1 },
+    { id: "2", original: "kuusi", translations: [{ text: "spruce" }, { text: "fir" }], sensePosition: 1, level: 1 },
+    { id: "3", original: "talo", translations: [], level: 1 },
+  ];
+  const model = await loaded({ ...fakeService(), getVocis: async () => vocis });
+  model.start(1);
+  model.openOverview("todo");
+
+  const entries = model.overviewEntries();
+  assert.deepEqual(entries.map((entry) => entry.senseLabel), ["sense 1 of 2", "sense 2 of 2", ""]);
+  assert.deepEqual(entries.map((entry) => entry.translations.map((t) => t.text)), [["six"], ["spruce", "fir"], []]);
+});
+
+test("overview: a phrase has its text and translation, a scene its title and lines", async () => {
+  const model = await withPhrases();
+  model.setSource("phrases");
+  model.start(1);
+  model.openOverview("todo");
+  const [phrase] = model.overviewEntries();
+  assert.equal(phrase.text, "Hyvää huomenta!");
+  assert.deepEqual(phrase.translations.map((t) => t.text), ["Good morning!"]);
+  assert.deepEqual(phrase.lines, []);
+  model.back();
+
+  model.start(2);
+  model.openOverview("todo");
+  const [scene] = model.overviewEntries();
+  assert.equal(scene.text, "At the café");
+  assert.deepEqual(scene.lines, phrases[1].lines);
+});

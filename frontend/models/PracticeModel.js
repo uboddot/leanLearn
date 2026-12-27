@@ -10,7 +10,7 @@ import {
   sensesOf,
 } from "./dictionary.js";
 import { createSavedWordForms } from "./FormsModel.js";
-import { isScene } from "./PhraseListModel.js";
+import { isScene, phraseText, phraseTranslation, sceneTitle } from "./PhraseListModel.js";
 import { createSceneModel } from "./SceneModel.js";
 import { tagsOf } from "./TagInputModel.js";
 import { createWordEditor } from "./WordEditModel.js";
@@ -124,6 +124,9 @@ export function highlight(sentence, word) {
  *
  * With the level progression switched off, a session only repeats: the answers are "REDO" and "DONE", which
  * finishes the card for this session, and nothing goes to the server. The switch is back on after the session.
+ *
+ * During a session the overview lists the cards behind one of the counts of tally(), each with its translation on
+ * request. Looking at it changes nothing in the session.
  * @param {{
  *   getVocis: () => Promise<object[]>,
  *   practiceVoci: (id: string, result: "KNOWN" | "STAY" | "RESET") => Promise<object>,
@@ -177,6 +180,8 @@ export function createPracticeModel(
   const scene = new State(null); // the role play of the current scene card, see SceneModel.js; null for other cards
   const redos = new State({}); // how often each card of the session was redone, by keyOf(item)
   const pressed = new State(null); // the answer a key chose, shown on its button until it is given; else null
+  const overview = new State(null); // the part of the session the overview lists: "todo" | "redo" | "done"; else null
+  const overviewOpened = new State([]); // the keys of its entries that show their translation
   let pressTimer = 0;
   let autoShuffled = false; // whether the session shuffled itself before the first card came again
   const forms = createSavedWordForms(dictionary);
@@ -241,11 +246,13 @@ export function createPracticeModel(
   const currentScene = () => scene.subscribe();
   /** all senses of the current word, the current one included, in their order */
   const currentSenses = () => (currentWord() ? sensesOf(words.subscribe(), currentWord().original) : []);
-  /** "sense 2 of 2" before the reveal, so the user knows which meaning is asked; "" for a word with one sense */
-  const currentSenseLabel = () => {
-    const count = currentSenses().length;
-    return count > 1 ? `sense ${senseNumber(words.subscribe(), currentWord())} of ${count}` : "";
+  /** "sense 2 of 2", which meaning of its word an item is; "" for a word with one sense */
+  const senseLabelOf = (word) => {
+    const count = sensesOf(words.subscribe(), word.original).length;
+    return count > 1 ? `sense ${senseNumber(words.subscribe(), word)} of ${count}` : "";
   };
+  /** the sense of the current word before the reveal, so the user knows which meaning is asked, see senseLabelOf */
+  const currentSenseLabel = () => (currentWord() ? senseLabelOf(currentWord()) : "");
   /**
    * Which meaning a card of a word with several senses asks for, as the sense's first example sentence with
    * the word in bold: `as in "Aurinko paistaa."`. Null for a word with one sense, a sense without examples
@@ -406,17 +413,56 @@ export function createPracticeModel(
   /** how many different cards the session has; a redone card counts once */
   const cardCount = () => new Set(queue.subscribe().map(keyOf)).size;
   /**
-   * Where the session stands, for the progress: the cards not shown yet (todo), the redone ones still to come
-   * again (redo) and the answered ones (done), which add up to total. The current card counts as still to come.
+   * The cards of the session by where they stand: those not shown yet (todo) and the redone ones still to come
+   * again (redo), both in the order they come up, and the answered ones (done) in the order they were finished.
+   * The current card counts as still to come.
+   * @returns {{todo: object[], redo: object[], done: object[]}}
+   */
+  const sessionParts = () => {
+    const redone = redos.subscribe();
+    const items = queue.subscribe();
+    const at = index.subscribe();
+    const lastAt = new Map(items.map((item, i) => [keyOf(item), i])); // a redone card is in the queue again
+    const upcoming = items.slice(at); // each card at most once: a redo moves it
+    const isRedone = (item) => (redone[keyOf(item)] ?? 0) > 0;
+    return {
+      todo: upcoming.filter((item) => !isRedone(item)),
+      redo: upcoming.filter(isRedone),
+      done: items.slice(0, at).filter((item, i) => lastAt.get(keyOf(item)) === i),
+    };
+  };
+  /**
+   * How many cards each of the sessionParts has, for the progress; they add up to total.
    * @returns {{todo: number, redo: number, done: number, total: number}}
    */
   const tally = () => {
-    const redone = redos.subscribe();
-    const upcoming = queue.subscribe().slice(index.subscribe()); // each card at most once: a redo moves it
-    const redo = upcoming.filter((item) => (redone[keyOf(item)] ?? 0) > 0).length;
-    const total = cardCount();
-    return { todo: upcoming.length - redo, redo, done: total - upcoming.length, total };
+    const { todo, redo, done } = sessionParts();
+    return { todo: todo.length, redo: redo.length, done: done.length, total: cardCount() };
   };
+  /**
+   * A card as the overview lists it: a word or plain phrase with its translations, a scene by its title with its
+   * lines. The sense label tells the senses of one word apart, "" if there is nothing to tell.
+   */
+  const overviewEntry = (item) => {
+    const key = keyOf(item);
+    if (item.kind === "word") {
+      const first = firstTranslation(item);
+      const translations = first ? [first, ...otherTranslations(item)] : [];
+      return { key, text: item.original, senseLabel: senseLabelOf(item), translations, lines: [] };
+    }
+    if (isScene(item)) {
+      return { key, text: sceneTitle(item), senseLabel: "", translations: [], lines: item.lines };
+    }
+    const translations = [{ text: phraseTranslation(item), note: null, labels: "" }];
+    return { key, text: phraseText(item), senseLabel: "", translations, lines: [] };
+  };
+  /** the cards the open overview lists, in the order of sessionParts; [] while it is closed */
+  const overviewEntries = () => {
+    const part = overview.subscribe();
+    return part === null ? [] : sessionParts()[part].map(overviewEntry);
+  };
+  /** whether an entry of the overview shows its translation */
+  const isOverviewOpened = (key) => overviewOpened.subscribe().includes(key);
   /** whether an item is due: enough calendar days have passed since its last answer; it stays due until answered */
   const isDue = (item) =>
     localDay(now()) - localDay(new Date(item.levelChangedAt)) >= DAYS_UNTIL_DUE[item.level];
@@ -495,6 +541,28 @@ export function createPracticeModel(
     scene.update(item?.kind === "phrase" && isScene(item) ? createSceneModel(item, { onDone: reveal }) : null);
   }
 
+  /**
+   * Opens the overview of a part of the running session, all translations hidden. Ignored for a part without
+   * cards and while an answer is being given, which would change the list.
+   * @param {"todo" | "redo" | "done"} part
+   */
+  function openOverview(part) {
+    if (phase() !== "practice" || busy.peek() || pressed.peek() !== null) return;
+    if (sessionParts()[part].length === 0) return;
+    overviewOpened.update([]);
+    overview.update(part);
+  }
+
+  function closeOverview() {
+    overview.update(null);
+  }
+
+  /** shows or hides the translation of an entry of the overview */
+  function toggleOverviewEntry(key) {
+    const opened = overviewOpened.peek();
+    overviewOpened.update(opened.includes(key) ? opened.filter((other) => other !== key) : [...opened, key]);
+  }
+
   /** shows the forms of the current word; resolves once they are loaded */
   async function showForms() {
     const word = peekCurrent();
@@ -561,6 +629,7 @@ export function createPracticeModel(
     results.update(NO_RESULTS);
     error.update(null);
     levelsOffNotice.update(!progression.peek());
+    closeOverview();
     showCard(0);
   }
 
@@ -620,12 +689,13 @@ export function createPracticeModel(
    * translation, except on a scene card, which is revealed by playing it; after it the arrow keys answer, see
    * ANSWER_KEYS. An answer is first marked as pressed, so its button shows which one it was, and given a moment
    * later. The view leaves out presses meant for something else, like typing in a field. Keys do nothing until
-   * the notice that levels are off is acknowledged.
+   * the notice that levels are off is acknowledged, and while the overview is open.
    * @param {string} key as in KeyboardEvent.key
    * @returns {boolean} whether the press did something, so the view can keep the browser from acting on it too
    */
   function press(key) {
-    if (phase() !== "practice" || levelsOffNotice.peek() || busy.peek() || pressed.peek() !== null) return false;
+    if (phase() !== "practice" || levelsOffNotice.peek() || overview.peek() !== null) return false;
+    if (busy.peek() || pressed.peek() !== null) return false;
     if (!revealed.peek()) {
       if (!revealsCard(key) || isScene(peekCurrent())) return false;
       reveal();
@@ -663,6 +733,7 @@ export function createPracticeModel(
     error.update(null);
     progression.update(true);
     levelsOffNotice.update(false);
+    closeOverview();
   }
 
   /** opens the editor for the current word */
@@ -740,6 +811,12 @@ export function createPracticeModel(
     countAt,
     countLabel,
     tally,
+    overview,
+    overviewEntries,
+    isOverviewOpened,
+    openOverview,
+    closeOverview,
+    toggleOverviewEntry,
     cardCount,
     levelLabel,
     hasRecommended,

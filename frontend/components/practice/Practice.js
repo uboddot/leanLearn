@@ -4,6 +4,7 @@ import { LEVELS, SOURCES } from "../../models/PracticeModel.js";
 import { EditDialog } from "../shared/EditDialog.js";
 import { FormsDialog } from "../shared/FormsDialog.js";
 import { LevelsOffDialog } from "./LevelsOffDialog.js";
+import { OverviewDialog } from "./OverviewDialog.js";
 import { PhraseCard } from "./PhraseCard.js";
 import { PracticeAnswers, RevealButton } from "./PracticeAnswers.js";
 import { SceneCard } from "./SceneCard.js";
@@ -40,7 +41,7 @@ const BarLayer = ({ model, part, value, dir = "ltr" }) =>
   });
 
 /**
- * The progress of a running session: the counts, then one bar of all cards with those to do from the left,
+ * The progress of a running session: the counts, each opening the overview of its cards, then one bar of all cards with those to do from the left,
  * then the redone ones, then those done at the right end. As cards are done, their part grows and the others
  * shrink. Each part is a layer filled from its end: done from the right, redo from the right under it.
  */
@@ -54,9 +55,20 @@ const SessionProgress = ({ model }) =>
       TALLY.map(({ part, label }) =>
         h(
           "li",
-          { class: `practice__tally-count practice__tally-count--${part}` },
-          label,
-          h("strong", {}, () => model.tally()[part]),
+          { class: `practice__tally-item practice__tally-item--${part}` },
+          h(
+            "button",
+            {
+              type: "button",
+              class: `practice__tally-count practice__tally-count--${part}`,
+              title: "Show these cards",
+              "aria-haspopup": "dialog",
+              disabled: () => model.tally()[part] === 0,
+              onClick: () => model.openOverview(part),
+            },
+            label,
+            h("strong", {}, () => model.tally()[part]),
+          ),
         ),
       ),
     ),
@@ -469,6 +481,10 @@ export function Practice() {
       return shown && modal(h(FormsDialog, { ...shown, onClose: model.closeForms }));
     },
     () => model.edit.editing.subscribe() && modal(h(EditDialog, { editor: model.edit })),
+    () => {
+      const part = model.overview.subscribe();
+      return part && modal(h(OverviewDialog, { model, title: TALLY.find((t) => t.part === part).label }));
+    },
     () => model.levelsOffNotice.subscribe() && modal(h(LevelsOffDialog, { onAcknowledge: model.acknowledgeLevelsOff })),
   );
 }
