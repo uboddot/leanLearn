@@ -1,6 +1,6 @@
 import { h } from "../../laf/index.js";
 import { PracticeContext, SentenceContext } from "../../contexts.js";
-import { LEVELS, SOURCES } from "../../models/PracticeModel.js";
+import { DIRECTIONS, LEVELS, SOURCES } from "../../models/PracticeModel.js";
 import { EditDialog } from "../shared/EditDialog.js";
 import { FormsDialog } from "../shared/FormsDialog.js";
 import { LevelsOffDialog } from "./LevelsOffDialog.js";
@@ -177,6 +177,12 @@ function ChooseLevel({ model }) {
           pressed: () => model.source.subscribe(),
           onPick: model.setSource,
         }),
+        h(Toggle, {
+          label: "What a card shows first",
+          options: DIRECTIONS.map(({ direction, label }) => ({ value: direction, label })),
+          pressed: () => model.direction.subscribe(),
+          onPick: model.setDirection,
+        }),
         h(
           "label",
           { class: "practice__size", title: "How many cards a level session has at most" },
@@ -257,14 +263,25 @@ function ChooseLevel({ model }) {
   );
 }
 
-/** what a card shows after "Show translation"; a list of children, so called directly, not with h() */
-function revealed(model) {
+// the parts of a word card; the ones below that return a list of children are called directly, not with h()
+
+/** the grammar of the word; reactive like the other parts, so an edit of the running card shows at once */
+const Grammar = ({ model }) =>
+  h("p", { class: "practice__grammar" }, () => {
+    const parts = model.currentGrammar();
+    return parts.length > 0 && h(GrammarLine, { parts });
+  });
+
+const FormsButton = ({ model }) =>
+  h(
+    "button",
+    { type: "button", class: "button button--quiet practice__forms", onClick: model.showForms },
+    "Show forms",
+  );
+
+/** the main translation and, on request, the other ones */
+function translations(model) {
   return [
-    // reactive, so an edit of the running card shows at once
-    h("p", { class: "practice__grammar" }, () => {
-      const parts = model.currentGrammar();
-      return parts.length > 0 && h(GrammarLine, { parts });
-    }),
     h("p", { class: "practice__translation" }, () => {
       const translation = model.currentFirstTranslation();
       return translation && h(TranslationText, { translation });
@@ -294,6 +311,12 @@ function revealed(model) {
           ]
         : [],
     ),
+  ];
+}
+
+/** the end of a revealed card: other senses, examples, "Edit word" and the answers */
+function details(model) {
+  return [
     h("p", { class: "practice__other-senses" }, () => {
       const others = model.currentOtherSenses();
       return others.length > 0 && `Other senses: ${others.join(", ")}`;
@@ -310,6 +333,20 @@ function revealed(model) {
     h(PracticeAnswers, { model }),
   ];
 }
+
+/** what a card shows after "Show translation" */
+const revealedTranslation = (model) => [h(Grammar, { model }), ...translations(model), ...details(model)];
+
+/** what a card that asks for the word shows after "Show Finnish" */
+const revealedFinnish = (model) => [
+  h("p", { class: "practice__word", lang: "fi" }, () => model.current()?.original),
+  h("p", { class: "practice__word-info" }, () =>
+    model.current()?.ipa && h("span", { class: "practice__ipa" }, model.current().ipa),
+  ),
+  h(FormsButton, { model }),
+  h(Grammar, { model }),
+  ...details(model),
+];
 
 /** a session: head, progress and the card of the current word or phrase */
 /** whether a key press is meant for something other than the card: typing, a shortcut, a focused control */
@@ -331,9 +368,9 @@ function Session({ model }) {
       "div",
       { class: "practice__head" },
       h("span", { class: "practice__level-label" }, model.levelLabel),
-      // Word / Sentence only changes word cards
+      // Word / Sentence only changes word cards that show Finnish first
       () =>
-        model.practicesWords() &&
+        model.choosesPrompt() &&
         h(Toggle, {
           label: "Show on the card",
           options: PROMPTS.map(({ mode, label }) => ({ value: mode, label })),
@@ -359,7 +396,7 @@ function Session({ model }) {
     ),
     h(SessionProgress, { model }),
     () => {
-      if (model.currentKind() === "word") return h(WordCard, { model });
+      if (model.currentKind() === "word") return h(model.asksFinnish() ? TranslationFirstCard : WordCard, { model });
       return model.currentIsScene() ? h(SceneCard, { model }) : h(PhraseCard, { model });
     },
   ).render();
@@ -419,12 +456,21 @@ function WordCard({ model }) {
     () =>
       model.noSentence() &&
       h("p", { class: "practice__hint" }, "No example sentence yet, add one with Edit word."),
-    h(
-      "button",
-      { type: "button", class: "button button--quiet practice__forms", onClick: model.showForms },
-      "Show forms",
+    h(FormsButton, { model }),
+    () => (model.revealed.subscribe() ? revealedTranslation(model) : h(RevealButton, { model })),
+  );
+}
+
+/** the card of a word the other way round: its translation; revealed, the word */
+function TranslationFirstCard({ model }) {
+  return h(
+    "div",
+    { class: "practice__card practice__card--translation-first" },
+    ...translations(model),
+    h("p", { class: "practice__word-info" }, () =>
+      model.currentPos() && h("em", { class: "practice__pos" }, model.currentPos()),
     ),
-    () => (model.revealed.subscribe() ? revealed(model) : h(RevealButton, { model })),
+    () => (model.showsFinnish() ? revealedFinnish(model) : h(RevealButton, { model })),
   );
 }
 

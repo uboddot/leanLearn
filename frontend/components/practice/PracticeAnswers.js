@@ -20,12 +20,12 @@ const KEY_SYMBOLS = { ArrowLeft: "←", ArrowDown: "↓", ArrowRight: "→" };
 /** the key that does what its button does, shown while the pointer is on the button */
 const KeyHint = ({ text }) => h("kbd", { class: "practice__key", "aria-hidden": "true" }, text);
 
-/** "Show translation" under an unrevealed card; any key does the same */
+/** "Show translation", or "Show Finnish" on a card that asks for it, under an unrevealed card; any key does the same */
 export function RevealButton({ model }) {
   return h(
     "button",
     { type: "button", class: "button button--accent practice__reveal", onClick: model.reveal },
-    "Show translation",
+    () => (model.asksFinnish() ? "Show Finnish" : "Show translation"),
     h(KeyHint, { text: "any key" }),
   );
 }

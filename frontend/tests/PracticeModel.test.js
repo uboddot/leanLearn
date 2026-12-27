@@ -1855,3 +1855,178 @@ test("overview: a phrase has its text and translation, a scene its title and lin
   assert.equal(scene.text, "At the café");
   assert.deepEqual(scene.lines, phrases[1].lines);
 });
+
+/** a random that gives these numbers in turn, then 0 */
+const randomOf = (...numbers) => () => numbers.shift() ?? 0;
+
+/** words of level 1, some with examples, senses or without a translation, and the phrases */
+const directionWords = [
+  { id: "1", original: "talo", translations: [{ text: "house" }, { text: "building" }], level: 1, pos: "noun",
+    tags: ["home"], examples: ["Talo on iso."], levelChangedAt: "2026-01-01T10:00:00Z" },
+  { id: "2", original: "vesi", translations: [{ text: "water" }], level: 1, tags: ["home"], examples: [],
+    levelChangedAt: "2026-01-01T10:00:00Z" },
+];
+
+async function withDirection(direction, { list = directionWords, random = () => 0, service = {} } = {}) {
+  const model = createPracticeModel(
+    { getVocis: async () => list, practiceVoci: async (id) => list.find((w) => w.id === id), ...service },
+    { forms: async () => [] },
+    keepOrder,
+    random,
+    undefined,
+    fakePhraseService(),
+    0,
+    () => new Date("2026-02-01T10:00:00Z"),
+  );
+  await model.load();
+  model.setDirection(direction);
+  return model;
+}
+
+test("direction: Finnish comes first until another one is chosen, which stays until clear", async () => {
+  const model = await withPhrases();
+  assert.equal(model.direction.peek(), "finnish");
+  model.start(1);
+  assert.equal(model.asksFinnish(), false);
+  assert.equal(model.showsFinnish(), true);
+  model.back();
+
+  model.setDirection("translation");
+  model.start(1);
+  assert.equal(model.asksFinnish(), true);
+  model.back();
+  assert.equal(model.asksFinnish(), false);
+  model.start(1);
+  assert.equal(model.asksFinnish(), true);
+
+  model.clear();
+  assert.equal(model.direction.peek(), "finnish");
+});
+
+test("direction: a translation-first word hides its Finnish until the reveal", async () => {
+  const model = await withDirection("translation");
+  model.start(1);
+
+  assert.equal(model.showsFinnish(), false);
+  assert.equal(model.currentTranslation(), "house");
+  assert.equal(model.moreTranslationsLabel(), "+1 more");
+  await model.showForms();
+  assert.equal(model.shownForms(), null);
+
+  assert.equal(model.press("x"), true);
+  assert.equal(model.asksFinnish(), true);
+  assert.equal(model.showsFinnish(), true);
+  await model.showForms();
+  assert.equal(model.shownForms().voci.original, "talo");
+
+  await model.answer("KNOWN");
+  assert.equal(model.current().id, "2");
+  assert.equal(model.showsFinnish(), false);
+});
+
+test("direction: a translation-first card has no sense hints, which contain the word", async () => {
+  const senses = directionWords.map((word) => ({ ...word, original: "kuusi" }));
+  const model = await withDirection("finnish", { list: senses });
+  model.start(1);
+  assert.notEqual(model.currentSenseExample(), null);
+  assert.equal(model.currentSenseLabel(), "sense 1 of 2");
+  model.back();
+
+  model.setDirection("translation");
+  model.start(1);
+  assert.equal(model.currentSenseExample(), null);
+  assert.equal(model.currentSenseLabel(), "");
+});
+
+test("direction: the sentence prompt only matters for Finnish-first cards", async () => {
+  // the first two numbers draw the directions: talo translation first, vesi Finnish first
+  const model = await withDirection("mixed", { random: randomOf(0.2, 0.7) });
+  model.setPrompt("sentence");
+  model.start(1);
+  assert.equal(model.choosesPrompt(), true);
+  assert.equal(model.cardSentence(), null);
+  model.reveal();
+  await model.answer("STAY");
+  assert.equal(model.noSentence(), true); // vesi, Finnish first without a sentence
+  model.back();
+
+  model.setDirection("translation");
+  assert.equal(model.choosesPrompt(), false);
+  model.start(1);
+  model.reveal();
+  await model.answer("STAY");
+  assert.equal(model.noSentence(), false);
+  model.back();
+
+  model.setDirection("finnish");
+  assert.equal(model.choosesPrompt(), true);
+  model.setSource("phrases");
+  assert.equal(model.choosesPrompt(), false);
+});
+
+test("direction: mixed draws one per card, which keeps it after a redo and a shuffle", async () => {
+  const model = await withDirection("mixed", { random: randomOf(0.7, 0.2) });
+  model.start(1);
+  const seen = [];
+  const see = () => seen.push([model.current().id, model.asksFinnish()]);
+
+  see();
+  model.reveal();
+  await model.answer("REDO");
+  see();
+  model.shuffleRest();
+  see();
+  model.reveal();
+  await model.answer("REDO");
+  see();
+
+  assert.deepEqual(seen, [["1", false], ["2", true], ["2", true], ["1", false]]);
+});
+
+test("direction: recommended and tag sessions follow it", async () => {
+  const model = await withDirection("translation");
+  model.startRecommended();
+  assert.equal(model.phase(), "practice");
+  assert.equal(model.asksFinnish(), true);
+  model.back();
+
+  model.togglePicked("home");
+  model.startTags();
+  assert.equal(model.phase(), "practice");
+  assert.equal(model.asksFinnish(), true);
+});
+
+test("direction: a plain phrase can be translation first, a scene never is", async () => {
+  const model = await withDirection("translation");
+  model.setSource("phrases");
+  model.start(1);
+  assert.equal(model.asksFinnish(), true);
+  assert.equal(model.showsFinnish(), false);
+  model.reveal();
+  assert.equal(model.showsFinnish(), true);
+  model.back();
+
+  model.start(2);
+  assert.equal(model.currentIsScene(), true);
+  assert.equal(model.asksFinnish(), false);
+});
+
+test("direction: a word without a translation shows its Finnish, also once an edit removes it", async () => {
+  const list = [{ id: "1", original: "talo", translations: [], level: 1 }, directionWords[1]];
+  const model = await withDirection("translation", {
+    list,
+    service: { updateVoci: async (id) => ({ ...list.find((w) => w.id === id), translations: [] }) },
+  });
+  model.start(1);
+  assert.equal(model.asksFinnish(), false);
+  model.reveal();
+  await model.answer("STAY");
+
+  assert.equal(model.asksFinnish(), true);
+  model.reveal();
+  model.editCurrent();
+  model.edit.original.update("vedet");
+  await model.edit.save();
+  assert.deepEqual(model.current().translations, []);
+  assert.equal(model.asksFinnish(), false);
+});
