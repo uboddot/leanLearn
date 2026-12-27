@@ -1,5 +1,9 @@
 package com.leanLearn.backend.services;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -7,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.model.entity.AppUser;
 import com.leanLearn.backend.model.dto.AuthRequest;
+import com.leanLearn.backend.model.dto.RegisterRequest;
 import com.leanLearn.backend.model.dto.UserDTO;
 import com.leanLearn.backend.repository.AppUserRepository;
 
@@ -16,15 +21,31 @@ public class AuthService {
     private final AppUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final byte[] registrationCode;
 
-    public AuthService(AppUserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    /**
+     * @param registrationCode shared code needed to register ({@code app.registration.code})
+     */
+    public AuthService(AppUserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+            @Value("${app.registration.code:}") String registrationCode) {
+        if (registrationCode.isBlank()) {
+            throw new IllegalStateException("app.registration.code (env APP_REGISTRATION_CODE) must be set");
+        }
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.registrationCode = registrationCode.getBytes(StandardCharsets.UTF_8);
     }
 
-    /** Creates a new user. Fails with 409 if the username is taken. */
-    public UserDTO register(AuthRequest request) {
+    /**
+     * Creates a new user. Fails with 403 if the registration code is wrong, checked first so that nobody without the
+     * code learns which usernames exist, and with 409 if the username is taken.
+     */
+    public UserDTO register(RegisterRequest request) {
+        // constant time, so the response time does not reveal how much of the code is right
+        if (!MessageDigest.isEqual(registrationCode, request.registrationCode().getBytes(StandardCharsets.UTF_8))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Wrong registration code");
+        }
         if (userRepository.existsByUsername(request.username())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username is already taken");
         }

@@ -23,8 +23,8 @@ async function post(path, body) {
 }
 
 /** @returns {Promise<User>} */
-export function register(username, password) {
-  return post("/api/auth/register", { username, password });
+export function register(username, password, registrationCode) {
+  return post("/api/auth/register", { username, password, registrationCode });
 }
 
 /** @returns {Promise<User>} */

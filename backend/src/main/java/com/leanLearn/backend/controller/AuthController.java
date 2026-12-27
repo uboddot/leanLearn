@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.OpenApiConfig;
 import com.leanLearn.backend.model.dto.AuthRequest;
+import com.leanLearn.backend.model.dto.RegisterRequest;
 import com.leanLearn.backend.model.dto.UserDTO;
 import com.leanLearn.backend.services.AuthService;
 
@@ -40,12 +41,15 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    @Operation(summary = "Register", description = "Creates a user and logs it in by setting the auth cookie")
+    @Operation(summary = "Register", description = "Creates a user and logs it in by setting the auth cookie. "
+            + "Needs the shared registration code of this server.")
     @ApiResponse(responseCode = "201", description = "User created, auth cookie set",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = UserDTO.class)))
-    @ApiResponse(responseCode = "400", description = "Invalid username or password format", content = @Content)
+    @ApiResponse(responseCode = "400", description = "Invalid username or password format, or no registration code",
+            content = @Content)
+    @ApiResponse(responseCode = "403", description = "Wrong registration code", content = @Content)
     @ApiResponse(responseCode = "409", description = "Username is already taken", content = @Content)
-    public ResponseEntity<UserDTO> register(@Valid @RequestBody AuthRequest request) {
+    public ResponseEntity<UserDTO> register(@Valid @RequestBody RegisterRequest request) {
         UserDTO user = authService.register(request);
         return withCookie(ResponseEntity.status(HttpStatus.CREATED), user);
     }

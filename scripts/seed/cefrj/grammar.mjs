@@ -27,6 +27,8 @@ const PASSWORD = process.env.LEANLEARN_PASSWORD ?? (LOCAL ? 'cefr-seed-dev-only'
 if (!PASSWORD) {
   throw new Error(`${BASE_URL} is not a local dev stack: set LEANLEARN_USER and LEANLEARN_PASSWORD of an existing user`);
 }
+/** needed to register the user; the default is the one of application-dev.yml */
+const REGISTRATION_CODE = process.env.APP_REGISTRATION_CODE ?? 'leanlearn-dev';
 /** pause between two lookups, each about two wiktapi requests */
 const DELAY_MS = Number(process.env.DELAY_MS ?? 1000);
 const MAX_ATTEMPTS = 5;
@@ -45,14 +47,14 @@ function cacheFile(word) {
 
 /** Logs in, on a local dev stack registering the user first if it does not exist yet. Returns the auth cookie. */
 async function login() {
-  const post = path => fetch(`${BASE_URL}/api/auth/${path}`, {
+  const post = (path, extra = {}) => fetch(`${BASE_URL}/api/auth/${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: USER, password: PASSWORD }),
+    body: JSON.stringify({ username: USER, password: PASSWORD, ...extra }),
   });
   let response = await post('login');
   if (response.status === 401 && LOCAL) {
-    const registered = await post('register');
+    const registered = await post('register', { registrationCode: REGISTRATION_CODE });
     if (!registered.ok) throw new Error(`register ${USER}: HTTP ${registered.status}`);
     response = await post('login');
   }

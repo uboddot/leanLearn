@@ -23,6 +23,8 @@ app:
   jwt:
     secret: ${APP_JWT_SECRET:bGVhbmxlYXJuLWRldi1vbmx5LWp3dC1zZWNyZXQtbm90LWZvci1wcm9kdWN0aW9u} # dev only
     cookie-secure: false # dev runs on plain http
+  registration:
+    code: ${APP_REGISTRATION_CODE:leanlearn-dev} # dev only
 
 # Enable all actuator endpoints for development, except dumps: a heap dump would contain secrets like GEMINI_API_KEY
 management:

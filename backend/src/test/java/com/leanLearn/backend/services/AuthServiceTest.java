@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
@@ -14,6 +15,8 @@ import java.util.Optional;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,24 +24,28 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.model.entity.AppUser;
 import com.leanLearn.backend.model.dto.AuthRequest;
+import com.leanLearn.backend.model.dto.RegisterRequest;
 import com.leanLearn.backend.model.dto.UserDTO;
 import com.leanLearn.backend.repository.AppUserRepository;
 
 class AuthServiceTest {
 
+    private static final String CODE = "test-code-ä";
+
     private final AppUserRepository repository = mock(AppUserRepository.class);
     private final PasswordEncoder encoder = new BCryptPasswordEncoder(4);
-    private final AuthService authService =
-            new AuthService(repository, encoder, new JwtService(JwtServiceTest.SECRET, Duration.ofHours(1)));
+    private final JwtService jwtService = new JwtService(JwtServiceTest.SECRET, Duration.ofHours(1));
+    private final AuthService authService = new AuthService(repository, encoder, jwtService, CODE);
 
     private final AuthRequest request = new AuthRequest("anna", "secret123");
+    private final RegisterRequest registerRequest = new RegisterRequest("anna", "secret123", CODE);
 
     @Test
     void registerStoresHashedPassword() {
         when(repository.existsByUsername("anna")).thenReturn(false);
         when(repository.save(any(AppUser.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        UserDTO user = authService.register(request);
+        UserDTO user = authService.register(registerRequest);
 
         assertThat(user.username()).isEqualTo("anna");
         assertThat(user.usesAiFeatures()).isFalse();
@@ -50,10 +57,34 @@ class AuthServiceTest {
     void registerRejectsTakenUsername() {
         when(repository.existsByUsername("anna")).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.register(request))
+        assertThatThrownBy(() -> authService.register(registerRequest))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
         verify(repository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "wrong", "test-code", "TEST-CODE-Ä", "test-code-ä "})
+    void registerRejectsWrongCodeBeforeLookingUpTheUsername(String code) {
+        assertThatThrownBy(() -> authService.register(new RegisterRequest("anna", "secret123", code)))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                    assertThat(e.getReason()).isEqualTo("Wrong registration code");
+                });
+        verifyNoInteractions(repository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " "})
+    void failsWithoutRegistrationCode(String code) {
+        assertThatThrownBy(() -> new AuthService(repository, encoder, jwtService, code))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("APP_REGISTRATION_CODE");
+    }
+
+    @Test
+    void registerRequestDoesNotPrintSecrets() {
+        assertThat(registerRequest.toString()).contains("anna").doesNotContain("secret123", CODE);
     }
 
     @Test
