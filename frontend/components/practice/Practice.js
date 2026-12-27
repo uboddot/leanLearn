@@ -8,6 +8,7 @@ import { OverviewDialog } from "./OverviewDialog.js";
 import { PhraseCard } from "./PhraseCard.js";
 import { PracticeAnswers, RevealButton } from "./PracticeAnswers.js";
 import { SceneCard } from "./SceneCard.js";
+import { Switch } from "../shared/Switch.js";
 import { TagFilter } from "../shared/TagChips.js";
 import { SentencePractice, SentenceStart } from "./SentencePractice.js";
 import { GrammarLine, TranslationText } from "../shared/TranslationText.js";
@@ -199,18 +200,12 @@ function ChooseLevel({ model }) {
             },
           }),
         ),
-        h(
-          "button",
-          {
-            type: "button",
-            class: "practice__switch",
-            role: "switch",
-            title: "Off: practice with Redo and Done only, levels stay as they are",
-            "aria-checked": () => String(model.progression.subscribe()),
-            onClick: model.toggleProgression,
-          },
-          "Level progression",
-        ),
+        h(Switch, {
+          label: "Level progression",
+          title: "Off: practice with Redo and Done only, levels stay as they are",
+          isOn: () => model.progression.subscribe(),
+          onToggle: model.toggleProgression,
+        }),
       ),
     ),
     // only once the user has tags; "All" practises every item
