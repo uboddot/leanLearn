@@ -49,4 +49,8 @@ public class AppUser {
     public boolean usesAiFeatures() {
         return usesAiFeatures;
     }
+
+    public void setUsesAiFeatures(boolean usesAiFeatures) {
+        this.usesAiFeatures = usesAiFeatures;
+    }
 }

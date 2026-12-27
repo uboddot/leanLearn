@@ -26,6 +26,7 @@ import com.leanLearn.backend.model.entity.AppUser;
 import com.leanLearn.backend.model.dto.AuthRequest;
 import com.leanLearn.backend.model.dto.RegisterRequest;
 import com.leanLearn.backend.model.dto.UserDTO;
+import com.leanLearn.backend.model.dto.UserUpdateRequest;
 import com.leanLearn.backend.repository.AppUserRepository;
 
 class AuthServiceTest {
@@ -113,6 +114,24 @@ class AuthServiceTest {
         when(repository.findById("gone")).thenReturn(Optional.empty());
 
         assertUnauthorized(() -> authService.me("gone"));
+    }
+
+    @Test
+    void updateMeTurnsAiFeaturesOnAndOff() {
+        AppUser anna = new AppUser("anna", "hash");
+        when(repository.findById("u1")).thenReturn(Optional.of(anna));
+
+        assertThat(authService.updateMe("u1", new UserUpdateRequest(true)).usesAiFeatures()).isTrue();
+        assertThat(anna.usesAiFeatures()).isTrue();
+        assertThat(authService.updateMe("u1", new UserUpdateRequest(false)).usesAiFeatures()).isFalse();
+        assertThat(anna.usesAiFeatures()).isFalse();
+    }
+
+    @Test
+    void updateMeOfDeletedUserIsUnauthorized() {
+        when(repository.findById("gone")).thenReturn(Optional.empty());
+
+        assertUnauthorized(() -> authService.updateMe("gone", new UserUpdateRequest(true)));
     }
 
     private static void assertUnauthorized(ThrowingCallable call) {

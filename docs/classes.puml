@@ -15,6 +15,7 @@ package controller {
     +login(AuthRequest) : UserDTO
     +logout()
     +me(userId) : UserDTO
+    +updateMe(userId, UserUpdateRequest) : UserDTO
   }
   class VociController <<RestController /api/voci>> {
     +getAll(userId) : List<VociDTO>
@@ -61,6 +62,7 @@ package services {
     +register(RegisterRequest) : UserDTO
     +login(AuthRequest) : UserDTO
     +me(userId) : UserDTO
+    +updateMe(userId, UserUpdateRequest) : UserDTO
     +tokenFor(UserDTO) : String
   }
   class JwtService <<Service>> {
@@ -281,7 +283,7 @@ package model {
   }
 
   package "model.dto (DTOs and requests)" as dtos {
-    class "AuthRequest, RegisterRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO, CefrImportRequest, CefrImportDTO" as DtoList <<records>>
+    class "AuthRequest, RegisterRequest, UserDTO, UserUpdateRequest,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO, CefrImportRequest, CefrImportDTO" as DtoList <<records>>
   }
 }
 

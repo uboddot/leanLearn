@@ -3,14 +3,19 @@ package com.leanLearn.backend.controller;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -25,6 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.leanLearn.backend.config.AuthCookie;
 import com.leanLearn.backend.config.SecurityConfig;
 import com.leanLearn.backend.model.dto.UserDTO;
+import com.leanLearn.backend.model.dto.UserUpdateRequest;
 import com.leanLearn.backend.services.AuthService;
 import com.leanLearn.backend.services.JwtService;
 
@@ -133,5 +139,32 @@ class AuthControllerTest {
         mockMvc.perform(get("/api/auth/me").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1"))))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"id\":\"u1\",\"username\":\"anna\",\"usesAiFeatures\":true}"));
+    }
+
+    @Test
+    void updateMeReturnsTheUpdatedUser() throws Exception {
+        when(authService.updateMe("u1", new UserUpdateRequest(false))).thenReturn(new UserDTO("u1", "anna", false));
+
+        mockMvc.perform(patch("/api/auth/me").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1")))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"usesAiFeatures\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"id\":\"u1\",\"username\":\"anna\",\"usesAiFeatures\":false}"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"usesAiFeatures\":null}", "{\"usesAiFeatures\":\"maybe\"}"})
+    void updateMeRejectsAMissingOrInvalidFlag(String body) throws Exception {
+        mockMvc.perform(patch("/api/auth/me").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        verify(authService, never()).updateMe(any(), any());
+    }
+
+    @Test
+    void updateMeWithoutCookieIsUnauthorized() throws Exception {
+        mockMvc.perform(patch("/api/auth/me").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"usesAiFeatures\":true}"))
+                .andExpect(status().isUnauthorized());
+        verify(authService, never()).updateMe(any(), any());
     }
 }
