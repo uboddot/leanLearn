@@ -17,6 +17,7 @@ docker compose -f docker-compose.dev.yml up -d --build
 | db       | localhost:5432 (db/user/password `leanlearn`)  |
 
 - Swagger UI (dev profile only): http://localhost:8080/swagger-ui/index.html
+- Registration code (dev profile only): `leanlearn-dev`, needed to create an account.
 - Demo user (dev profile only): `demo` / `demo1234`, with AI features and 100 common Finnish words at mixed levels. Seeded by `backend/src/main/resources/db/dev-seed/`, which `application-dev.yml` adds to the Flyway locations; skipped if a user `demo` already exists.
 - Frontend changes: refresh the browser (nginx serves `frontend/` live).
 - Backend `src/` changes: `docker compose -f docker-compose.dev.yml restart backend` (`src/` is mounted and recompiled on start). `pom.xml` changes need `docker compose -f docker-compose.dev.yml up -d --build backend`.
@@ -43,7 +44,7 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 - CEFR word lists (`cefr_word`, `cefr_word_translation`): the A1 and A2 words of *The CEFR-J Wordlist Version 1.5. Compiled by Yukio Tono, Tokyo University of Foreign Studies.* ([olp-en-cefrj](https://github.com/openlanguageprofiles/olp-en-cefrj), free for commercial use if cited), translated to Finnish with wiktapi.dev and reviewed by hand, with pronunciation and grammar (the same columns as a saved word) looked up once from Wiktionary. Read with `GET /api/cefr-lists` (levels with counts) and `/api/cefr-lists/{level}`, shown on the Word lists page (More menu) with the citation. `POST /api/cefr-lists/{level}/import` with `{"count": N}` (1–200) adds N random list words the user does not have yet to their words, at level 1 and tagged with the level (e.g. `a1`); every list word they already have (same original, case ignored, and part of speech) is filled in instead, never reset. The Word lists page shows the lists A–Z like the user's words and offers the import as "Add to my words".
 - Regenerate the seed with the dev tools in `scripts/seed/cefrj/` (Node 22, no dependencies):
   1. `node scripts/seed/cefrj/translate.mjs` reads the CEFR-J CSV, looks every word up on wiktapi.dev (cached in the git-ignored `scripts/seed/cefrj/.cache/`, so reruns make no requests), applies `overrides.csv` (`headword,pos,finnish,skip`; a Finnish word replaces the chosen one, `skip` drops the row) and writes `cefrj-a1-a2-fi.csv`. The `flagged` column marks rows to review; fix them in `overrides.csv` and rerun.
-  2. With the dev stack running, `LEANLEARN_URL=http://localhost:5173 node scripts/seed/cefrj/grammar.mjs` looks every Finnish word up once through the backend's dictionary endpoint and writes its pronunciation and grammar to `cefrj-a1-a2-fi-grammar.csv`, so importing a list later needs no lookups. It logs in as a dev user `cefr-seed` without AI features, so no LLM guesses (on a local stack created if missing; elsewhere it needs `LEANLEARN_USER`/`LEANLEARN_PASSWORD` of an existing user), waits 1 s between lookups (`DELAY_MS`) to spare wiktapi.dev, and caches the answers in `.cache/dictionary/`. A full run takes about an hour.
+  2. With the dev stack running, `LEANLEARN_URL=http://localhost:5173 node scripts/seed/cefrj/grammar.mjs` looks every Finnish word up once through the backend's dictionary endpoint and writes its pronunciation and grammar to `cefrj-a1-a2-fi-grammar.csv`, so importing a list later needs no lookups. It logs in as a dev user `cefr-seed` without AI features, so no LLM guesses (on a local stack created if missing, with `APP_REGISTRATION_CODE` or the dev default; elsewhere it needs `LEANLEARN_USER`/`LEANLEARN_PASSWORD` of an existing user), waits 1 s between lookups (`DELAY_MS`) to spare wiktapi.dev, and caches the answers in `.cache/dictionary/`. A full run takes about an hour.
   3. `node scripts/seed/cefrj/to-sql.mjs backend/src/main/resources/db/migration/V<yyyyMMddHHmm>__<name>.sql` writes the seed migration. Ids are stable, derived from level and position. An applied seed is never edited: a change goes into a new migration.
 
 ## Configuration
@@ -52,6 +53,7 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 |---------------------|---------|---------|
 | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | DB connection | dev: `jdbc:postgresql://localhost:5432/leanlearn`, `leanlearn`/`leanlearn` (compose uses host `db`); prod: none, must be set |
 | `APP_JWT_SECRET` (`app.jwt.secret`) | JWT signing key, base64, >= 256 bits | prod: empty, startup fails; dev: fixed dev-only key |
+| `APP_REGISTRATION_CODE` (`app.registration.code`) | Shared code needed to register; login does not need it | prod: empty, startup fails; dev: `leanlearn-dev` |
 | `app.jwt.expiration` | Login lifetime | `7d` |
 | `app.jwt.cookie-secure` | Secure flag on the auth cookie | `true`; dev `false` |
 | `app.cors.allowed-origins` | Allowed CORS origins | empty; dev `http://localhost:*,http://127.0.0.1:*` |
@@ -69,7 +71,7 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 ## Deployment
 
 - `backend/Dockerfile`: multi-stage build (`maven:*-temurin-25` builds the jar, `eclipse-temurin:25` runs it on port 8080), meant to be published as `ghcr.io/<owner>/backend_lean_learn`.
-- Prod needs `SPRING_DATASOURCE_*` and `APP_JWT_SECRET`. `GEMINI_API_KEY` is optional; without it LLM features are off.
+- Prod needs `SPRING_DATASOURCE_*`, `APP_JWT_SECRET` and `APP_REGISTRATION_CODE`. `GEMINI_API_KEY` is optional; without it LLM features are off.
 - No CI workflows and no frontend production image yet.
 
 ## Branches
