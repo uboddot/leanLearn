@@ -97,3 +97,39 @@ test("clear removes the error", async () => {
   model.clear();
   assert.equal(model.error.peek(), null);
 });
+
+test("a save that fails after clear shows no error and does not block the next one", async () => {
+  let fail;
+  const { model, calls } = await setup(() => new Promise((_, reject) => (fail = reject)));
+  const first = model.toggleAi();
+  const failFirst = fail;
+  model.clear();
+  assert.equal(model.saving.peek(), false);
+  const second = model.toggleAi();
+  assert.equal(calls.length, 2);
+  failFirst(httpError(500));
+  await first;
+  assert.equal(model.error.peek(), null);
+  assert.equal(model.saving.peek(), true);
+  fail(httpError(500));
+  await second;
+  assert.equal(model.saving.peek(), false);
+});
+
+test("a save that succeeds after leaving the page still updates the user", async () => {
+  let finish;
+  const { model } = await setup(() => new Promise((resolve) => (finish = resolve)));
+  const saved = model.toggleAi();
+  model.clear();
+  finish({ ...anna, usesAiFeatures: true });
+  await saved;
+  assert.equal(model.usesAi(), true);
+  assert.equal(model.error.peek(), null);
+});
+
+test("an answer for another user, logged in in another tab, shows an error", async () => {
+  const { auth, model } = await setup(async (changes) => ({ id: "u2", username: "ben", ...changes }));
+  await model.toggleAi();
+  assert.deepEqual(auth.user.peek(), anna);
+  assert.match(model.error.peek(), /another tab/);
+});

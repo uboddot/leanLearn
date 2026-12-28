@@ -32,9 +32,14 @@ export function createAuthModel(service) {
     loggedIn.update(next !== null);
   }
 
-  /** Shows changed settings of the current user. Ignored if they logged out or changed meanwhile. */
+  /**
+   * Shows changed settings of the current user. Ignored if they logged out or changed meanwhile.
+   * @returns {boolean} whether `updated` is the current user
+   */
   function replaceUser(updated) {
-    if (user.peek()?.id === updated.id) user.update(updated);
+    if (user.peek()?.id !== updated.id) return false;
+    user.update(updated);
+    return true;
   }
 
   async function init() {
