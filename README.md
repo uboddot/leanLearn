@@ -37,7 +37,7 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 | PostgreSQL 17 | App data, schema via Flyway                                        | `docker-compose.dev.yml` (`db`), `spring.datasource.*`, `backend/src/main/resources/db/migration/` |
 | wiktapi.dev   | Dictionary lookup, word forms and English → Finnish translations (Wiktionary data), cached in memory until restart | `app.dictionary.wiktapi.*` in `application.yml`, `config/WiktapiConfig.java` |
 | Google Gemini | LLM features (optional), called through Spring AI's `ChatClient` (starter `spring-ai-starter-model-google-genai`) in `services/llm/SpringAiLlmClient`, behind the provider-neutral `services/llm/LlmClient`. Today: guessing the lemma of words without a dictionary entry (e.g. `hassulta` → `hassu`), checked against the lemma's forms, writing practice sentences from a random pick of the user's words, and suggesting an example sentence for one sense of a word, in contrast to its other senses. Only for users with `app_user.uses_ai_features` (true for users created before it existed, false for new ones), which users switch on their profile page (`#/profile`, `PATCH /api/auth/me`) | `spring.ai.*` and `app.llm.*` in `application.yml`, `services/llm/SpringAiLlmClient.java` |
-| nginx         | Serves `frontend/`, proxies `/api/` to the backend (dev)           | `frontend/nginx.conf`, `docker-compose.dev.yml` (`frontend`) |
+| nginx         | Serves `frontend/`, proxies `/api/` to the backend. In prod it also limits login and register attempts per client IP | dev: `frontend/nginx.conf`, `docker-compose.dev.yml` (`frontend`); prod: `frontend/nginx.prod.conf`, `frontend/Dockerfile` |
 
 ## Data sources
 
@@ -63,6 +63,7 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 | `spring.ai.google.genai.chat.model` / `max-output-tokens` / `response-mime-type` | Gemini model, cap on billed output tokens per request, JSON answers | `gemini-3.5-flash-lite`, `1024`, `application/json` |
 | `spring.ai.retry.max-attempts` | Attempts per LLM request; 1 fails fast on errors and 429 instead of paying for retries | `1` |
 | `app.llm.daily-limit-per-user` | LLM requests per user and UTC day, for all LLM features; counted in memory, so a restart resets it | `100` |
+| `BACKEND_URL` | Backend address for the frontend production image, without a trailing slash, e.g. `http://backend.railway.internal:8080` | none, must be set |
 | Spring profile `dev` | Swagger UI, all actuators, dev defaults above | off; `Dockerfile.dev` enables it |
 | `DB_PORT` / `BACKEND_PORT` / `FRONTEND_PORT` | Host ports in compose | `5432` / `8080` / `5173` |
 
@@ -72,7 +73,9 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 
 - `backend/Dockerfile`: multi-stage build (`maven:*-temurin-25` builds the jar, `eclipse-temurin:25` runs it on port 8080), meant to be published as `ghcr.io/<owner>/backend_lean_learn`.
 - Prod needs `SPRING_DATASOURCE_*`, `APP_JWT_SECRET` and `APP_REGISTRATION_CODE`. `GEMINI_API_KEY` is optional; without it LLM features are off.
-- No CI workflows and no frontend production image yet.
+- `frontend/Dockerfile`: `nginx:alpine` with the static files and `frontend/nginx.prod.conf`, on port 80. Needs `BACKEND_URL`.
+- The frontend image limits `/api/auth/login` and `/api/auth/register` together to 5 attempts per minute and client IP, after a burst; more get a 429. It takes the IP from the `X-Real-IP` header, which Railway's proxy sets. Without that header there is no limit, so another host in front must set it too, overwriting what the client sends.
+- No CI workflows yet.
 
 ## Branches
 

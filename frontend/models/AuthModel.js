@@ -5,6 +5,7 @@ const MESSAGES = {
   401: "Wrong username or password.",
   403: "Wrong registration code.",
   409: "This username is already taken.",
+  429: "Too many attempts. Wait a minute and try again.",
 };
 
 /**

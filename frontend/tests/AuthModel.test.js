@@ -118,6 +118,18 @@ test("taken username shows a message", async () => {
   assert.equal(model.error.peek(), "This username is already taken.");
 });
 
+test("too many attempts show a message", async () => {
+  const model = createAuthModel(
+    stubService({
+      login: async () => {
+        throw httpError(429);
+      },
+    }),
+  );
+  await model.submit("anna", "secret123");
+  assert.equal(model.error.peek(), "Too many attempts. Wait a minute and try again.");
+});
+
 test("unknown errors show the error message", async () => {
   const model = createAuthModel(
     stubService({

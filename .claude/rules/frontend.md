@@ -13,7 +13,7 @@
 - Use relative imports (`../../laf/index.js`).
 - Props: `onClick` etc. for events, `class` (not `className`).
 - API calls go to `/api/...`.
-- Serving: in dev, compose runs nginx at `localhost:5173` on the live `frontend/` folder and proxies `/api` to the backend (`frontend/nginx.conf`). Refresh the browser to see changes.
+- Serving: in dev, compose runs nginx at `localhost:5173` on the live `frontend/` folder and proxies `/api` to the backend (`frontend/nginx.conf`). Refresh the browser to see changes. Prod runs the image from `frontend/Dockerfile` with `frontend/nginx.prod.conf`.
 - Per-component CSS: `linkCSS("X.css", import.meta.url)` from `components/shared/util.js`. The path is relative to the calling module.
 
 ## Styling
@@ -25,7 +25,7 @@
 - `models/`: one presentation model per view, written as plain JS with no `h` and no DOM. It holds the view's state as `State`/`Reducer`, derived values, and actions such as `bump()`. It calls services.
 - `components/<page>/` and `components/shared/`: views that only render the model and route events to its actions. No logic, no fetch.
 - Pass a model down with `Provider`/`Context`. Models can be tested without a DOM.
-- A change to serving or proxying (`frontend/nginx.conf`, the compose `frontend` service) or to this layer structure updates `docs/architecture.puml`.
+- A change to serving or proxying (`frontend/nginx.conf`, `frontend/nginx.prod.conf`, `frontend/Dockerfile`, the compose `frontend` service) or to this layer structure updates `docs/architecture.puml`.
 
 ## Testing
 - Every model gets unit tests in `tests/<Model>.test.js`, run with `node --test`. No DOM, and services are stubbed.
