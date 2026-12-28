@@ -1,14 +1,19 @@
 import { h } from "../../laf/index.js";
-import { AuthContext } from "../../contexts.js";
+import { AuthContext, NavContext } from "../../contexts.js";
 import { Logo } from "../shared/Logo.js";
 import { Nav } from "./Nav.js";
 import { linkCSS } from "../shared/util.js";
 
 linkCSS("AppHeader.css", import.meta.url);
 
-/** Top bar of the logged in pages: logo, navigation and the user. On a phone only the logo stays here. */
+/**
+ * Top bar of the logged in pages: logo, navigation, the username as link to the profile, and Log out.
+ * On a phone the logo and the username stay here.
+ */
 export function AppHeader() {
   const auth = AuthContext.use();
+  const nav = NavContext.use();
+  const username = () => auth.user.subscribe()?.username;
 
   return h(
     "header",
@@ -21,8 +26,21 @@ export function AppHeader() {
       h(
         "div",
         { class: "app-header__user" },
-        h("span", { class: "app-header__name" }, () => auth.user.subscribe()?.username),
-        h("button", { type: "button", class: "button button--outline", onClick: auth.logout }, "Log out"),
+        h(
+          "a",
+          {
+            href: "#/profile",
+            class: "app-header__profile",
+            "aria-label": () => `${username()}, profile`,
+            "aria-current": () => (nav.isActive("profile") ? "page" : false),
+          },
+          username,
+        ),
+        h(
+          "button",
+          { type: "button", class: "button button--outline app-header__logout", onClick: auth.logout },
+          "Log out",
+        ),
       ),
     ),
   );

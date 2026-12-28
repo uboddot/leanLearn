@@ -12,9 +12,9 @@ function failure(response) {
   return error;
 }
 
-async function post(path, body) {
+async function send(method, path, body) {
   const response = await fetch(path, {
-    method: "POST",
+    method,
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -24,17 +24,26 @@ async function post(path, body) {
 
 /** @returns {Promise<User>} */
 export function register(username, password, registrationCode) {
-  return post("/api/auth/register", { username, password, registrationCode });
+  return send("POST", "/api/auth/register", { username, password, registrationCode });
 }
 
 /** @returns {Promise<User>} */
 export function login(username, password) {
-  return post("/api/auth/login", { username, password });
+  return send("POST", "/api/auth/login", { username, password });
 }
 
 /** @returns {Promise<void>} */
 export async function logout() {
-  await post("/api/auth/logout");
+  await send("POST", "/api/auth/logout");
+}
+
+/**
+ * Changes settings of the logged in user.
+ * @param {{usesAiFeatures: boolean}} changes
+ * @returns {Promise<User>} the updated user
+ */
+export function updateMe(changes) {
+  return send("PATCH", "/api/auth/me", changes);
 }
 
 /** @returns {Promise<User | null>} the logged in user, or null if not logged in */

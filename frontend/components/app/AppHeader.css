@@ -27,6 +27,25 @@
   font-size: 0.9rem;
 }
 
+/* long usernames are cut off */
+.app-header__profile {
+  max-width: 10rem;
+  overflow: hidden;
+  color: inherit;
+  line-height: var(--tap);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-header__profile:hover {
+  color: var(--color-text);
+}
+
+.app-header__profile[aria-current="page"] {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
 /* phone: the navigation and Log out move to the tab bar */
 @media (max-width: 40rem) {
   .app-header__inner {
@@ -34,6 +53,10 @@
   }
 
   .app-header__user {
+    margin-left: auto;
+  }
+
+  .app-header__user .app-header__logout {
     display: none;
   }
 }

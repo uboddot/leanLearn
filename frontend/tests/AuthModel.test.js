@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Effect } from "../laf/index.js";
 import { createAuthModel } from "../models/AuthModel.js";
 
 const anna = { id: "u1", username: "anna" };
@@ -149,4 +150,42 @@ test("logout clears the user and goes back to login mode", async () => {
   assert.deepEqual(service.calls.at(-1), ["logout"]);
   assert.equal(model.user.peek(), null);
   assert.equal(model.mode.peek(), "login");
+});
+
+test("loggedIn follows init, login and logout", async () => {
+  const model = createAuthModel(stubService());
+  await model.init();
+  assert.equal(model.loggedIn.peek(), false);
+  await model.submit("anna", "secret123");
+  assert.equal(model.loggedIn.peek(), true);
+  await model.logout();
+  assert.equal(model.loggedIn.peek(), false);
+
+  const returning = createAuthModel(stubService({ me: async () => anna }));
+  await returning.init();
+  assert.equal(returning.loggedIn.peek(), true);
+});
+
+test("replaceUser changes the user without notifying loggedIn", async () => {
+  const model = createAuthModel(stubService({ me: async () => anna }));
+  await model.init();
+  let runs = 0;
+  new Effect(() => {
+    model.loggedIn.subscribe();
+    runs++;
+  });
+  model.replaceUser({ ...anna, usesAiFeatures: true });
+  assert.equal(model.user.peek().usesAiFeatures, true);
+  assert.equal(runs, 1);
+});
+
+test("replaceUser is ignored after logout and for another user", async () => {
+  const model = createAuthModel(stubService({ me: async () => anna }));
+  await model.init();
+  model.replaceUser({ id: "u2", username: "ben" });
+  assert.deepEqual(model.user.peek(), anna);
+  await model.logout();
+  model.replaceUser(anna);
+  assert.equal(model.user.peek(), null);
+  assert.equal(model.loggedIn.peek(), false);
 });

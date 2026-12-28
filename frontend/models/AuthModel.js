@@ -18,6 +18,8 @@ const MESSAGES = {
  */
 export function createAuthModel(service) {
   const user = new State(null);
+  /** whether there is a user; unlike `user` it does not change when the user's settings do */
+  const loggedIn = new State(false);
   const ready = new State(false); // true once we know whether someone is logged in
   const mode = new State("login"); // "login" | "register"
   const error = new State(null);
@@ -25,9 +27,24 @@ export function createAuthModel(service) {
 
   const isRegister = () => mode.subscribe() === "register";
 
+  function setUser(next) {
+    user.update(next);
+    loggedIn.update(next !== null);
+  }
+
+  /**
+   * Shows changed settings of the current user. Ignored if they logged out or changed meanwhile.
+   * @returns {boolean} whether `updated` is the current user
+   */
+  function replaceUser(updated) {
+    if (user.peek()?.id !== updated.id) return false;
+    user.update(updated);
+    return true;
+  }
+
   async function init() {
     try {
-      user.update(await service.me());
+      setUser(await service.me());
     } catch (e) {
       error.update(e.message);
     } finally {
@@ -39,7 +56,7 @@ export function createAuthModel(service) {
   async function submit(username, password, registrationCode) {
     busy.update(true);
     try {
-      user.update(
+      setUser(
         mode.peek() === "register"
           ? await service.register(username, password, registrationCode)
           : await service.login(username, password),
@@ -61,10 +78,10 @@ export function createAuthModel(service) {
     try {
       await service.logout();
     } finally {
-      user.update(null);
+      setUser(null);
       mode.update("login");
     }
   }
 
-  return { user, ready, mode, error, busy, isRegister, init, submit, toggleMode, logout };
+  return { user, loggedIn, ready, mode, error, busy, isRegister, init, submit, toggleMode, logout, replaceUser };
 }

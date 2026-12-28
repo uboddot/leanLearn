@@ -7,12 +7,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.leanLearn.backend.model.entity.AppUser;
 import com.leanLearn.backend.model.dto.AuthRequest;
 import com.leanLearn.backend.model.dto.RegisterRequest;
 import com.leanLearn.backend.model.dto.UserDTO;
+import com.leanLearn.backend.model.dto.UserUpdateRequest;
 import com.leanLearn.backend.repository.AppUserRepository;
 
 @Service
@@ -66,6 +68,15 @@ public class AuthService {
         return userRepository.findById(userId)
                 .map(UserDTO::from)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    }
+
+    /** Changes the settings of the user with the given id. Fails with 401 if it no longer exists. */
+    @Transactional
+    public UserDTO updateMe(String userId, UserUpdateRequest request) {
+        AppUser user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        user.setUsesAiFeatures(request.usesAiFeatures());
+        return UserDTO.from(user);
     }
 
     public String tokenFor(UserDTO user) {

@@ -82,6 +82,13 @@ test("More is active on the vocabulary, phrases, word lists and grammar pages", 
   assert.equal(nav.inMenu(), true);
 });
 
+test("the profile page is not part of the More menu", () => {
+  const nav = createNavModel("#/profile");
+  assert.equal(nav.page.peek(), "profile");
+  assert.equal(nav.isActive("profile"), true);
+  assert.equal(nav.inMenu(), false);
+});
+
 test("a verb group link is active only on the grammar page with that group", () => {
   const nav = createNavModel("#/grammar/verbs/3");
   assert.equal(nav.isGroupActive(3), true);
