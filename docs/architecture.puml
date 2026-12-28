@@ -1,4 +1,4 @@
-' Source of truth: README.md ("Services", "Configuration"), docker-compose.dev.yml, frontend/nginx.conf and
+' Source of truth: README.md ("Services", "Configuration"), docker-compose.dev.yml, frontend/nginx.conf, frontend/nginx.prod.conf and
 ' backend/src/main/resources/application.yml.
 @startuml architecture
 skinparam shadowing false
@@ -80,7 +80,9 @@ end note
 
 legend right
   dashed = external system or optional part
-  Prod: no frontend image yet; the backend
-  runs from backend/Dockerfile on port 8080.
+  Prod: frontend/Dockerfile (nginx on port 80 with
+  nginx.prod.conf) proxies /api/ to BACKEND_URL and
+  limits login/register per client IP (X-Real-IP);
+  the backend runs from backend/Dockerfile on 8080.
 end legend
 @enduml
