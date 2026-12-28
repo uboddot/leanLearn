@@ -1,0 +1,29 @@
+#!/bin/sh
+# Gives every new worktree a .env with its own dev ports, so several
+# docker compose stacks can run side by side. Enable once per clone:
+#   git config core.hooksPath scripts/git-hooks
+
+# Only on a fresh checkout (previous HEAD is the null SHA), as on `git worktree add`.
+[ "$1" = "0000000000000000000000000000000000000000" ] || exit 0
+
+# Only in linked worktrees, not in the main checkout.
+[ "$(git rev-parse --git-dir)" != "$(git rev-parse --git-common-dir)" ] || exit 0
+
+[ -f .env ] && exit 0
+
+used=$(git worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r dir; do
+  sed -n 's/^FRONTEND_PORT=//p' "$dir/.env" 2>/dev/null
+done)
+
+n=1
+while printf '%s\n' "$used" | grep -qx "$((5173 + n))"; do
+  n=$((n + 1))
+done
+
+cat > .env <<EOF
+DB_PORT=$((5432 + n))
+BACKEND_PORT=$((8080 + n))
+FRONTEND_PORT=$((5173 + n))
+EOF
+
+echo "post-checkout: wrote .env (db $((5432 + n)), backend $((8080 + n)), frontend $((5173 + n)))"

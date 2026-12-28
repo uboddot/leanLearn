@@ -1,0 +1,392 @@
+' Source of truth: backend/src/main/java/com/leanLearn/backend/ (entities and embeddables in model/entity/, DTOs and
+' requests in model/dto/, shared enums and helpers in model/, Spring beans in controller/,
+' services/, repository/, config/). Shows key public methods only; DTOs and requests are listed by name.
+@startuml classes
+skinparam shadowing false
+skinparam packageStyle rectangle
+hide empty members
+set separator none
+
+title leanLearn backend (com.leanLearn.backend)
+
+package controller {
+  class AuthController <<RestController /api/auth>> {
+    +register(RegisterRequest) : UserDTO
+    +login(AuthRequest) : UserDTO
+    +logout()
+    +me(userId) : UserDTO
+    +updateMe(userId, UserUpdateRequest) : UserDTO
+  }
+  class VociController <<RestController /api/voci>> {
+    +getAll(userId) : List<VociDTO>
+    +getLevelChanges(userId) : List<LevelChangeDTO>
+    +create / update / delete
+    +split(userId, id, SplitRequest) : SplitDTO
+    +merge(userId, id, MergeRequest) : VociDTO
+    +addExample(userId, id, NewExampleRequest) : VociDTO
+    +practice(userId, id, PracticeRequest) : VociDTO
+  }
+  class PhraseController <<RestController /api/phrases>> {
+    +getAll(userId) : List<PhraseDTO>
+    +create / update / delete
+    +practice(userId, id, PracticeRequest) : PhraseDTO
+  }
+  class TagController <<RestController /api/tags>> {
+    +getAll(userId) : List<TagDTO>
+  }
+  class CefrListController <<RestController /api/cefr-lists>> {
+    +levels() : List<CefrLevelDTO>
+    +words(level) : List<CefrWordDTO>
+    +importWords(userId, level, CefrImportRequest) : CefrImportDTO
+  }
+  class DictionaryController <<RestController /api/dictionary>> {
+    +lookup(userId, lang, word) : List<DictionaryEntryDTO>
+    +forms(lang, word) : List<WordFormsDTO>
+    +translations(source, word, target) : List<TranslationGroupDTO>
+  }
+  class SentenceController <<RestController /api/sentences>> {
+    +generate(userId, SentenceRequest) : SentenceDTO
+    +suggestExample(userId, ExampleRequest) : ExampleDTO
+  }
+}
+
+package services {
+  class CefrImportService <<Service>> {
+    +importWords(userId, level, count) : CefrImportDTO
+  }
+  class CefrWordService <<Service>> {
+    +levels() : List<CefrLevelDTO>
+    +words(level) : List<CefrWordDTO>
+  }
+  class AuthService <<Service>> {
+    +register(RegisterRequest) : UserDTO
+    +login(AuthRequest) : UserDTO
+    +me(userId) : UserDTO
+    +updateMe(userId, UserUpdateRequest) : UserDTO
+    +tokenFor(UserDTO) : String
+  }
+  class JwtService <<Service>> {
+    +generate(userId) : String
+    +parseSubject(token) : Optional<String>
+    +getExpiration() : Duration
+  }
+  class VociService <<Service>> {
+    +getAll(userId) : List<VociDTO>
+    +getLevelChanges(userId) : List<LevelChangeDTO>
+    +create / update / delete
+    +split(userId, id, positions) : SplitDTO
+    +merge(userId, id, otherId) : VociDTO
+    +addExample(userId, id, sentence) : VociDTO
+    +practice(userId, id, PracticeResult) : VociDTO
+  }
+  class PhraseService <<Service>> {
+    +getAll(userId) : List<PhraseDTO>
+    +create / update / delete
+    +practice(userId, id, PracticeResult) : PhraseDTO
+  }
+  class TagService <<Service>> {
+    +resolve(userId, names) : Set<Tag>
+    +deleteUnused(userId)
+    +getAll(userId) : List<TagDTO>
+  }
+  class LevelService <<Service>> {
+    +recordFirst(Practicable, at)
+    +practice(Practicable, PracticeResult) : void
+  }
+  interface DictionaryService {
+    +lookup(lang, word, guessingUserId) : List<DictionaryEntryDTO>
+    +forms(lang, word) : List<WordFormsDTO>
+    +translations(source, target, word) : List<TranslationGroupDTO>
+  }
+  class WiktapiDictionaryService <<Service, @Cacheable>> {
+    +lookup(lang, word, guessingUserId) : List<DictionaryEntryDTO>
+    +forms(lang, word) : List<WordFormsDTO>
+    +translations(source, target, word) : List<TranslationGroupDTO>
+  }
+  class LemmaGuesser <<Service>> {
+    +guess(userId, lang, word) : List<String>
+  }
+  class SentenceService <<Service>> {
+    +generate(userId, lang, levels) : SentenceDTO
+    +suggestExample(userId, lang, vociId) : ExampleDTO
+  }
+  class Glosses <<utility>> {
+    +{static} sense(gloss, tags) : SenseDTO
+  }
+  class FinnishVerbs <<utility>> {
+    +{static} kotusType(classForm)
+    +{static} group(kotusType)
+    +{static} stem(firstPersonSingular)
+    +{static} pastParticiple(forms)
+  }
+
+  package services.llm {
+    interface LlmClient {
+      +generateJson(instructions, input, Class<T>) : T
+      +isAvailable() : boolean
+    }
+    class SpringAiLlmClient <<Service>> {
+      -chatClient : ChatClient
+      null if LLM features are off
+    }
+    class LlmUsageLimiter <<Service>> {
+      -dailyLimit : int
+      +tryAcquire(userId) : boolean
+    }
+    class LlmException <<RuntimeException>>
+  }
+}
+
+package repository {
+  interface AppUserRepository <<JpaRepository<AppUser, String>>> {
+    +findByUsername(username)
+    +existsByUsername(username)
+    +findLockedById(id)
+  }
+  interface VociRepository <<JpaRepository<Voci, String>>> {
+    +findByUserIdOrderByOriginalAsc(userId)
+    +findByIdAndUserId(id, userId)
+    +findLockedByIdAndUserId(id, userId)
+    +findWithTranslationsByIdAndUserId(id, userId)
+    +findTop3ByUserIdAndOriginalAndIdNotOrderBySensePositionAsc(...)
+    +nextSensePosition(userId, original) : int
+    +findByUserIdAndLevelIn(userId, levels)
+    +countTagsByUserId(userId) : List<TagCount>
+  }
+  interface PhraseRepository <<JpaRepository<Phrase, String>>> {
+    +findByUserIdOrderByCreatedAtDesc(userId)
+    +countTagsByUserId(userId) : List<TagCount>
+    +findByIdAndUserId(id, userId)
+  }
+  interface TagRepository <<JpaRepository<Tag, String>>> {
+    +findByUserIdAndNameIn(userId, names)
+    +deleteUnusedByUserId(userId) : int
+  }
+  interface CefrWordRepository <<JpaRepository<CefrWord, String>>> {
+    +countByLevel() : List<CefrLevelDTO>
+    +findByLevelOrderByPosition(level)
+  }
+  interface LevelChangeRepository <<JpaRepository<LevelChange, String>>> {
+    +findVociChangesByUserId(userId)
+  }
+}
+
+package model {
+  package model.entity {
+    class AppUser <<Entity app_user>> {
+      -id : String
+      -username : String
+      -passwordHash : String
+      -createdAt : Instant
+      -usesAiFeatures : boolean
+    }
+    abstract class Practicable <<MappedSuperclass>> {
+      +{static} MIN_LEVEL = 1
+      +{static} MAX_LEVEL = 4
+      -id : String
+      -userId : String
+      -level : int
+      -levelChangedAt : Instant
+      -createdAt : Instant
+      +setLevel(level, now)
+      +{abstract} levelChange(changedAt) : LevelChange
+    }
+    class Voci <<Entity voci>> {
+      -original : String
+      -pos : String
+      -ipa : String
+      -sensePosition : int
+      -examples : List<String>
+      -translations : List<Translation>
+      -grammar : Grammar
+      -tags : Set<Tag>
+      +setText(original, pos, translations, examples)
+      +setDictionaryInfo(ipa, grammar)
+      +fillMissing(pos, ipa, grammar) : boolean
+      +setTags(tags)
+    }
+    class Phrase <<Entity phrase>> {
+      -title : String
+      -lines : List<PhraseLine>
+      -tags : Set<Tag>
+      +setContent(title, lines)
+      +setTags(tags)
+    }
+    class PhraseLine <<Embeddable phrase_line>> {
+      -speaker : String
+      -text : String
+      -translation : String
+    }
+    class CefrWord <<Entity cefr_word, @Immutable>> {
+      -id : String
+      -level : String
+      -position : int
+      -original : String
+      -pos : String
+      -ipa : String
+      -grammar : Grammar
+      -translations : List<Translation>
+    }
+    class Translation <<Embeddable voci_translation, cefr_word_translation>> {
+      -text : String
+      -note : String
+      -labels : String
+      +getLabels() : List<String>
+      +copy() : Translation
+    }
+    class Grammar <<Embeddable, columns of voci and cefr_word>> {
+      -kotusType : Short
+      -verbGroup : Short
+      -stem : String
+      -pastParticiple : String
+      -genitive : String
+      -partitive : String
+      -pluralPartitive : String
+      +{static} from(GrammarDTO) : Grammar
+      +{static} copyOf(Grammar) : Grammar
+      +fillMissingFrom(Grammar) : boolean
+      +toDTO() : GrammarDTO
+    }
+    class LevelChange <<Entity level_change>> {
+      -id : String
+      -vociId : String
+      -phraseId : String
+      -level : int
+      -changedAt : Instant
+      +{static} forVoci(vociId, level, changedAt)
+      +{static} forPhrase(phraseId, level, changedAt)
+    }
+    class Tag <<Entity tag>> {
+      -id : String
+      -userId : String
+      -name : String
+      equals by userId and name
+    }
+    class "example sentence" as Example <<ElementCollection voci_example>> {
+      position : int
+      sentence : String
+    }
+  }
+
+  class Tags <<utility>> {
+    +{static} MAX_TAGS = 10
+    +{static} MAX_LENGTH = 30
+    +{static} normalise(tags) : List<String>
+    +{static} isValid(tags) : boolean
+    +{static} names(tags) : List<String>
+  }
+  enum PracticeResult {
+    KNOWN
+    STAY
+    RESET
+    +nextLevel(level) : int
+  }
+
+  package "model.dto (DTOs and requests)" as dtos {
+    class "AuthRequest, RegisterRequest, UserDTO, UserUpdateRequest,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO, CefrImportRequest, CefrImportDTO" as DtoList <<records>>
+  }
+}
+
+package config {
+  class SecurityConfig <<Configuration>> {
+    +securityFilterChain(http, JwtService) : SecurityFilterChain
+    +passwordEncoder() : PasswordEncoder
+  }
+  class JwtAuthFilter <<OncePerRequestFilter>> {
+    reads cookie leanlearn_token
+  }
+  class AuthCookie <<Component>> {
+    +of(token) : ResponseCookie
+    +clear() : ResponseCookie
+  }
+  class WiktapiConfig <<Configuration>> {
+    +wiktapiRestClient(app.dictionary.wiktapi.*) : RestClient
+  }
+  class CacheConfig <<Configuration>> {
+    +cacheManager() : CacheManager
+  }
+}
+
+' entity associations (by id column, not JPA relations, except the element collections)
+Voci "*" --> "1" AppUser : userId
+Voci *-- "1..*" Translation : translations\n(ordered, 0 = main)
+Voci *-- "0..*" Example : examples (List<String>,\nordered)
+Voci *-- "0..1" Grammar : grammar
+LevelChange "*" --> "0..1" Voci : vociId
+LevelChange "*" --> "0..1" Phrase : phraseId
+Phrase "*" --> "1" AppUser : userId
+Phrase *-- "1..30" PhraseLine : lines\n(ordered)
+Voci "*" --> "0..10" Tag : tags (ManyToMany\nvoci_tag)
+Tag "*" --> "1" AppUser : userId
+Phrase "*" --> "0..10" Tag : tags (ManyToMany\nphrase_tag)
+CefrWord *-- "0..1" Grammar : grammar
+CefrWord *-- "1..*" Translation : translations\n(ordered, 0 = main)
+Voci --|> Practicable
+Phrase --|> Practicable
+
+' controller -> services
+AuthController --> AuthService
+AuthController --> AuthCookie
+VociController --> VociService
+PhraseController --> PhraseService
+TagController --> TagService
+CefrListController --> CefrWordService
+CefrListController --> CefrImportService
+DictionaryController --> DictionaryService
+DictionaryController --> AuthService : usesAiFeatures?
+SentenceController --> SentenceService
+
+' services -> services / repositories
+AuthService --> AppUserRepository
+AuthService --> JwtService
+VociService --> VociRepository
+VociService --> LevelChangeRepository
+VociService --> LevelService
+PhraseService --> PhraseRepository
+PhraseService --> LevelService
+TagService --> VociRepository
+TagService --> PhraseRepository
+TagService --> TagRepository
+VociService --> TagService : resolve, deleteUnused
+PhraseService --> TagService : resolve, deleteUnused
+CefrWordService --> CefrWordRepository
+CefrImportService --> AppUserRepository : findLockedById
+CefrImportService --> CefrWordRepository
+CefrImportService --> VociRepository
+CefrImportService --> TagService : resolve
+CefrImportService --> LevelService : recordFirst
+LevelService --> LevelChangeRepository
+WiktapiDictionaryService ..|> DictionaryService
+WiktapiDictionaryService --> LemmaGuesser
+WiktapiDictionaryService ..> Glosses
+WiktapiDictionaryService ..> FinnishVerbs
+DtoList ..> Tags : VociRequest, PhraseRequest\nnormalise and validate tags
+LemmaGuesser --> LlmClient
+LemmaGuesser --> LlmUsageLimiter
+SentenceService --> AuthService : usesAiFeatures?
+SentenceService --> VociRepository
+SentenceService --> LlmClient
+SentenceService --> LlmUsageLimiter
+SpringAiLlmClient ..|> LlmClient
+LlmClient ..> LlmException : throws
+
+' config wiring
+SecurityConfig ..> JwtAuthFilter : creates
+JwtAuthFilter --> JwtService
+AuthCookie --> JwtService : expiration
+WiktapiConfig ..> WiktapiDictionaryService : RestClient
+CacheConfig ..> WiktapiDictionaryService : caches dictionary, forms
+
+' repositories -> entities
+AppUserRepository ..> AppUser
+VociRepository ..> Voci
+LevelChangeRepository ..> LevelChange
+PhraseRepository ..> Phrase
+TagRepository ..> Tag
+CefrWordRepository ..> CefrWord
+
+note bottom of config
+  Left out: CorsConfig (app.cors.allowed-origins)
+  and OpenApiConfig (Swagger cookie auth).
+end note
+@enduml

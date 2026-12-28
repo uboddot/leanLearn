@@ -1,0 +1,5 @@
+.dockerignore
+Dockerfile
+laf.json
+nginx.conf
+tests

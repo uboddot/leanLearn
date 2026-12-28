@@ -1,0 +1,133 @@
+.verb-groups {
+  width: min(100% - 2 * var(--space-m), var(--width-narrow));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  line-height: 1.5;
+}
+
+.verb-groups p {
+  margin: 0;
+}
+
+.verb-groups__title {
+  margin: 0;
+  font-size: 2.5rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.verb-groups__intro {
+  color: var(--color-text-muted);
+}
+
+/* the group choice, same look as the mood and tense options in Forms */
+.verb-groups__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  margin-top: var(--space-s);
+}
+
+.verb-groups__option {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  box-sizing: border-box;
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
+  text-align: center;
+  text-decoration: none;
+  display: grid;
+  place-items: center;
+}
+
+.verb-groups__option[aria-current="page"] {
+  background-color: var(--color-secondary);
+  color: var(--color-on-primary);
+}
+
+.verb-groups__group {
+  padding: 1.5rem;
+  border-radius: var(--radius-l);
+  background-color: var(--color-primary);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.verb-groups__heading {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.verb-groups__list {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-s) var(--space-m);
+}
+
+.verb-groups__list dt {
+  color: var(--color-text-muted);
+}
+
+.verb-groups__list dd {
+  margin: 0;
+}
+
+.verb-groups__form {
+  color: var(--color-accent);
+}
+
+.verb-groups__table {
+  border-collapse: collapse;
+}
+
+.verb-groups__table caption {
+  padding-bottom: var(--space-s);
+  color: var(--color-text-muted);
+  text-align: left;
+}
+
+.verb-groups__table th,
+.verb-groups__table td {
+  padding: var(--space-xs) var(--space-l) var(--space-xs) 0;
+  border-bottom: 1px solid var(--color-secondary);
+  text-align: left;
+}
+
+.verb-groups__table tr:last-child > * {
+  border-bottom: none;
+}
+
+.verb-groups__table th {
+  color: var(--color-text-muted);
+  font-weight: normal;
+}
+
+.verb-groups__note {
+  padding: var(--space-s) var(--space-m);
+  border-left: 3px solid var(--color-accent);
+}
+
+/* phone: labels above their explanation */
+@media (max-width: 40rem) {
+  .verb-groups__title {
+    font-size: 2rem;
+  }
+
+  .verb-groups__group {
+    padding: 1.25rem;
+  }
+
+  .verb-groups__list {
+    grid-template-columns: 1fr;
+    gap: var(--space-xs);
+  }
+
+  .verb-groups__list dd + dt {
+    margin-top: var(--space-s);
+  }
+}

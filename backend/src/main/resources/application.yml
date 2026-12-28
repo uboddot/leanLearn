@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: backend
+  jpa:
+    open-in-view: false
+  autoconfigure:
+    # users come from the app_user table; no generated in-memory default user
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  ai:
+    model:
+      chat: google-genai
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:none}
+        chat:
+          model: gemini-3.5-flash-lite
+          max-output-tokens: 1024
+          response-mime-type: application/json
+    retry:
+      max-attempts: 1
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+app:
+  cors:
+    allowed-origins: "" # per default cors is not allowed. Is set such that CorsConfig.java can be instanciated.
+  jwt:
+    secret: ${APP_JWT_SECRET:} # base64, >= 256 bits (e.g. `openssl rand -base64 32`). Startup fails if empty.
+    expiration: 7d
+    cookie-secure: true
+  registration:
+    code: ${APP_REGISTRATION_CODE:} # shared code needed to register. Startup fails if empty.
+  dictionary:
+    wiktapi:
+      base-url: https://api.wiktapi.dev
+      edition: en # language of the meanings
+      timeout: 5s
+  llm:
+    daily-limit-per-user: 100 # LLM requests per user and UTC day, counted in memory
+
+# Enable only health actuator endpoint per default
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

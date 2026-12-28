@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(docker compose *)",
+      "Bash(./mvnw *)",
+      "Bash(npm run *)",
+      "Bash(npx playwright *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:uboddot.github.io)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Edit(frontend/laf/**)",
+      "Bash(git push *)",
+      "Bash(git branch -D *)",
+      "Bash(git reset --hard *)",
+      "Bash(git worktree remove --force *)",
+      "Bash(git worktree remove -f *)",
+      "Bash(git checkout main*)",
+      "Bash(git merge * main*)"
+    ]
+  },
+  "hooks": {
+    "WorktreeCreate": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/worktree-create.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

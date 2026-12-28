@@ -1,0 +1,69 @@
+/* the phrase editor: the dialog itself is styled by EditDialog.css */
+.phrase-editor {
+  width: min(100% - 2 * var(--space-m), 34rem);
+}
+
+.phrase-editor__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* a line: its inputs, then its buttons on the right */
+.phrase-editor__line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-s);
+}
+
+.phrase-editor__line + .phrase-editor__line {
+  padding-top: var(--space-m);
+  border-top: 1px dashed var(--color-border);
+}
+
+.phrase-editor__fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.phrase-editor__fields textarea {
+  resize: vertical;
+}
+
+.edit-dialog input.phrase-editor__speaker {
+  align-self: flex-start;
+  width: min(100%, 12rem);
+  box-sizing: border-box;
+  padding: 0.4rem 0.75rem;
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.phrase-editor__line-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+@media (max-width: 40rem) {
+  .phrase-editor {
+    width: 100%;
+  }
+
+  /* the buttons go below the inputs, to leave the inputs the width */
+  .phrase-editor__line {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .phrase-editor__line-actions {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+}

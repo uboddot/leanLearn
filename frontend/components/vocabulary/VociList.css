@@ -1,0 +1,341 @@
+.voci-list {
+  width: min(100% - 2 * var(--space-m), var(--width-narrow));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  font-family: var(--font);
+}
+
+.voci-list__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s) var(--space-m);
+}
+
+.voci-list__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-s);
+  margin: 0;
+}
+
+.voci-list__count {
+  color: var(--color-text-muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.voci-list__error {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.voci-list__empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* search and grouping */
+.voci-list__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+
+.voci-list__search {
+  flex: 1 1 14rem;
+  min-width: 0;
+  min-height: var(--tap);
+  box-sizing: border-box;
+  padding: 0 var(--space-m);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background-color: var(--color-primary);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.voci-list__sorts {
+  display: flex;
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.voci-list__sort {
+  min-height: var(--tap);
+  padding: 0 var(--space-m);
+  border: none;
+  background-color: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.voci-list__sort + .voci-list__sort {
+  border-left: 1px solid var(--color-secondary);
+}
+
+.voci-list__sort[aria-pressed="true"] {
+  background-color: var(--color-secondary);
+  color: var(--color-on-primary);
+}
+
+/* the A–Z index on the left (see LetterIndex.css), the groups beside it */
+.voci-list__body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-s);
+}
+
+/* the groups: a heading, then a box of words that scrolls inside after about ten */
+.voci-list__groups {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+}
+
+/* a jump to a letter leaves a little room above its heading */
+.voci-list__group {
+  scroll-margin-top: var(--space-s);
+}
+
+.voci-list__group-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-s);
+  margin: 0 0 var(--space-s);
+  padding-bottom: var(--space-xs);
+  border-bottom: 2px solid var(--color-accent);
+  font-size: 1.25rem;
+}
+
+.voci-list__group-count {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.voci-list__words {
+  max-height: 34rem; /* about ten cards */
+  overflow-y: auto;
+  overscroll-behavior: auto; /* override for touch devices*/
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* touch: keep the swipe inside the list, no pull-to-refresch or bounce */
+@media (pointer: coarse) {
+  .voci-list__words {
+    overscroll-behavior: contain;
+  }
+}
+
+/* shows the rest of a long group, or hides it again */
+.voci-list__show-all {
+  min-height: var(--tap);
+  padding: 0 var(--space-s);
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+/* one word, like an entry in a dictionary: the headword, then its senses */
+.word-card {
+  padding: var(--space-s) var(--space-m) var(--space-s) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.word-card__senses {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* a sense: its number, its translations and example, then level and actions on the right */
+.word-card__sense {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  column-gap: var(--space-s);
+  align-items: start;
+}
+
+.word-card__sense + .word-card__sense {
+  margin-top: var(--space-xs);
+  padding-top: var(--space-xs);
+  border-top: 1px dashed var(--color-border);
+}
+
+.word-card__number {
+  grid-column: 1;
+  margin-top: var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-main-translation);
+  font-weight: 600;
+}
+
+.word-card__body {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.word-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-s);
+  min-width: 0;
+}
+
+.word-card__word {
+  overflow-wrap: anywhere;
+  font-size: var(--text-headword);
+  font-weight: 700;
+}
+
+.word-card__ipa {
+  color: var(--color-text-muted);
+}
+
+.word-card__grammar {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.word-card__translation,
+.word-card__example {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.word-card__translation {
+  margin-top: var(--space-xs);
+  color: var(--color-text);
+  font-size: var(--text-main-translation);
+}
+
+.word-card__translations {
+  min-width: 0;
+}
+
+.word-card__more {
+  margin-left: var(--space-s);
+  padding: 0 var(--space-xs);
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+/* the other translations, numbered on from the main one */
+.word-card__others {
+  margin: var(--space-xs) 0 0;
+  padding-left: 1.75rem;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.word-card__example {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+/* a sense without an example sentence, after a split: practice needs one to tell the senses apart */
+.word-card__example-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-s);
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-xs) var(--space-s);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.word-card__example-actions {
+  display: flex;
+  gap: var(--space-xs);
+  margin-left: calc(-1 * var(--space-s));
+}
+
+/* the sentence input that "Add example" opens in the card */
+.word-card__example-form {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-xs) 0;
+}
+
+.word-card__action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.word-card__actions {
+  grid-column: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.word-card__action {
+  min-height: var(--tap);
+  padding: 0 var(--space-s);
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.word-card__action--delete {
+  color: var(--color-text-muted);
+}
+
+.word-card__action--delete:hover {
+  color: var(--color-danger);
+}
+
+@media (max-width: 40rem) {
+  .voci-list__sorts {
+    flex: 1 1 100%;
+  }
+
+  .voci-list__sort {
+    flex: 1;
+  }
+
+  .word-card__actions {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+    margin-left: calc(-1 * var(--space-s));
+  }
+
+  .voci-list__words {
+    max-height: 70dvh;
+  }
+}
+
+/* the tags of a sense, under its translations and example */
+.word-card__tags {
+  margin-top: var(--space-xs);
+}

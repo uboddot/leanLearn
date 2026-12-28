@@ -1,0 +1,242 @@
+' Source of truth: backend/src/main/resources/db/migration/ (all Flyway migrations replayed; flyway_schema_history
+' left out). Cross-check with `docker compose -f docker-compose.dev.yml exec db psql -U leanlearn -c '\d+ <table>'`.
+@startuml database
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+
+title leanLearn database schema (PostgreSQL 17)
+
+entity "app_user" as app_user {
+  * id : varchar(255) <<PK>>
+  --
+  * username : varchar(50) <<unique>>
+    check length(username) >= 3
+  * password_hash : varchar(255)
+  * created_at : timestamptz = now()
+  * uses_ai_features : boolean = false
+}
+
+entity "voci" as voci {
+  * id : varchar(255) <<PK>>
+  --
+  * user_id : varchar(255) <<FK>> <<index>>
+  * original : varchar(255)
+  * sense_position : integer = 0
+    check sense_position >= 0
+  pos : varchar(20)
+  ipa : varchar(100)
+  .. grammar (all optional) ..
+  kotus_type : smallint
+    check kotus_type 1..99
+  verb_group : smallint
+    check verb_group 1..6
+  stem : varchar(100)
+  past_participle : varchar(100)
+  genitive : varchar(100)
+  partitive : varchar(100)
+  plural_partitive : varchar(100)
+  .. practice ..
+  * level : integer = 1
+    check level 1..4
+  * level_changed_at : timestamptz = now()
+  * created_at : timestamptz = now()
+}
+
+entity "voci_translation" as voci_translation {
+  * voci_id : varchar(255) <<PK, FK>>
+  * position : integer <<PK>>
+    check position >= 0
+  --
+  * text : varchar(255)
+    check length(trim(text)) > 0
+  note : varchar(255)
+  labels : varchar(255)
+}
+
+entity "voci_example" as voci_example {
+  * voci_id : varchar(255) <<PK, FK>>
+  * position : integer <<PK>>
+    check position >= 0
+  --
+  * sentence : varchar(500)
+    check length(trim(sentence)) > 0
+}
+
+entity "level_change" as level_change {
+  * id : varchar(255) <<PK>>
+  --
+  voci_id : varchar(255) <<FK>> <<index>>
+  phrase_id : varchar(255) <<FK>> <<index>>
+  * level : integer
+    check level 1..4
+  * changed_at : timestamptz
+  --
+  check num_nonnulls(voci_id, phrase_id) = 1
+}
+
+entity "phrase" as phrase {
+  * id : varchar(255) <<PK>>
+  --
+  * user_id : varchar(255) <<FK>> <<index>>
+  title : varchar(255)
+    check null or length(trim(title)) > 0
+  .. practice ..
+  * level : integer = 1
+    check level 1..4
+  * level_changed_at : timestamptz = now()
+  * created_at : timestamptz = now()
+}
+
+entity "phrase_line" as phrase_line {
+  * phrase_id : varchar(255) <<PK, FK>>
+  * position : integer <<PK>>
+    check position >= 0
+  --
+  speaker : varchar(50)
+    check null or length(trim(speaker)) > 0
+  * text : varchar(500)
+    check length(trim(text)) > 0
+  * translation : varchar(500)
+    check length(trim(translation)) > 0
+}
+
+entity "tag" as tag {
+  * id : varchar(255) <<PK>>
+  --
+  * user_id : varchar(255) <<FK>>
+  * name : varchar(30)
+    check name = lower(name)
+    and length(trim(name)) > 0
+  --
+  unique (user_id, name)
+}
+
+entity "voci_tag" as voci_tag {
+  * voci_id : varchar(255) <<PK, FK>>
+  * tag_id : varchar(255) <<PK, FK>> <<index>>
+}
+
+entity "phrase_tag" as phrase_tag {
+  * phrase_id : varchar(255) <<PK, FK>>
+  * tag_id : varchar(255) <<PK, FK>> <<index>>
+}
+
+entity "cefr_word" as cefr_word {
+  * id : varchar(255) <<PK>>
+  --
+  * level : varchar(10)
+    check level in ('A1','A2.1','A2.2','A2','B1','B1.2','B2')
+  * position : integer
+    check position >= 0
+  * original : varchar(255)
+    check length(trim(original)) > 0
+  pos : varchar(20)
+  ipa : varchar(100)
+  .. grammar (all optional) ..
+  kotus_type : smallint
+    check kotus_type 1..99
+  verb_group : smallint
+    check verb_group 1..6
+  stem : varchar(100)
+  past_participle : varchar(100)
+  genitive : varchar(100)
+  partitive : varchar(100)
+  plural_partitive : varchar(100)
+  --
+  unique (level, original, pos)
+}
+
+entity "cefr_word_translation" as cefr_word_translation {
+  * cefr_word_id : varchar(255) <<PK, FK>>
+  * position : integer <<PK>>
+    check position >= 0
+  --
+  * text : varchar(255)
+    check length(trim(text)) > 0
+  note : varchar(255)
+  labels : varchar(255)
+}
+
+app_user ||--o{ voci : "user_id\non delete cascade"
+voci ||--|{ voci_translation : "voci_id\non delete cascade"
+voci ||--o{ voci_example : "voci_id\non delete cascade"
+voci ||--o{ level_change : "voci_id\non delete cascade"
+app_user ||--o{ phrase : "user_id\non delete cascade"
+phrase ||--|{ phrase_line : "phrase_id\non delete cascade"
+phrase ||--o{ level_change : "phrase_id\non delete cascade"
+voci ||--o{ voci_tag : "voci_id\non delete cascade"
+phrase ||--o{ phrase_tag : "phrase_id\non delete cascade"
+app_user ||--o{ tag : "user_id\non delete cascade"
+tag ||--o{ voci_tag : "tag_id\non delete cascade"
+tag ||--o{ phrase_tag : "tag_id\non delete cascade"
+cefr_word ||--|{ cefr_word_translation : "cefr_word_id\non delete cascade"
+
+note right of voci
+  Senses: the voci rows of one user with the
+  same original are the senses of one word,
+  ordered by sense_position (from 0).
+  Not a constraint: nothing makes
+  (user_id, original, sense_position) unique.
+end note
+
+note bottom of voci_translation
+  position 0 is the main translation.
+  At least one per word: enforced by the API,
+  not by the schema.
+  labels: usage labels joined with ", ".
+end note
+
+note bottom of voci_example
+  Example sentences in the order the user
+  wrote them; a word may have none.
+end note
+
+note bottom of level_change
+  Every level a word or phrase got: level 1
+  when it is added, then each change from
+  practising. Each row belongs to exactly one
+  word (voci_id) or one phrase (phrase_id).
+end note
+
+note bottom of phrase_line
+  Lines in the order they are said, 1..30 per
+  phrase. A plain phrase has one line without
+  speaker; a scene has a title and a speaker on
+  every line. Count and all-or-none speakers are
+  enforced by the API, not by the schema.
+end note
+
+note bottom of tag
+  Topics such as food or work, for grouping,
+  filtering and practice: one row per user and
+  name, shared by that user's words and phrases
+  through voci_tag and phrase_tag. The API
+  stores names trimmed, lowercase (Finnish
+  locale) with inner whitespace collapsed; at
+  most 10 per word or phrase and no comma, and
+  deletes a tag once no word or phrase has it:
+  enforced by the API, not by the schema.
+end note
+
+note bottom of cefr_word
+  Shared word lists by CEFR level, owned by no
+  user; position is the order within a level.
+  A1/A2 are seeded from the CEFR-J Wordlist 1.5
+  (Yukio Tono, Tokyo University of Foreign
+  Studies; free for commercial use if cited),
+  translated with wiktapi.dev and reviewed.
+  ipa and grammar: the same columns as voci,
+  looked up once when the list is generated.
+  Generator: scripts/seed/cefrj/.
+end note
+
+note bottom of cefr_word_translation
+  English translations, position 0 the main one.
+  Same columns as voci_translation.
+end note
+
+legend right
+  * = not null, "= x" = default
+end legend
+@enduml

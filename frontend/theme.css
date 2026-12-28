@@ -1,0 +1,57 @@
+:root {
+  /* colors */
+  --color-primary: rgb(
+    15,
+    20,
+    69
+  ); /* main brand color, for most important actions */
+  --color-secondary: rgb(
+    40,
+    50,
+    120
+  ); /* second brand color, for less important actions */
+  --color-accent: aquamarine; /* highlights, stand out */
+  --color-background: rgb(95, 95, 152);
+  --color-surface: rgb(25, 32, 90);
+  --color-border: var(--color-secondary); /* lines between and around content */
+  --color-border-strong: var(--color-background); /* inputs and outlined buttons */
+  --color-backdrop: rgb(5 8 30 / 0.7); /* behind dialogs */
+
+  --color-text: beige;
+  --color-text-muted: rgb(190, 190, 170);
+  --color-on-primary: white;
+  --color-on-accent: var(--color-primary);
+
+  /* word levels 1 (unknown) ... 4 (well practiced) in charts: one hue getting brighter towards the
+     accent; checked against --color-surface (monotone, visible steps, level 1 at 3.1:1) */
+  --color-level-1: #2f7d78;
+  --color-level-2: #45a89b;
+  --color-level-3: #62d1b8;
+  --color-level-4: #7fffd4; /* the accent, aquamarine */
+
+  --color-success: green;
+  --color-warning: yellow;
+  --color-danger: red;
+  --color-info: rgb(191, 191, 116);
+
+  /* spacing */
+  --space-xs: 0.25rem;
+  --space-s: 0.5rem;
+  --space-m: 1rem;
+  --space-l: 2rem;
+  --space-xl: 3rem;
+
+  /* layout */
+  --width-page: 70rem; /* header, landing and home */
+  --width-narrow: 45rem; /* practice */
+  --tap: 2.75rem; /* smallest touch target */
+
+  /* shape and type */
+  --radius: 0.5rem;
+  --radius-l: 0.875rem; /* cards and tiles */
+  --radius-xl: 1.5rem; /* large panels */
+  --font: system-ui, sans-serif;
+  --text-small: 0.85rem; /* grammar, labels, notes */
+  --text-headword: 1.35rem; /* a word in the word list, like a dictionary headword */
+  --text-main-translation: 1.1rem; /* the first translation of a word in the word list */
+}

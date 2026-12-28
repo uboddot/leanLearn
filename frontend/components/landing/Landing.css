@@ -1,0 +1,206 @@
+.landing {
+  width: 100%;
+}
+
+.landing__header {
+  max-width: var(--width-page);
+  margin: 0 auto;
+  padding: var(--space-m) var(--space-l);
+  box-sizing: border-box;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* desktop: text, steps and sample on the left, the login card beside them */
+.landing__main {
+  max-width: var(--width-page);
+  margin: 0 auto;
+  padding: var(--space-l) var(--space-l) var(--space-xl);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 25rem);
+  grid-template-areas:
+    "intro form"
+    "steps form"
+    "sample form";
+  column-gap: 4rem;
+  row-gap: var(--space-l);
+  align-items: start;
+}
+
+.landing__main > .auth-form {
+  grid-area: form;
+  align-self: center;
+}
+
+.landing__intro {
+  grid-area: intro;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.landing__intro p {
+  margin: 0;
+}
+
+.landing__eyebrow {
+  color: var(--color-accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.landing__title {
+  margin: 0;
+  max-width: 15ch;
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.landing__text {
+  max-width: 34rem;
+  color: var(--color-text-muted);
+  font-size: 1.2rem;
+  line-height: 1.5;
+}
+
+.landing__steps {
+  grid-area: steps;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.landing__step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.landing__step > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.landing__step-number {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background-color: var(--color-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.landing__step:last-child .landing__step-number {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.landing__step-text {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.landing__sample {
+  grid-area: sample;
+  max-width: 34rem;
+  margin: 0;
+  padding: 1.1rem 1.4rem;
+  box-sizing: border-box;
+  border-radius: var(--radius-l);
+  background-color: var(--color-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-m) var(--space-l);
+}
+
+.landing__sample-word {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.landing__sample-lemma {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.landing__sample-meaning {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.landing__sample-forms {
+  flex-grow: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.landing__sample-forms li {
+  padding: var(--space-xs) 0.65rem;
+  border-radius: 999px;
+  background-color: var(--color-surface);
+  font-size: 0.8rem;
+}
+
+.landing__sample-level {
+  padding: var(--space-xs) 0.65rem;
+  border-radius: 999px;
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* phone: one column, the login card right after the intro */
+@media (max-width: 48rem) {
+  .landing__header {
+    padding: var(--space-s) 1.25rem;
+  }
+
+  .landing__main {
+    padding: 1.25rem 1.25rem var(--space-l);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "intro"
+      "form"
+      "steps"
+      "sample";
+    row-gap: 1.5rem;
+  }
+
+  .landing__text {
+    font-size: 1rem;
+  }
+
+  .landing__steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.875rem;
+  }
+
+  .landing__step {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.875rem;
+  }
+
+  .landing__step-number {
+    flex-shrink: 0;
+  }
+}

@@ -1,0 +1,164 @@
+.search-page {
+  width: min(100% - 2 * var(--space-m), var(--width-narrow));
+}
+
+.search-page ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.search-page a {
+  color: var(--color-accent);
+}
+
+.search-page__status {
+  color: var(--color-text-muted);
+}
+
+.search-page__error {
+  color: var(--color-danger);
+}
+
+.search-page__credit {
+  margin-top: var(--space-l);
+  font-size: 0.85em;
+  color: var(--color-text-muted);
+}
+
+.search-result {
+  margin-bottom: var(--space-m);
+  padding: var(--space-m);
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  background-color: var(--color-primary);
+}
+
+.search-result__head {
+  flex-wrap: wrap;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-s);
+}
+
+.search-result__lemma {
+  font-size: 1.25em;
+}
+
+.search-result__pos {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.search-result__ipa {
+  color: var(--color-text-muted);
+}
+
+.search-result__grammar {
+  margin: var(--space-xs) 0 0;
+}
+
+.search-result__source {
+  margin-left: auto;
+  font-size: 0.85em;
+}
+
+.search-result__form {
+  margin: var(--space-s) 0 0;
+  color: var(--color-text-muted);
+}
+
+/* the meanings, numbered like a dictionary; adding the entry saves all of them */
+.search-result__glosses {
+  margin: var(--space-s) 0 0;
+  padding-left: 1.5rem;
+}
+
+.search-result__gloss {
+  padding: var(--space-xs) 0;
+}
+
+.search-result__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  margin-top: var(--space-s);
+}
+
+.search-result__add {
+  min-height: var(--tap);
+  padding: 0 var(--space-m);
+  border: none;
+  border-radius: var(--radius);
+  background-color: var(--color-secondary);
+  color: var(--color-on-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.search-result__add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.search-result__forms {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* English → Finnish: one English sense per card, its Finnish words as buttons to look them up */
+.translation-group {
+  margin-bottom: var(--space-s);
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--color-secondary);
+  border-radius: var(--radius);
+  background-color: var(--color-primary);
+}
+
+.translation-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-s);
+  margin: 0;
+}
+
+.translation-group__pos {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.translation-group__sense {
+  color: var(--color-text-muted);
+}
+
+.search-page .translation-group__words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  margin-top: var(--space-s);
+}
+
+.translation-group__word {
+  min-height: var(--tap);
+  padding: 0 var(--space-m);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 1.1em;
+  cursor: pointer;
+}
+
+.translation-group__word:hover,
+.translation-group__word:focus-visible {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
