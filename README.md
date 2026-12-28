@@ -75,7 +75,39 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 - Prod needs `SPRING_DATASOURCE_*`, `APP_JWT_SECRET` and `APP_REGISTRATION_CODE`. `GEMINI_API_KEY` is optional; without it LLM features are off.
 - `frontend/Dockerfile`: `nginx:alpine` with the static files and `frontend/nginx.prod.conf`, on port 80. Needs `BACKEND_URL`.
 - The frontend image limits `/api/auth/login` and `/api/auth/register` together to 5 attempts per minute and client IP, after a burst; more get a 429. It takes the IP from the `X-Real-IP` header, which Railway's proxy sets. Without that header there is no limit, so another host in front must set it too, overwriting what the client sends. Give the backend no public domain: requests sent to it directly bypass the limit.
-- No CI workflows yet.
+
+### Release flow
+
+1. A PR from `dev` to `main` runs `.github/workflows/ci.yml`: backend `verify`, frontend tests and a build of both images. It deploys nothing.
+2. Merging runs the same workflow on `main`. Railway waits for it and then builds and deploys the services whose watch paths changed. If it fails, nothing is deployed.
+3. The backend runs new Flyway migrations on start. CI does not run them against a database, so start the dev stack with them first. If the new version does not get healthy, the old one keeps running, but migrations that already ran stay, so keep them compatible with the previous version.
+
+### Railway settings
+
+Set in the dashboard; there is no `railway.toml`, because Railway has deprecated it. The project has a PostgreSQL 17 service named `Postgres` and two services from this repo:
+
+| Setting | `backend` | `frontend` |
+|---------|-----------|------------|
+| Branch | `main`, "Wait for CI" on | `main`, "Wait for CI" on |
+| Root directory | `/backend` | `/frontend` |
+| Watch paths | `/backend/**` | `/frontend/**` |
+| Healthcheck path | `/actuator/health`, timeout 300 s | `/` |
+| Public domain | none | yes, port 80 |
+| Variables | see below | `PORT=80`, `BACKEND_URL=http://backend.railway.internal:8080` |
+
+Variables of `backend`:
+
+```
+PORT=8080
+SPRING_DATASOURCE_URL=jdbc:postgresql://${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
+SPRING_DATASOURCE_USERNAME=${{Postgres.PGUSER}}
+SPRING_DATASOURCE_PASSWORD=${{Postgres.PGPASSWORD}}
+APP_JWT_SECRET=<openssl rand -base64 32>
+APP_REGISTRATION_CODE=<openssl rand -hex 16>
+GEMINI_API_KEY=<optional>
+```
+
+Never set the `dev` profile there: it creates the public `demo` user and opens Swagger and all actuators.
 
 ## Branches
 
