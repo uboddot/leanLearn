@@ -32,6 +32,8 @@ app:
     secret: ${APP_JWT_SECRET:} # base64, >= 256 bits (e.g. `openssl rand -base64 32`). Startup fails if empty.
     expiration: 7d
     cookie-secure: true
+  registration:
+    code: ${APP_REGISTRATION_CODE:} # shared code needed to register. Startup fails if empty.
   dictionary:
     wiktapi:
       base-url: https://api.wiktapi.dev

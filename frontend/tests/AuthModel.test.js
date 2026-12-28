@@ -60,7 +60,7 @@ test("submit in login mode logs in and clears the error", async () => {
   const service = stubService();
   const model = createAuthModel(service);
   model.error.update("old error");
-  await model.submit("anna", "secret123");
+  await model.submit("anna", "secret123", "code");
   assert.deepEqual(service.calls, [["login", "anna", "secret123"]]);
   assert.deepEqual(model.user.peek(), anna);
   assert.equal(model.error.peek(), null);
@@ -81,13 +81,27 @@ test("failed login shows a message and resets busy", async () => {
   assert.equal(model.busy.peek(), false);
 });
 
-test("submit in register mode registers", async () => {
+test("submit in register mode registers with the registration code", async () => {
   const service = stubService();
   const model = createAuthModel(service);
   model.toggleMode();
-  await model.submit("anna", "secret123");
-  assert.deepEqual(service.calls, [["register", "anna", "secret123"]]);
+  await model.submit("anna", "secret123", "code");
+  assert.deepEqual(service.calls, [["register", "anna", "secret123", "code"]]);
   assert.deepEqual(model.user.peek(), anna);
+});
+
+test("wrong registration code shows a message", async () => {
+  const model = createAuthModel(
+    stubService({
+      register: async () => {
+        throw httpError(403);
+      },
+    }),
+  );
+  model.toggleMode();
+  await model.submit("anna", "secret123", "wrong");
+  assert.equal(model.user.peek(), null);
+  assert.equal(model.error.peek(), "Wrong registration code.");
 });
 
 test("taken username shows a message", async () => {

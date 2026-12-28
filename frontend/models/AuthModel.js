@@ -3,6 +3,7 @@ import { State } from "../laf/index.js";
 const MESSAGES = {
   400: "Username needs 3 to 50 characters, password 8 to 72.",
   401: "Wrong username or password.",
+  403: "Wrong registration code.",
   409: "This username is already taken.",
 };
 
@@ -10,7 +11,7 @@ const MESSAGES = {
  * Presentation model of login, registration and the current user.
  * @param {{
  *   login: (username: string, password: string) => Promise<object>,
- *   register: (username: string, password: string) => Promise<object>,
+ *   register: (username: string, password: string, registrationCode: string) => Promise<object>,
  *   logout: () => Promise<void>,
  *   me: () => Promise<object | null>,
  * }} service
@@ -34,11 +35,15 @@ export function createAuthModel(service) {
     }
   }
 
-  async function submit(username, password) {
+  /** The registration code is only used in register mode. */
+  async function submit(username, password, registrationCode) {
     busy.update(true);
     try {
-      const action = mode.peek() === "register" ? service.register : service.login;
-      user.update(await action(username, password));
+      user.update(
+        mode.peek() === "register"
+          ? await service.register(username, password, registrationCode)
+          : await service.login(username, password),
+      );
       error.update(null);
     } catch (e) {
       error.update(MESSAGES[e.status] ?? e.message);

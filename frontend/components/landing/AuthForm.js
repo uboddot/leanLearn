@@ -13,7 +13,7 @@ export function AuthForm() {
   function onSubmit(event) {
     event.preventDefault();
     const data = new FormData(event.target);
-    model.submit(data.get("username"), data.get("password"));
+    model.submit(data.get("username"), data.get("password"), data.get("registrationCode"));
   }
 
   return h(
@@ -48,6 +48,14 @@ export function AuthForm() {
         maxLength: 72,
       }),
     ),
+    () =>
+      model.isRegister() &&
+      h(
+        "label",
+        { class: "auth-form__field" },
+        "Registration code",
+        h("input", { name: "registrationCode", autocomplete: "off", required: true }),
+      ),
     () => model.error.subscribe() && h("p", { class: "auth-form__error" }, model.error),
     h("button", { type: "submit", class: "button button--accent auth-form__submit", disabled: model.busy }, () =>
       model.isRegister() ? "Create account" : "Log in",

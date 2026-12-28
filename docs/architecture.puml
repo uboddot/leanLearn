@@ -67,6 +67,8 @@ note right of security
   leanlearn_token: HttpOnly, SameSite=Strict,
   Secure unless dev. JwtAuthFilter reads it
   on every request; no server session.
+  Register needs the shared code
+  app.registration.code (403 if wrong).
 end note
 
 note bottom of gemini

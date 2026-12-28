@@ -11,7 +11,7 @@ title leanLearn backend (com.leanLearn.backend)
 
 package controller {
   class AuthController <<RestController /api/auth>> {
-    +register(AuthRequest) : UserDTO
+    +register(RegisterRequest) : UserDTO
     +login(AuthRequest) : UserDTO
     +logout()
     +me(userId) : UserDTO
@@ -58,7 +58,7 @@ package services {
     +words(level) : List<CefrWordDTO>
   }
   class AuthService <<Service>> {
-    +register(AuthRequest) : UserDTO
+    +register(RegisterRequest) : UserDTO
     +login(AuthRequest) : UserDTO
     +me(userId) : UserDTO
     +tokenFor(UserDTO) : String
@@ -281,7 +281,7 @@ package model {
   }
 
   package "model.dto (DTOs and requests)" as dtos {
-    class "AuthRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO, CefrImportRequest, CefrImportDTO" as DtoList <<records>>
+    class "AuthRequest, RegisterRequest, UserDTO,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO, CefrImportRequest, CefrImportDTO" as DtoList <<records>>
   }
 }
 

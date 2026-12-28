@@ -37,6 +37,8 @@ class AuthControllerTest {
 
     static final String SECRET = "bGVhbmxlYXJuLXRlc3Qtb25seS1qd3Qtc2VjcmV0LW5vdC1mb3ItcHJvZHVjdGlvbg==";
     private static final String BODY = "{\"username\":\"anna\",\"password\":\"secret123\"}";
+    private static final String REGISTER_BODY =
+            "{\"username\":\"anna\",\"password\":\"secret123\",\"registrationCode\":\"code\"}";
     private static final UserDTO ANNA = new UserDTO("u1", "anna", true);
 
     @Autowired
@@ -77,7 +79,7 @@ class AuthControllerTest {
         when(authService.register(any())).thenReturn(ANNA);
         when(authService.tokenFor(ANNA)).thenReturn("tok");
 
-        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(REGISTER_BODY))
                 .andExpect(status().isCreated())
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString(AuthCookie.NAME + "=tok")));
     }
@@ -85,8 +87,23 @@ class AuthControllerTest {
     @Test
     void registerRejectsShortPassword() throws Exception {
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"anna\",\"password\":\"short\"}"))
+                        .content("{\"username\":\"anna\",\"password\":\"short\",\"registrationCode\":\"code\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void registerWithoutCodeIsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void registerWithWrongCodeIsForbidden() throws Exception {
+        when(authService.register(any())).thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
+
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(REGISTER_BODY))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
     }
 
     @Test
