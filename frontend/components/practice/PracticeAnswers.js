@@ -6,7 +6,7 @@ linkCSS("PracticeAnswers.css", import.meta.url);
 
 // the model says which answers a card has, from worst to best; on a phone they stack the other way round,
 // so "Knew it" comes first
-const ANSWERS = {
+export const ANSWERS = {
   REDO: { label: "Redo", hint: "didn't know, comes again" },
   RESET: { label: "Bump down", hint: "back to level 1" },
   STAY: { label: "Leave as is", hint: "roughly, level stays" },

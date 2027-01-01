@@ -1,7 +1,8 @@
-import { h, mount, Provider, Effect } from "./laf/index.js";
+import { h, mount, Provider, Effect, State } from "./laf/index.js";
 import {
   AuthContext,
   CefrListContext,
+  FocusContext,
   HomeContext,
   NavContext,
   PhraseListContext,
@@ -24,6 +25,7 @@ import { VerbGroups } from "./components/grammar/VerbGroups.js";
 import { VociList } from "./components/vocabulary/VociList.js";
 import { createAuthModel } from "./models/AuthModel.js";
 import { createCefrListModel } from "./models/CefrListModel.js";
+import { createFocusModel } from "./models/FocusModel.js";
 import { createHomeModel } from "./models/HomeModel.js";
 import { createNavModel } from "./models/NavModel.js";
 import { createPhraseListModel } from "./models/PhraseListModel.js";
@@ -52,6 +54,15 @@ const vociApi = { ...vociService, getTags: tagService.getTags };
 const phraseApi = { ...phraseService, getTags: tagService.getTags };
 const vociList = createVociListModel(vociApi, dictionaryService, () => new Date(), exampleAi);
 const practice = createPracticeModel(vociApi, dictionaryService, undefined, undefined, exampleAi, phraseService);
+// a touch screen of a phone's size, upright or on its side
+const phoneScreen = matchMedia("(pointer: coarse) and (max-width: 40rem), (pointer: coarse) and (max-height: 30rem)");
+const isPhone = new State(phoneScreen.matches);
+phoneScreen.addEventListener("change", () => isPhone.update(phoneScreen.matches));
+const focus = createFocusModel(
+  practice,
+  () => auth.user.subscribe()?.focusMode === true,
+  () => isPhone.subscribe(),
+);
 const search = createSearchModel(dictionaryService, vociList);
 const phrases = createPhraseListModel(phraseApi);
 // the word lists mark the words the user has and add new ones to them
@@ -149,17 +160,21 @@ function App() {
                     h(
                       Provider,
                       { context: ProfileContext, value: profile },
-                      h(Provider, { context: SearchContext, value: search }, () => {
-                        if (!auth.ready.subscribe()) return null;
-                        if (!auth.loggedIn.subscribe()) return h(Landing);
-                        return [
-                          h(AppHeader),
-                          // a real element, so the outer swap removes whatever page is shown
-                          h("main", { class: "page" }, () =>
-                            search.open.subscribe() ? h(SearchPage) : h(pages[nav.page.subscribe()]),
-                          ),
-                        ];
-                      }),
+                      h(
+                        Provider,
+                        { context: FocusContext, value: focus },
+                        h(Provider, { context: SearchContext, value: search }, () => {
+                          if (!auth.ready.subscribe()) return null;
+                          if (!auth.loggedIn.subscribe()) return h(Landing);
+                          return [
+                            h(AppHeader),
+                            // a real element, so the outer swap removes whatever page is shown
+                            h("main", { class: "page" }, () =>
+                              search.open.subscribe() ? h(SearchPage) : h(pages[nav.page.subscribe()]),
+                            ),
+                          ];
+                        }),
+                      ),
                     ),
                   ),
                 ),
