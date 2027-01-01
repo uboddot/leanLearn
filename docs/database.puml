@@ -15,6 +15,7 @@ entity "app_user" as app_user {
   * password_hash : varchar(255)
   * created_at : timestamptz = now()
   * uses_ai_features : boolean = false
+  * focus_mode : boolean = true
 }
 
 entity "voci" as voci {

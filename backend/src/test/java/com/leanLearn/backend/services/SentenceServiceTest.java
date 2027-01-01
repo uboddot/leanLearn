@@ -49,7 +49,7 @@ class SentenceServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(authService.me("u1")).thenReturn(new UserDTO("u1", "anna", true));
+        when(authService.me("u1")).thenReturn(new UserDTO("u1", "anna", true, true));
         when(llmClient.isAvailable()).thenReturn(true);
         when(limiter.tryAcquire("u1")).thenReturn(true);
         words(voci("koira", "dog"), voci("juoda", "to drink"), voci("vesi", "water"));
@@ -140,7 +140,7 @@ class SentenceServiceTest {
 
     @Test
     void userWithoutAiFeaturesIsForbidden() {
-        when(authService.me("u1")).thenReturn(new UserDTO("u1", "anna", false));
+        when(authService.me("u1")).thenReturn(new UserDTO("u1", "anna", false, true));
 
         assertThat(statusOf(() -> service.generate("u1", "fi", LEVELS))).isEqualTo(HttpStatus.FORBIDDEN);
         verify(llmClient, never()).generateJson(any(), any(), any());
@@ -246,7 +246,7 @@ class SentenceServiceTest {
         when(llmClient.isAvailable()).thenReturn(false);
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, statusOf(() -> service.suggestExample("u1", "fi", "1")));
 
-        when(authService.me("u1")).thenReturn(new UserDTO("u1", "anna", false));
+        when(authService.me("u1")).thenReturn(new UserDTO("u1", "anna", false, true));
         assertEquals(HttpStatus.FORBIDDEN, statusOf(() -> service.suggestExample("u1", "fi", "1")));
         verify(llmClient, never()).generateJson(any(), any(), eq(SentenceService.Example.class));
     }
@@ -254,7 +254,7 @@ class SentenceServiceTest {
     @Test
     void suggestExampleOfAnotherUsersWordIsNotFoundAndCostsNothing() {
         paistaa();
-        when(authService.me("u2")).thenReturn(new UserDTO("u2", "ben", true));
+        when(authService.me("u2")).thenReturn(new UserDTO("u2", "ben", true, true));
 
         assertEquals(HttpStatus.NOT_FOUND, statusOf(() -> service.suggestExample("u2", "fi", "1")));
         verify(limiter, never()).tryAcquire("u2");

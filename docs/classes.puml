@@ -179,6 +179,7 @@ package model {
       -passwordHash : String
       -createdAt : Instant
       -usesAiFeatures : boolean
+      -focusMode : boolean
     }
     abstract class Practicable <<MappedSuperclass>> {
       +{static} MIN_LEVEL = 1
