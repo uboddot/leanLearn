@@ -30,7 +30,23 @@ export function Profile() {
         { id: "profile-ai-note", class: "profile__note" },
         "When this is on, words you look up and words from your vocabulary are sent to Google Gemini, for example to write practice sentences.",
       ),
-      () => model.error.subscribe() && h("p", { class: "profile__error", role: "alert" }, model.error),
     ),
+    h(
+      "div",
+      { class: "profile__setting" },
+      h(Switch, {
+        label: "Focus mode",
+        isOn: model.usesFocusMode,
+        onToggle: model.toggleFocusMode,
+        "aria-busy": () => String(model.saving.subscribe()),
+        "aria-describedby": "profile-focus-note",
+      }),
+      h(
+        "p",
+        { id: "profile-focus-note", class: "profile__note" },
+        "Practicing on a phone shows only the card. Tap to turn it, then swipe right if you knew it, left to see it again, and up for more about the word.",
+      ),
+    ),
+    () => model.error.subscribe() && h("p", { class: "profile__error", role: "alert" }, model.error),
   );
 }

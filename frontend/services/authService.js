@@ -4,7 +4,7 @@
  * Failed requests throw an Error with the HTTP `status`.
  */
 
-/** @typedef {{id: string, username: string, usesAiFeatures: boolean}} User */
+/** @typedef {{id: string, username: string, usesAiFeatures: boolean, focusMode: boolean}} User */
 
 function failure(response) {
   const error = new Error(`Request failed: ${response.status} ${response.statusText}`);
@@ -38,8 +38,8 @@ export async function logout() {
 }
 
 /**
- * Changes settings of the logged in user.
- * @param {{usesAiFeatures: boolean}} changes
+ * Changes settings of the logged in user; those left out stay as they are.
+ * @param {{usesAiFeatures?: boolean, focusMode?: boolean}} changes
  * @returns {Promise<User>} the updated user
  */
 export function updateMe(changes) {
