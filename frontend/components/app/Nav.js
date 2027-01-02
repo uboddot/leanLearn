@@ -1,5 +1,5 @@
 import { h } from "../../laf/index.js";
-import { AuthContext, NavContext } from "../../contexts.js";
+import { AuthContext, FeedbackContext, NavContext } from "../../contexts.js";
 import { VERB_GROUP_NUMBERS } from "../../models/NavModel.js";
 import { Icon } from "../shared/Icon.js";
 import { linkCSS } from "../shared/util.js";
@@ -13,8 +13,8 @@ const LINKS = [
 
 const current = (active) => () => (active() ? "page" : false);
 
-/** The pages behind More: the vocabulary, the phrases, the word lists and the grammar pages. */
-function Menu({ model }) {
+/** The pages behind More: the vocabulary, the phrases, the word lists, the grammar pages and the feedback form. */
+function Menu({ model, feedback }) {
   return h(
     null,
     {},
@@ -76,6 +76,18 @@ function Menu({ model }) {
           ),
         ),
       ),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "nav__menu-link nav__menu-button",
+          onClick: () => {
+            model.closeMenu();
+            feedback.show();
+          },
+        },
+        "Send feedback",
+      ),
     ),
   );
 }
@@ -87,6 +99,7 @@ function Menu({ model }) {
 export function Nav() {
   const model = NavContext.use();
   const auth = AuthContext.use();
+  const feedback = FeedbackContext.use();
 
   return h(
     "nav",
@@ -123,7 +136,7 @@ export function Nav() {
         "More",
         h(Icon, { name: "chevron", class: "nav__chevron" }),
       ),
-      () => model.menuOpen.subscribe() && h(Menu, { model }),
+      () => model.menuOpen.subscribe() && h(Menu, { model, feedback }),
     ),
     h(
       "button",

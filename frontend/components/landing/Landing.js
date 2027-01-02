@@ -1,4 +1,5 @@
 import { h } from "../../laf/index.js";
+import { FeedbackContext } from "../../contexts.js";
 import { AuthForm, LOGIN_FIELD_ID } from "./AuthForm.js";
 import { Logo } from "../shared/Logo.js";
 import { linkCSS } from "../shared/util.js";
@@ -19,6 +20,8 @@ const focusLogin = () => document.getElementById(LOGIN_FIELD_ID)?.focus();
 
 /** The page for visitors who are not logged in: what the app does, and the login form. */
 export function Landing() {
+  const feedback = FeedbackContext.use();
+
   return h(
     "div",
     { class: "landing" },
@@ -26,7 +29,12 @@ export function Landing() {
       "header",
       { class: "landing__header" },
       h(Logo),
-      h("button", { type: "button", class: "button button--quiet", onClick: focusLogin }, "Log in"),
+      h(
+        "div",
+        { class: "landing__actions" },
+        h("button", { type: "button", class: "button button--quiet", onClick: feedback.show }, "Send feedback"),
+        h("button", { type: "button", class: "button button--quiet", onClick: focusLogin }, "Log in"),
+      ),
     ),
     h(
       "main",

@@ -3,6 +3,7 @@ import {
   AuthContext,
   CefrListContext,
   FocusContext,
+  FeedbackContext,
   HomeContext,
   NavContext,
   PhraseListContext,
@@ -15,6 +16,8 @@ import {
 } from "./contexts.js";
 import { AppHeader } from "./components/app/AppHeader.js";
 import { CefrLists } from "./components/word-lists/CefrLists.js";
+import { FeedbackDialog } from "./components/shared/FeedbackDialog.js";
+import { modal } from "./components/shared/util.js";
 import { Home } from "./components/home/Home.js";
 import { Landing } from "./components/landing/Landing.js";
 import { PhraseList } from "./components/phrases/PhraseList.js";
@@ -26,6 +29,7 @@ import { VociList } from "./components/vocabulary/VociList.js";
 import { createAuthModel } from "./models/AuthModel.js";
 import { createCefrListModel } from "./models/CefrListModel.js";
 import { createFocusModel } from "./models/FocusModel.js";
+import { createFeedbackModel } from "./models/FeedbackModel.js";
 import { createHomeModel } from "./models/HomeModel.js";
 import { createNavModel } from "./models/NavModel.js";
 import { createPhraseListModel } from "./models/PhraseListModel.js";
@@ -38,6 +42,7 @@ import { createVociListModel } from "./models/VociListModel.js";
 import * as authService from "./services/authService.js";
 import * as cefrListService from "./services/cefrListService.js";
 import * as dictionaryService from "./services/dictionaryService.js";
+import * as feedbackService from "./services/feedbackService.js";
 import * as phraseService from "./services/phraseService.js";
 import * as sentenceService from "./services/sentenceService.js";
 import * as tagService from "./services/tagService.js";
@@ -45,6 +50,7 @@ import * as vociService from "./services/vociService.js";
 
 const auth = createAuthModel(authService);
 const nav = createNavModel(location.hash);
+const feedback = createFeedbackModel(feedbackService, () => auth.loggedIn.subscribe());
 const profile = createProfileModel(auth, authService);
 const usesAi = () => auth.user.subscribe()?.usesAiFeatures === true;
 // example sentences the AI suggests in the word editor
@@ -93,6 +99,12 @@ new Effect(() => {
   if (!auth.loggedIn.subscribe() || !nav.isActive("profile")) profile.clear();
 });
 
+// what someone typed into the feedback form is gone when they log in or out
+new Effect(() => {
+  auth.loggedIn.subscribe();
+  feedback.clear();
+});
+
 // words and phrases are only available to logged in users; (re)load them when a page is opened
 new Effect(() => {
   // loggedIn, not user: changing a setting of the user must not reload anything
@@ -129,6 +141,26 @@ const pages = {
   profile: Profile,
 };
 
+/** the landing page, or the header and the current page of the logged in user */
+function Main() {
+  return h(
+    null,
+    {},
+    () => {
+      if (!auth.ready.subscribe()) return null;
+      if (!auth.loggedIn.subscribe()) return h(Landing);
+      return [
+        h(AppHeader),
+        // a real element, so the outer swap removes whatever page is shown
+        h("main", { class: "page" }, () =>
+          search.open.subscribe() ? h(SearchPage) : h(pages[nav.page.subscribe()]),
+        ),
+      ];
+    },
+    () => feedback.open.subscribe() && modal(h(FeedbackDialog)),
+  );
+}
+
 function App() {
   return h(
     Provider,
@@ -163,17 +195,11 @@ function App() {
                       h(
                         Provider,
                         { context: FocusContext, value: focus },
-                        h(Provider, { context: SearchContext, value: search }, () => {
-                          if (!auth.ready.subscribe()) return null;
-                          if (!auth.loggedIn.subscribe()) return h(Landing);
-                          return [
-                            h(AppHeader),
-                            // a real element, so the outer swap removes whatever page is shown
-                            h("main", { class: "page" }, () =>
-                              search.open.subscribe() ? h(SearchPage) : h(pages[nav.page.subscribe()]),
-                            ),
-                          ];
-                        }),
+                        h(
+                          Provider,
+                          { context: SearchContext, value: search },
+                          h(Provider, { context: FeedbackContext, value: feedback }, h(Main)),
+                        ),
                       ),
                     ),
                   ),
