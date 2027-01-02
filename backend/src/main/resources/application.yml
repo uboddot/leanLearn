@@ -42,6 +42,9 @@ app:
       base-url: https://api.wiktapi.dev
       edition: en # language of the meanings
       timeout: 5s
+  github: # where the admin creates issues from feedback
+    repo: uboddot/leanLearn
+    token: ${APP_GITHUB_TOKEN:} # fine-grained token with read and write access to issues; empty: no creating
   llm:
     daily-limit-per-user: 100 # LLM requests per user and UTC day, counted in memory
 

@@ -124,6 +124,23 @@ entity "phrase_tag" as phrase_tag {
   * tag_id : varchar(255) <<PK, FK>> <<index>>
 }
 
+entity "feedback" as feedback {
+  * id : varchar(255) <<PK>>
+  --
+  user_id : varchar(255) <<FK>> <<index>>
+  * type : varchar(20)
+    check type in ('BUG','ISSUE','FEATURE','GENERAL')
+  * message : varchar(2000)
+    check length(trim(message)) > 0
+  contact : varchar(255)
+    check null or length(trim(contact)) > 0
+  * status : varchar(20) = 'OPEN'
+    check status in ('OPEN','IN_PROGRESS','RESOLVED')
+  issue_number : integer
+    check issue_number > 0
+  * created_at : timestamptz = now()
+}
+
 entity "cefr_word" as cefr_word {
   * id : varchar(255) <<PK>>
   --
@@ -160,6 +177,7 @@ entity "cefr_word_translation" as cefr_word_translation {
   labels : varchar(255)
 }
 
+app_user |o--o{ feedback : "user_id\non delete set null"
 app_user ||--o{ voci : "user_id\non delete cascade"
 voci ||--|{ voci_translation : "voci_id\non delete cascade"
 voci ||--o{ voci_example : "voci_id\non delete cascade"
@@ -219,6 +237,12 @@ note bottom of tag
   most 10 per word or phrase and no comma, and
   deletes a tag once no word or phrase has it:
   enforced by the API, not by the schema.
+end note
+
+note bottom of feedback
+  Sent by a user (user_id) or a visitor, who may
+  leave a contact. issue_number: the GitHub issue
+  in app.github.repo that the admin linked.
 end note
 
 note bottom of cefr_word

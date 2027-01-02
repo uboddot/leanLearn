@@ -44,6 +44,17 @@ package controller {
     +forms(lang, word) : List<WordFormsDTO>
     +translations(source, word, target) : List<TranslationGroupDTO>
   }
+  class FeedbackController <<RestController /api/feedback>> {
+    +send(user or null, FeedbackRequest)
+  }
+  class AdminFeedbackController <<RestController /api/admin/feedback>> {
+    +getAll() : List<FeedbackDTO>
+    +setStatus(id, FeedbackStatusRequest) : FeedbackDTO
+    +delete(id)
+    +linkIssue(id, IssueLinkRequest) : FeedbackDTO
+    +unlinkIssue(id) : FeedbackDTO
+    +createIssue(id, IssueRequest) : FeedbackDTO
+  }
   class SentenceController <<RestController /api/sentences>> {
     +generate(userId, SentenceRequest) : SentenceDTO
     +suggestExample(userId, ExampleRequest) : ExampleDTO
@@ -113,6 +124,16 @@ package services {
     +generate(userId, lang, levels) : SentenceDTO
     +suggestExample(userId, lang, vociId) : ExampleDTO
   }
+  class FeedbackService <<Service>> {
+    +send(userId or null, FeedbackRequest)
+    +getAll() : List<FeedbackDTO>
+    +setStatus / delete
+    +linkIssue / unlinkIssue / createIssue
+  }
+  class GitHubIssueClient <<Service>> {
+    +create(title, body, label) : int
+    +issueUrl(number) : String
+  }
   class Glosses <<utility>> {
     +{static} sense(gloss, tags) : SenseDTO
   }
@@ -161,6 +182,10 @@ package repository {
     +findByUserIdOrderByCreatedAtDesc(userId)
     +countTagsByUserId(userId) : List<TagCount>
     +findByIdAndUserId(id, userId)
+  }
+  interface FeedbackRepository <<JpaRepository<Feedback, String>>> {
+    +findAllByOrderByCreatedAtDesc()
+    +findLockedById(id)
   }
   interface TagRepository <<JpaRepository<Tag, String>>> {
     +findByUserIdAndNameIn(userId, names)
@@ -269,6 +294,16 @@ package model {
       -name : String
       equals by userId and name
     }
+    class Feedback <<Entity feedback>> {
+      -id : String
+      -userId : String
+      -type : FeedbackType
+      -message : String
+      -contact : String
+      -status : FeedbackStatus
+      -issueNumber : Integer
+      -createdAt : Instant
+    }
     class "example sentence" as Example <<ElementCollection voci_example>> {
       position : int
       sentence : String
@@ -282,6 +317,17 @@ package model {
     +{static} isValid(tags) : boolean
     +{static} names(tags) : List<String>
   }
+  enum FeedbackType {
+    BUG
+    ISSUE
+    FEATURE
+    GENERAL
+  }
+  enum FeedbackStatus {
+    OPEN
+    IN_PROGRESS
+    RESOLVED
+  }
   enum PracticeResult {
     KNOWN
     STAY
@@ -290,7 +336,7 @@ package model {
   }
 
   package "model.dto (DTOs and requests)" as dtos {
-    class "AuthRequest, RegisterRequest, UserDTO, UserUpdateRequest,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO, CefrImportRequest, CefrImportDTO" as DtoList <<records>>
+    class "AuthRequest, RegisterRequest, UserDTO, UserUpdateRequest,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO, CefrImportRequest, CefrImportDTO,\nFeedbackRequest, FeedbackDTO, FeedbackStatusRequest, IssueLinkRequest, IssueRequest" as DtoList <<records>>
   }
 }
 
@@ -310,6 +356,9 @@ package config {
   class WiktapiConfig <<Configuration>> {
     +wiktapiRestClient(app.dictionary.wiktapi.*) : RestClient
   }
+  class GitHubConfig <<Configuration>> {
+    +gitHubRestClient() : RestClient
+  }
   class CacheConfig <<Configuration>> {
     +cacheManager() : CacheManager
   }
@@ -320,6 +369,9 @@ Voci "*" --> "1" AppUser : userId
 Voci *-- "1..*" Translation : translations\n(ordered, 0 = main)
 Voci *-- "0..*" Example : examples (List<String>,\nordered)
 Voci *-- "0..1" Grammar : grammar
+Feedback "*" --> "0..1" AppUser : userId
+Feedback --> FeedbackType
+Feedback --> FeedbackStatus
 LevelChange "*" --> "0..1" Voci : vociId
 LevelChange "*" --> "0..1" Phrase : phraseId
 Phrase "*" --> "1" AppUser : userId
@@ -343,11 +395,16 @@ CefrListController --> CefrImportService
 DictionaryController --> DictionaryService
 DictionaryController --> AuthService : usesAiFeatures?
 SentenceController --> SentenceService
+FeedbackController --> FeedbackService
+AdminFeedbackController --> FeedbackService
 
 ' services -> services / repositories
 AuthService --> AppUserRepository
 AuthService --> JwtService
 AdminAccountInitializer --> AppUserRepository
+FeedbackService --> FeedbackRepository
+FeedbackService --> AppUserRepository : usernames
+FeedbackService --> GitHubIssueClient
 VociService --> VociRepository
 VociService --> LevelChangeRepository
 VociService --> LevelService
@@ -384,6 +441,7 @@ SecurityConfig ..> JwtAuthFilter : creates
 JwtAuthFilter --> JwtService
 AuthCookie --> JwtService : expiration
 WiktapiConfig ..> WiktapiDictionaryService : RestClient
+GitHubConfig ..> GitHubIssueClient : RestClient
 CacheConfig ..> WiktapiDictionaryService : caches dictionary, forms
 
 ' repositories -> entities
@@ -392,6 +450,7 @@ VociRepository ..> Voci
 LevelChangeRepository ..> LevelChange
 PhraseRepository ..> Phrase
 TagRepository ..> Tag
+FeedbackRepository ..> Feedback
 CefrWordRepository ..> CefrWord
 
 note bottom of config
