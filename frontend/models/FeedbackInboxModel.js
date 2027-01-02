@@ -85,8 +85,8 @@ export function createFeedbackInboxModel(service) {
   };
 
   const typeLabel = (feedback) => FEEDBACK_TYPES.find((t) => t.value === feedback.type)?.label ?? feedback.type;
-  /** who sent it, and how to reach a visitor */
-  const senderLabel = (feedback) => feedback.username ?? (feedback.contact ? `Visitor, ${feedback.contact}` : "Visitor");
+  /** who sent it */
+  const senderLabel = (feedback) => feedback.username ?? "Deleted user";
 
   /**
    * Runs a change and hands its result to `onDone`, unless the admin logged out meanwhile.

@@ -14,10 +14,8 @@ public record FeedbackDTO(
         String id,
         FeedbackType type,
         String message,
-        @Schema(description = "The user who sent it, or null for a visitor or a deleted user", nullable = true)
+        @Schema(description = "The user who sent it, or null if that user was deleted", nullable = true)
         @Nullable String username,
-        @Schema(description = "How to reach a visitor, or null", nullable = true)
-        @Nullable String contact,
         FeedbackStatus status,
         @Schema(description = "The linked GitHub issue, or null", example = "42", nullable = true)
         @Nullable Integer issueNumber,

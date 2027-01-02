@@ -46,8 +46,8 @@ class FeedbackControllerTest {
 
     private static final String ADMIN_PATH = "/api/admin/feedback";
     private static final String BODY = "{\"type\":\"BUG\",\"message\":\"It broke.\"}";
-    private static final FeedbackRequest REQUEST = new FeedbackRequest(FeedbackType.BUG, "It broke.", null);
-    private static final FeedbackDTO FEEDBACK = new FeedbackDTO("f1", FeedbackType.BUG, "It broke.", "anna", null,
+    private static final FeedbackRequest REQUEST = new FeedbackRequest(FeedbackType.BUG, "It broke.");
+    private static final FeedbackDTO FEEDBACK = new FeedbackDTO("f1", FeedbackType.BUG, "It broke.", "anna",
             FeedbackStatus.OPEN, 42, "url/42", Instant.EPOCH);
 
     @Autowired
@@ -68,10 +68,10 @@ class FeedbackControllerTest {
     }
 
     @Test
-    void aVisitorSendsFeedbackWithoutUser() throws Exception {
+    void aVisitorCannotSendFeedback() throws Exception {
         mockMvc.perform(post("/api/feedback").contentType(MediaType.APPLICATION_JSON).content(BODY))
-                .andExpect(status().isCreated());
-        verify(feedbackService).send(null, REQUEST);
+                .andExpect(status().isUnauthorized());
+        verify(feedbackService, never()).send(any(), any());
     }
 
     @Test
@@ -85,14 +85,15 @@ class FeedbackControllerTest {
     @ValueSource(strings = {"{}", "{\"type\":\"BUG\",\"message\":\" \"}", "{\"message\":\"x\"}",
         "{\"type\":\"NOPE\",\"message\":\"x\"}"})
     void rejectsInvalidFeedback(String body) throws Exception {
-        mockMvc.perform(post("/api/feedback").contentType(MediaType.APPLICATION_JSON).content(body))
+        mockMvc.perform(post("/api/feedback").cookie(cookie(false)).contentType(MediaType.APPLICATION_JSON)
+                .content(body))
                 .andExpect(status().isBadRequest());
         verify(feedbackService, never()).send(any(), any());
     }
 
     @Test
     void rejectsATooLongMessage() throws Exception {
-        mockMvc.perform(post("/api/feedback").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/feedback").cookie(cookie(false)).contentType(MediaType.APPLICATION_JSON)
                 .content(BODY.replace("It broke.", "x".repeat(2001)))).andExpect(status().isBadRequest());
     }
 
@@ -110,7 +111,7 @@ class FeedbackControllerTest {
         when(feedbackService.getAll()).thenReturn(List.of(FEEDBACK));
 
         mockMvc.perform(get(ADMIN_PATH).cookie(cookie(true))).andExpect(status().isOk())
-                .andExpect(content().json("[{\"id\":\"f1\",\"username\":\"anna\",\"contact\":null,"
+                .andExpect(content().json("[{\"id\":\"f1\",\"username\":\"anna\","
                         + "\"status\":\"OPEN\",\"issueNumber\":42,\"issueUrl\":\"url/42\"}]"));
     }
 

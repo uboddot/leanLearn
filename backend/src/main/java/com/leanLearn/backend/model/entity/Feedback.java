@@ -14,7 +14,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** A bug report, idea or other feedback from a visitor or a user, for the admin. */
+/** A bug report, idea or other feedback from a user, for the admin. */
 @Entity
 @Table(name = "feedback")
 public class Feedback {
@@ -22,15 +22,13 @@ public class Feedback {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
-    /** The user who sent it, or null for a visitor or a deleted user. */
+    /** The user who sent it, or null if that user was deleted. */
     private String userId;
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private FeedbackType type;
     @Column(length = 2000)
     private String message;
-    /** How to reach a visitor, or null. */
-    private String contact;
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private FeedbackStatus status;
@@ -41,11 +39,10 @@ public class Feedback {
     protected Feedback() {
     }
 
-    public Feedback(String userId, FeedbackType type, String message, String contact) {
+    public Feedback(String userId, FeedbackType type, String message) {
         this.userId = userId;
         this.type = type;
         this.message = message;
-        this.contact = contact;
         this.status = FeedbackStatus.OPEN;
         this.createdAt = Instant.now();
     }
@@ -64,10 +61,6 @@ public class Feedback {
 
     public String getMessage() {
         return message;
-    }
-
-    public String getContact() {
-        return contact;
     }
 
     public FeedbackStatus getStatus() {

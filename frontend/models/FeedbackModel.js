@@ -2,7 +2,6 @@ import { State } from "../laf/index.js";
 
 /** as much as the backend accepts */
 export const MAX_MESSAGE_LENGTH = 2000;
-export const MAX_CONTACT_LENGTH = 255;
 
 /** what a feedback can be about, as the form and the admin's inbox name it */
 export const FEEDBACK_TYPES = [
@@ -14,25 +13,22 @@ export const FEEDBACK_TYPES = [
 
 const MESSAGES = {
   400: "Please write a message of at most 2000 characters.",
-  429: "That was a lot of feedback at once. Wait a minute and try again.",
+  401: "Your login has expired. Log in again to send this.",
 };
 
 /**
- * Presentation model of the feedback form, a dialog for visitors and logged in users.
- * @param {{sendFeedback: (feedback: {type: string, message: string, contact: string | null}) => Promise<void>}} service
- * @param {() => boolean} isLoggedIn reactive; the contact is only asked of visitors
+ * Presentation model of the feedback form, a dialog for logged in users.
+ * @param {{sendFeedback: (feedback: {type: string, message: string}) => Promise<void>}} service
  */
-export function createFeedbackModel(service, isLoggedIn) {
+export function createFeedbackModel(service) {
   const open = new State(false);
   const type = new State(FEEDBACK_TYPES[0].value);
   const message = new State("");
-  const contact = new State("");
   const busy = new State(false);
   const sent = new State(false); // shows the thank you instead of the form
   const error = new State(null);
   let latest = 0; // an answer that arrives after the dialog was closed is ignored
 
-  const asksContact = () => !isLoggedIn();
   const canSend = () => !busy.subscribe() && message.subscribe().trim() !== "";
 
   /** Opens the form. What was typed before closing it is still there, unless it was sent. */
@@ -54,8 +50,7 @@ export function createFeedbackModel(service, isLoggedIn) {
     busy.update(true);
     error.update(null);
     try {
-      const reply = asksContact() ? contact.peek().trim() : "";
-      await service.sendFeedback({ type: type.peek(), message: message.peek().trim(), contact: reply || null });
+      await service.sendFeedback({ type: type.peek(), message: message.peek().trim() });
       message.update("");
       if (request === latest) sent.update(true);
     } catch (e) {
@@ -70,10 +65,9 @@ export function createFeedbackModel(service, isLoggedIn) {
     close();
     type.update(FEEDBACK_TYPES[0].value);
     message.update("");
-    contact.update("");
     sent.update(false);
     error.update(null);
   }
 
-  return { open, type, message, contact, busy, sent, error, asksContact, canSend, show, close, send, clear };
+  return { open, type, message, busy, sent, error, canSend, show, close, send, clear };
 }

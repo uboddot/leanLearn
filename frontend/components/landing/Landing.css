@@ -12,10 +12,6 @@
   align-items: center;
 }
 
-.landing__actions {
-  display: flex;
-}
-
 /* desktop: text, steps and sample on the left, the login card beside them */
 .landing__main {
   max-width: var(--width-page);
@@ -176,10 +172,6 @@
 @media (max-width: 48rem) {
   .landing__header {
     padding: var(--space-s) 1.25rem;
-  }
-
-  .landing__actions .button {
-    padding: 0 var(--space-s);
   }
 
   .landing__main {

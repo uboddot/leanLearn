@@ -132,8 +132,6 @@ entity "feedback" as feedback {
     check type in ('BUG','ISSUE','FEATURE','GENERAL')
   * message : varchar(2000)
     check length(trim(message)) > 0
-  contact : varchar(255)
-    check null or length(trim(contact)) > 0
   * status : varchar(20) = 'OPEN'
     check status in ('OPEN','IN_PROGRESS','RESOLVED')
   issue_number : integer
@@ -240,8 +238,8 @@ note bottom of tag
 end note
 
 note bottom of feedback
-  Sent by a user (user_id) or a visitor, who may
-  leave a contact. issue_number: the GitHub issue
+  user_id is null once the user who sent it is
+  deleted. issue_number: the GitHub issue
   in app.github.repo that the admin linked.
 end note
 

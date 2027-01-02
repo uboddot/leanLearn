@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createFeedbackModel } from "../models/FeedbackModel.js";
 
-function setup({ loggedIn = false, sendFeedback } = {}) {
+function setup({ sendFeedback } = {}) {
   const calls = [];
   const service = {
     sendFeedback: async (feedback) => {
@@ -10,7 +10,7 @@ function setup({ loggedIn = false, sendFeedback } = {}) {
       return sendFeedback?.();
     },
   };
-  return { calls, model: createFeedbackModel(service, () => loggedIn) };
+  return { calls, model: createFeedbackModel(service) };
 }
 
 function failing(status) {
@@ -37,40 +37,23 @@ test("needs a message", async () => {
   assert.equal(calls.length, 0);
 });
 
-test("a visitor sends type, trimmed message and contact, then sees the thank you", async () => {
+test("sends type and trimmed message, then sees the thank you", async () => {
   const { model, calls } = setup();
   model.show();
   model.type.update("FEATURE");
   model.message.update(" Dark mode ");
-  model.contact.update(" me@example.com ");
   await model.send();
-  assert.deepEqual(calls, [{ type: "FEATURE", message: "Dark mode", contact: "me@example.com" }]);
+  assert.deepEqual(calls, [{ type: "FEATURE", message: "Dark mode" }]);
   assert.equal(model.sent.peek(), true);
   assert.equal(model.busy.peek(), false);
   assert.equal(model.message.peek(), "");
 });
 
-test("an empty contact is sent as null", async () => {
-  const { model, calls } = setup();
-  model.message.update("Hi");
-  await model.send();
-  assert.equal(calls[0].contact, null);
-});
-
-test("a logged in user is not asked for a contact", async () => {
-  const { model, calls } = setup({ loggedIn: true });
-  assert.equal(model.asksContact(), false);
-  model.message.update("Hi");
-  model.contact.update("left over");
-  await model.send();
-  assert.equal(calls[0].contact, null);
-});
-
 test("a failure keeps the message and explains itself", async () => {
-  const { model } = setup({ sendFeedback: failing(429) });
+  const { model } = setup({ sendFeedback: failing(401) });
   model.message.update("Hi");
   await model.send();
-  assert.match(model.error.peek(), /Wait a minute/);
+  assert.match(model.error.peek(), /login has expired/);
   assert.equal(model.message.peek(), "Hi");
   assert.equal(model.sent.peek(), false);
 });
@@ -114,10 +97,8 @@ test("clear closes the form and forgets everything", () => {
   model.show();
   model.type.update("FEATURE");
   model.message.update("Hi");
-  model.contact.update("me");
   model.clear();
   assert.equal(model.open.peek(), false);
   assert.equal(model.type.peek(), "BUG");
   assert.equal(model.message.peek(), "");
-  assert.equal(model.contact.peek(), "");
 });

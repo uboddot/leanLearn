@@ -1,6 +1,6 @@
 import { h } from "../../laf/index.js";
 import { FeedbackContext } from "../../contexts.js";
-import { FEEDBACK_TYPES, MAX_CONTACT_LENGTH, MAX_MESSAGE_LENGTH } from "../../models/FeedbackModel.js";
+import { FEEDBACK_TYPES, MAX_MESSAGE_LENGTH } from "../../models/FeedbackModel.js";
 import { linkCSS } from "./util.js";
 
 // the dialog, its inputs and actions look like the word editor's
@@ -42,26 +42,10 @@ function FeedbackForm({ model }) {
         onInput: (e) => model.message.update(e.target.value),
       }),
     ),
-    () =>
-      model.asksContact() &&
-      h(
-        "label",
-        {},
-        "Contact (optional)",
-        h("input", {
-          maxLength: MAX_CONTACT_LENGTH,
-          autocomplete: "email",
-          placeholder: "e.g. your email, if you want a reply",
-          value: model.contact,
-          onInput: (e) => model.contact.update(e.target.value),
-        }),
-      ),
     h(
       "p",
       { class: "feedback-dialog__note" },
-      () =>
-        `${model.asksContact() ? "Your contact" : "Your username"} is only shown to the admin. ` +
-        "Your message may be used in a public GitHub issue.",
+      "Your username is only shown to the admin. Your message may be used in a public GitHub issue.",
     ),
     h(
       "div",
@@ -88,7 +72,7 @@ function ThankYou({ model }) {
   );
 }
 
-/** modal to send feedback, for visitors and users; Escape, Cancel or the backdrop close it */
+/** modal to send feedback; Escape, Cancel or the backdrop close it */
 export function FeedbackDialog() {
   const model = FeedbackContext.use();
 

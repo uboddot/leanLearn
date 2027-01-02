@@ -45,7 +45,7 @@ package controller {
     +translations(source, word, target) : List<TranslationGroupDTO>
   }
   class FeedbackController <<RestController /api/feedback>> {
-    +send(user or null, FeedbackRequest)
+    +send(userId, FeedbackRequest)
   }
   class AdminFeedbackController <<RestController /api/admin/feedback>> {
     +getAll() : List<FeedbackDTO>
@@ -125,7 +125,7 @@ package services {
     +suggestExample(userId, lang, vociId) : ExampleDTO
   }
   class FeedbackService <<Service>> {
-    +send(userId or null, FeedbackRequest)
+    +send(userId, FeedbackRequest)
     +getAll() : List<FeedbackDTO>
     +setStatus / delete
     +linkIssue / unlinkIssue / createIssue
@@ -299,7 +299,6 @@ package model {
       -userId : String
       -type : FeedbackType
       -message : String
-      -contact : String
       -status : FeedbackStatus
       -issueNumber : Integer
       -createdAt : Instant

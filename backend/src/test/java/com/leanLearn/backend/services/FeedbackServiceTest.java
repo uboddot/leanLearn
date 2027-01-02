@@ -43,49 +43,33 @@ class FeedbackServiceTest {
         when(issueClient.issueUrl(anyInt())).thenAnswer(inv -> "url/" + inv.getArgument(0));
     }
 
-    private Feedback sent(String userId, String contact) {
-        service.send(userId, new FeedbackRequest(FeedbackType.BUG, " It broke. ", contact));
-        ArgumentCaptor<Feedback> saved = ArgumentCaptor.forClass(Feedback.class);
-        verify(repository).save(saved.capture());
-        return saved.getValue();
-    }
-
     private Feedback stored(FeedbackType type) {
-        Feedback feedback = new Feedback(null, type, "It broke.", null);
+        Feedback feedback = new Feedback(null, type, "It broke.");
         when(repository.findLockedById("f1")).thenReturn(Optional.of(feedback));
         return feedback;
     }
 
     @Test
-    void storesTheFeedbackOfAVisitorWithContact() {
-        Feedback feedback = sent(null, " me@example.com ");
-
-        assertThat(feedback.getUserId()).isNull();
-        assertThat(feedback.getMessage()).isEqualTo("It broke.");
-        assertThat(feedback.getContact()).isEqualTo("me@example.com");
-        assertThat(feedback.getStatus()).isEqualTo(FeedbackStatus.OPEN);
-    }
-
-    @Test
-    void aBlankContactIsNone() {
-        assertThat(sent(null, " ").getContact()).isNull();
-    }
-
-    @Test
-    void storesTheUserInsteadOfAContact() {
+    void storesTheFeedbackOfAUser() {
         when(userRepository.existsById("u1")).thenReturn(true);
 
-        Feedback feedback = sent("u1", "me@example.com");
+        service.send("u1", new FeedbackRequest(FeedbackType.BUG, " It broke. "));
 
-        assertThat(feedback.getUserId()).isEqualTo("u1");
-        assertThat(feedback.getContact()).isNull();
+        ArgumentCaptor<Feedback> saved = ArgumentCaptor.forClass(Feedback.class);
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue().getUserId()).isEqualTo("u1");
+        assertThat(saved.getValue().getMessage()).isEqualTo("It broke.");
+        assertThat(saved.getValue().getStatus()).isEqualTo(FeedbackStatus.OPEN);
     }
 
     @Test
-    void aDeletedUserCountsAsVisitor() {
+    void aDeletedUserCannotSend() {
         when(userRepository.existsById("gone")).thenReturn(false);
 
-        assertThat(sent("gone", null).getUserId()).isNull();
+        assertThatThrownBy(() -> service.send("gone", new FeedbackRequest(FeedbackType.BUG, "It broke.")))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -94,7 +78,7 @@ class FeedbackServiceTest {
         ReflectionTestUtils.setField(anna, "id", "u1");
         when(userRepository.findAllById(List.of("u1"))).thenReturn(List.of(anna));
         when(repository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(
-                new Feedback("u1", FeedbackType.BUG, "a", null), new Feedback(null, FeedbackType.GENERAL, "b", "me")));
+                new Feedback("u1", FeedbackType.BUG, "a"), new Feedback(null, FeedbackType.GENERAL, "b")));
 
         assertThat(service.getAll()).extracting(FeedbackDTO::username).containsExactly("anna", null);
     }

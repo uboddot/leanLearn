@@ -7,9 +7,9 @@
  * @typedef {"BUG" | "ISSUE" | "FEATURE" | "GENERAL"} FeedbackType
  * @typedef {"OPEN" | "IN_PROGRESS" | "RESOLVED"} FeedbackStatus
  * @typedef {{
- *   id: string, type: FeedbackType, message: string, username: string | null, contact: string | null,
+ *   id: string, type: FeedbackType, message: string, username: string | null,
  *   status: FeedbackStatus, issueNumber: number | null, issueUrl: string | null, createdAt: string,
- * }} Feedback username is null for visitors, who may leave a contact; createdAt is an ISO timestamp
+ * }} Feedback username is null if the user was deleted; createdAt is an ISO timestamp
  */
 
 async function send(method, path, body) {
@@ -29,8 +29,7 @@ async function send(method, path, body) {
 const pathOf = (id) => `/api/admin/feedback/${encodeURIComponent(id)}`;
 
 /**
- * Needs no login.
- * @param {{type: FeedbackType, message: string, contact: string | null}} feedback
+ * @param {{type: FeedbackType, message: string}} feedback
  */
 export async function sendFeedback(feedback) {
   await send("POST", "/api/feedback", feedback);

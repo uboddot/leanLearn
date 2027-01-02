@@ -53,7 +53,7 @@ import * as vociService from "./services/vociService.js";
 
 const auth = createAuthModel(authService);
 const nav = createNavModel(location.hash);
-const feedback = createFeedbackModel(feedbackService, () => auth.loggedIn.subscribe());
+const feedback = createFeedbackModel(feedbackService);
 const inbox = createFeedbackInboxModel(feedbackService);
 const profile = createProfileModel(auth, authService);
 /** the admin only works through the feedback; not reactive, as it never changes while logged in */
@@ -105,7 +105,7 @@ new Effect(() => {
   if (!auth.loggedIn.subscribe() || !nav.isActive("profile")) profile.clear();
 });
 
-// what someone typed into the feedback form is gone when they log in or out
+// what someone typed into the feedback form is gone when they log out
 new Effect(() => {
   auth.loggedIn.subscribe();
   feedback.clear();

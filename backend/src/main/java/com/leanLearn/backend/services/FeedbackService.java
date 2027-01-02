@@ -21,7 +21,7 @@ import com.leanLearn.backend.model.entity.Feedback;
 import com.leanLearn.backend.repository.AppUserRepository;
 import com.leanLearn.backend.repository.FeedbackRepository;
 
-/** Takes feedback from visitors and users, and lets the admin work through it. */
+/** Takes feedback from users, and lets the admin work through it. */
 @Service
 @Transactional
 public class FeedbackService {
@@ -37,16 +37,12 @@ public class FeedbackService {
         this.issueClient = issueClient;
     }
 
-    /**
-     * Saves a feedback.
-     *
-     * @param userId the sender, or null for a visitor; a user deleted since their login counts as a visitor
-     */
-    public void send(@Nullable String userId, FeedbackRequest request) {
-        String sender = userId != null && userRepository.existsById(userId) ? userId : null;
-        String given = request.contact();
-        String contact = sender != null || given == null || given.isBlank() ? null : given.strip();
-        feedbackRepository.save(new Feedback(sender, request.type(), request.message().strip(), contact));
+    /** Saves a feedback of the user. Fails with 401 if the user no longer exists. */
+    public void send(String userId, FeedbackRequest request) {
+        if (!userRepository.existsById(userId)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        feedbackRepository.save(new Feedback(userId, request.type(), request.message().strip()));
     }
 
     /** All feedback, newest first. */
@@ -119,7 +115,7 @@ public class FeedbackService {
     private FeedbackDTO toDTO(Feedback feedback, @Nullable String username) {
         Integer issue = feedback.getIssueNumber();
         return new FeedbackDTO(feedback.getId(), feedback.getType(), feedback.getMessage(), username,
-                feedback.getContact(), feedback.getStatus(), issue, issue == null ? null : issueClient.issueUrl(issue),
+                feedback.getStatus(), issue, issue == null ? null : issueClient.issueUrl(issue),
                 feedback.getCreatedAt());
     }
 }

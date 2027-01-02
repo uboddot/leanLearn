@@ -7,7 +7,6 @@ const feedback = (id, changes = {}) => ({
   type: "BUG",
   message: "It broke.",
   username: null,
-  contact: null,
   status: "OPEN",
   issueNumber: null,
   issueUrl: null,
@@ -68,8 +67,7 @@ test("names the type and the sender", async () => {
   const { model } = await setup();
   assert.equal(model.typeLabel(feedback("a", { type: "FEATURE" })), "Feature idea");
   assert.equal(model.senderLabel(feedback("a", { username: "anna" })), "anna");
-  assert.equal(model.senderLabel(feedback("a", { contact: "me@example.com" })), "Visitor, me@example.com");
-  assert.equal(model.senderLabel(feedback("a")), "Visitor");
+  assert.equal(model.senderLabel(feedback("a")), "Deleted user");
 });
 
 test("resolves and reopens", async () => {
@@ -123,7 +121,7 @@ test("unlinks an issue", async () => {
 test("the issue draft starts with the message, without the sender", async () => {
   const { model } = await setup();
   const long = `${"word ".repeat(30)}\nsecond line`;
-  model.draft.open(feedback("a", { message: long, username: "anna", contact: "me@example.com" }));
+  model.draft.open(feedback("a", { message: long, username: "anna" }));
   const title = model.draft.title.peek();
   assert.ok(title.length <= 81 && title.endsWith("word…"), title);
   assert.equal(model.draft.body.peek(), long);
