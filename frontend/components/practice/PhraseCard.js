@@ -7,9 +7,9 @@ linkCSS("PhraseCard.css", import.meta.url);
 /**
  * The practice card of a phrase or scene: its Finnish lines, with the speakers of a scene; "Show translation"
  * reveals the translation under every line, then the answers follow. A card that asks for the Finnish shows the
- * translations and reveals the Finnish under them.
+ * translations and reveals the Finnish under them. A swiped card, in focus mode, has no buttons.
  */
-export function PhraseCard({ model }) {
+export function PhraseCard({ model, swiped = false }) {
   return h(
     "div",
     {
@@ -30,6 +30,6 @@ export function PhraseCard({ model }) {
         );
       }),
     ),
-    () => (model.revealed.subscribe() ? h(PracticeAnswers, { model }) : h(RevealButton, { model })),
+    () => !swiped && (model.revealed.subscribe() ? h(PracticeAnswers, { model }) : h(RevealButton, { model })),
   );
 }

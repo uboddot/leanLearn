@@ -85,12 +85,13 @@ public class AuthController {
     }
 
     @PatchMapping("/me")
-    @Operation(summary = "Update the current user", description = "Turns the AI features of the logged in user on or "
-            + "off. Applies to the next request, without a new login.")
+    @Operation(summary = "Update the current user", description = "Turns the AI features or the focus mode of the "
+            + "logged in user on or off; settings left out stay as they are. Applies to the next request, without a "
+            + "new login.")
     @SecurityRequirement(name = OpenApiConfig.COOKIE_AUTH)
     @ApiResponse(responseCode = "200", description = "The updated user",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = UserDTO.class)))
-    @ApiResponse(responseCode = "400", description = "usesAiFeatures is missing or not a boolean", content = @Content)
+    @ApiResponse(responseCode = "400", description = "A setting is not a boolean", content = @Content)
     @ApiResponse(responseCode = "401", description = "Not logged in", content = @Content)
     public UserDTO updateMe(@Parameter(hidden = true) @AuthenticationPrincipal String userId,
             @Valid @RequestBody UserUpdateRequest request) {

@@ -51,8 +51,8 @@ function TurnBubble({ turn, done }) {
   );
 }
 
-/** the turns so far and the button for the next step; the answers follow once the scene is done */
-function Play({ scene, model }) {
+/** the turns so far and the button for the next step, unless swiped; the answers follow once the scene is done */
+function Play({ scene, model, swiped }) {
   return h(
     null,
     {},
@@ -61,6 +61,7 @@ function Play({ scene, model }) {
       return scene.turns().map((turn) => h(TurnBubble, { turn, done }));
     }),
     h("div", { class: "practice-scene__actions" }, () => {
+      if (swiped) return null;
       if (scene.phase() === "done") return model.revealed.subscribe() && h(PracticeAnswers, { model });
       return scene.awaitsReveal()
         ? h(
@@ -77,8 +78,11 @@ function Play({ scene, model }) {
   );
 }
 
-/** the practice card of a scene: a role play turn by turn, then the usual answers for the whole scene */
-export function SceneCard({ model }) {
+/**
+ * the practice card of a scene: a role play turn by turn, then the usual answers for the whole scene. A swiped
+ * card, in focus mode, has only the role picker's buttons.
+ */
+export function SceneCard({ model, swiped = false }) {
   return h("div", { class: "practice__card practice-scene" }, () => {
     const scene = model.currentScene();
     if (!scene) return null;
@@ -86,7 +90,7 @@ export function SceneCard({ model }) {
       scene.title && h("p", { class: "practice-scene__title" }, scene.title),
       // a reactive child must sit directly in an element
       h("div", { class: "practice-scene__body" }, () =>
-        scene.phase() === "role" ? h(RolePicker, { scene }) : h(Play, { scene, model }),
+        scene.phase() === "role" ? h(RolePicker, { scene }) : h(Play, { scene, model, swiped }),
       ),
     ];
   });
