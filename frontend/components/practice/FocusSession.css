@@ -1,0 +1,188 @@
+/* focus mode: the card fills the phone, over the header (and the tab bar at z-index 10) */
+.focus {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  padding: var(--space-m);
+  padding-bottom: max(var(--space-s), env(safe-area-inset-bottom));
+  background-color: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  overflow: hidden;
+  touch-action: none; /* swiping down must not reload the page */
+}
+
+.focus__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+/* over the transparent .practice__bar, which has its track behind it */
+.focus .focus__progress {
+  height: 0.25rem;
+  border-radius: 999px;
+  background-color: var(--color-secondary);
+  overflow: hidden;
+}
+
+.focus__close,
+.focus__more {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 1.75rem;
+  cursor: pointer;
+}
+
+.focus__card {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-primary);
+  display: flex;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  transform: translate(var(--drag-x, 0), var(--drag-y, 0)) rotate(calc(var(--drag-x, 0px) / 1px * 0.03deg));
+  transition: transform 0.16s ease-out;
+}
+
+/* under the finger, without lagging behind */
+.focus__card--dragging {
+  transition: none;
+}
+
+/* longer than the screen: the browser scrolls up and down, swiping stays left and right */
+.focus__card--scrolls,
+.focus__card[data-overflows] {
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+.focus__card[data-leaving="left"] {
+  transform: translateX(-120vw) rotate(-12deg);
+}
+
+.focus__card[data-leaving="right"] {
+  transform: translateX(120vw) rotate(12deg);
+}
+
+/* the card of the practice page without its frame; the auto margin centers it and still lets it scroll */
+.focus__card .practice__card {
+  width: 100%;
+  min-height: 0;
+  margin: auto;
+  border: none;
+  background: none;
+}
+
+/* the two sides of a turned card: text of the same size, a thin dashed line between them */
+.focus__divider {
+  width: 100%;
+  margin: var(--space-m) 0;
+  border: none;
+  border-top: 1px dashed var(--color-border-strong);
+}
+
+.focus .focus__card .practice__word,
+.focus .focus__card .practice__translation {
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.focus .focus__card .practice__sentence ~ .practice__translation {
+  font-size: 1.6rem;
+  line-height: 1.3;
+}
+
+.focus__card .practice-phrase__asked {
+  margin-top: var(--space-m);
+  padding-top: 1.25rem;
+  border-top: 1px dashed var(--color-border-strong);
+  font-size: 1.6rem;
+  font-weight: inherit;
+  line-height: 1.3;
+}
+
+/* the answer the card is being swiped to, at the top on the side it uncovers */
+.focus__answer {
+  position: absolute;
+  top: var(--space-m);
+  padding: var(--space-xs) var(--space-m);
+  border: 2px solid currentColor;
+  border-radius: var(--radius);
+  font-weight: 700;
+  opacity: 0.5;
+}
+
+.focus__answer--left {
+  right: var(--space-m);
+  color: var(--color-info);
+}
+
+.focus__answer--right {
+  left: var(--space-m);
+  color: var(--color-accent);
+}
+
+.focus__answer--ready {
+  opacity: 1;
+}
+
+/* keeps its height while the card is not turned, so the card does not jump */
+.focus__foot {
+  min-height: var(--tap);
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+}
+
+.focus__more-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  transform: rotate(-90deg);
+}
+
+.focus__more[aria-expanded="true"] .focus__more-icon {
+  transform: rotate(90deg);
+}
+
+/* what swiping up adds to a side of the card */
+.focus__info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.focus__info:empty,
+.focus__no-info:empty {
+  display: none;
+}
+
+.focus__controls {
+  padding-bottom: var(--space-s);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus__card {
+    transition: none;
+  }
+}

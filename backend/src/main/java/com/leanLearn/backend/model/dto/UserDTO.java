@@ -12,9 +12,14 @@ public record UserDTO(
         String username,
         @Schema(description = "Whether the user may use features backed by an LLM, e.g. guessing the dictionary "
                 + "form of words that have no dictionary entry")
-        boolean usesAiFeatures) {
+        boolean usesAiFeatures,
+        @Schema(description = "Whether practicing on a phone uses focus mode, answering cards by swiping")
+        boolean focusMode,
+        @Schema(description = "Whether this is the admin account, which may use /api/admin")
+        boolean admin) {
 
     public static UserDTO from(AppUser user) {
-        return new UserDTO(user.getId(), user.getUsername(), user.usesAiFeatures());
+        return new UserDTO(user.getId(), user.getUsername(), user.usesAiFeatures(), user.isFocusMode(),
+                user.isAdmin());
     }
 }

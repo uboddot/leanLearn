@@ -65,7 +65,7 @@ class PhraseControllerTest {
     private PhraseService phraseService;
 
     private Cookie loginCookie() {
-        return new Cookie(AuthCookie.NAME, jwtService.generate("u1"));
+        return new Cookie(AuthCookie.NAME, jwtService.generate("u1", false));
     }
 
     private ResultActions put1(String body) throws Exception {

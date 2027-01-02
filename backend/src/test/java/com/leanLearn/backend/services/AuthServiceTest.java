@@ -121,17 +121,30 @@ class AuthServiceTest {
         AppUser anna = new AppUser("anna", "hash");
         when(repository.findById("u1")).thenReturn(Optional.of(anna));
 
-        assertThat(authService.updateMe("u1", new UserUpdateRequest(true)).usesAiFeatures()).isTrue();
+        assertThat(authService.updateMe("u1", new UserUpdateRequest(true, null)).usesAiFeatures()).isTrue();
         assertThat(anna.usesAiFeatures()).isTrue();
-        assertThat(authService.updateMe("u1", new UserUpdateRequest(false)).usesAiFeatures()).isFalse();
+        assertThat(authService.updateMe("u1", new UserUpdateRequest(false, null)).usesAiFeatures()).isFalse();
         assertThat(anna.usesAiFeatures()).isFalse();
+    }
+
+    @Test
+    void updateMeChangesOnlyTheGivenSettings() {
+        AppUser anna = new AppUser("anna", "hash");
+        when(repository.findById("u1")).thenReturn(Optional.of(anna));
+
+        assertThat(anna.isFocusMode()).as("on for new users").isTrue();
+        assertThat(authService.updateMe("u1", new UserUpdateRequest(null, false)).focusMode()).isFalse();
+        assertThat(anna.usesAiFeatures()).isFalse();
+        authService.updateMe("u1", new UserUpdateRequest(true, null));
+        assertThat(anna.isFocusMode()).as("stays off").isFalse();
+        assertThat(anna.usesAiFeatures()).isTrue();
     }
 
     @Test
     void updateMeOfDeletedUserIsUnauthorized() {
         when(repository.findById("gone")).thenReturn(Optional.empty());
 
-        assertUnauthorized(() -> authService.updateMe("gone", new UserUpdateRequest(true)));
+        assertUnauthorized(() -> authService.updateMe("gone", new UserUpdateRequest(true, null)));
     }
 
     private static void assertUnauthorized(ThrowingCallable call) {

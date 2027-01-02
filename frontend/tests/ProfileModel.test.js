@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createAuthModel } from "../models/AuthModel.js";
 import { createProfileModel } from "../models/ProfileModel.js";
 
-const anna = { id: "u1", username: "anna", usesAiFeatures: false };
+const anna = { id: "u1", username: "anna", usesAiFeatures: false, focusMode: true };
 
 /** a profile of the logged in anna; `updateMe` saves like the backend unless overridden */
 async function setup(updateMe = async (changes) => ({ ...anna, ...changes })) {
@@ -40,6 +40,15 @@ test("toggleAi saves the setting and updates the user, on and off", async () => 
   assert.equal(model.usesAi(), false);
   assert.deepEqual(calls, [{ usesAiFeatures: true }, { usesAiFeatures: false }]);
   assert.equal(model.saving.peek(), false);
+});
+
+test("toggleFocusMode saves only the focus mode", async () => {
+  const { model, calls } = await setup();
+  assert.equal(model.usesFocusMode(), true);
+  await model.toggleFocusMode();
+  assert.equal(model.usesFocusMode(), false);
+  assert.equal(model.usesAi(), false);
+  assert.deepEqual(calls, [{ focusMode: false }]);
 });
 
 test("a failed save keeps the old setting and shows an error, the next success clears it", async () => {

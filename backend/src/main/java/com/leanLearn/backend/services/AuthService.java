@@ -70,16 +70,26 @@ public class AuthService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
-    /** Changes the settings of the user with the given id. Fails with 401 if it no longer exists. */
+    /**
+     * Changes the given settings of the user with the given id; null ones stay as they are. Fails with 401 if the
+     * user no longer exists.
+     */
     @Transactional
     public UserDTO updateMe(String userId, UserUpdateRequest request) {
         AppUser user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        user.setUsesAiFeatures(request.usesAiFeatures());
+        Boolean usesAiFeatures = request.usesAiFeatures();
+        if (usesAiFeatures != null) {
+            user.setUsesAiFeatures(usesAiFeatures);
+        }
+        Boolean focusMode = request.focusMode();
+        if (focusMode != null) {
+            user.setFocusMode(focusMode);
+        }
         return UserDTO.from(user);
     }
 
     public String tokenFor(UserDTO user) {
-        return jwtService.generate(user.id());
+        return jwtService.generate(user.id(), user.admin());
     }
 }

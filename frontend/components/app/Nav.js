@@ -13,7 +13,7 @@ const LINKS = [
 
 const current = (active) => () => (active() ? "page" : false);
 
-/** The pages behind More: the vocabulary, the phrases, the word lists and the grammar pages. */
+/** The pages behind More: the vocabulary, the phrases, the word lists, the grammar pages and the feedback. */
 function Menu({ model }) {
   return h(
     null,
@@ -75,6 +75,16 @@ function Menu({ model }) {
             ),
           ),
         ),
+      ),
+      h(
+        "a",
+        {
+          href: "#/feedback",
+          class: "nav__menu-link",
+          "aria-current": current(() => model.isActive("feedback")),
+          onClick: model.closeMenu,
+        },
+        "Feedback",
       ),
     ),
   );

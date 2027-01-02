@@ -27,6 +27,7 @@ services:
       - SPRING_DATASOURCE_USERNAME=leanlearn
       - SPRING_DATASOURCE_PASSWORD=leanlearn
       - GEMINI_API_KEY=${GEMINI_API_KEY:-none} # from the shell or .env; empty switches LLM features off
+      - APP_GITHUB_TOKEN=${APP_GITHUB_TOKEN:-} # likewise; empty: the admin cannot create GitHub issues
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     healthcheck:

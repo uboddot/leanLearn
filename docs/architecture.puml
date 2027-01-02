@@ -28,12 +28,13 @@ node "nginx (compose service frontend)\nhost port FRONTEND_PORT (default 5173) -
 }
 
 node "Spring Boot backend (compose service backend)\nport 8080 (host BACKEND_PORT)" as backend {
-  component "JwtAuthFilter + SecurityConfig\n(stateless, all /api except register/login/logout\nneed the cookie)" as security
-  component "controllers /api/auth, /api/voci,\n/api/phrases, /api/tags, /api/cefr-lists,\n/api/dictionary, /api/sentences" as controllers
+  component "JwtAuthFilter + SecurityConfig\n(stateless, all /api except register/login/logout\nneed the cookie, /api/admin that of the admin)" as security
+  component "controllers /api/auth, /api/voci,\n/api/phrases, /api/tags, /api/cefr-lists,\n/api/dictionary, /api/sentences,\n/api/feedback, /api/admin/feedback" as controllers
   component "services" as bsvc
   component "WiktapiDictionaryService\n+ in-memory caches (dictionary, forms,\ntranslations) until restart" as dict
   component "LlmClient\n(SpringAiLlmClient -> Spring AI ChatClient)" as llm <<optional>>
   component "LlmUsageLimiter\napp.llm.daily-limit-per-user (100)\nper user and UTC day, in memory" as limiter
+  component "GitHubIssueClient" as github
   component "repositories (Spring Data JPA)\nddl-auto: validate" as repos
   component "Flyway" as flyway
 
@@ -43,6 +44,7 @@ node "Spring Boot backend (compose service backend)\nport 8080 (host BACKEND_POR
   bsvc -right-> dict
   bsvc -down-> llm : only if app_user.uses_ai_features\n(set by the user on the profile page)
   dict -down-> llm : lemma guess\n(only if uses_ai_features)
+  bsvc -down-> github : admin creates an issue
   bsvc ..> limiter : tryAcquire(userId)
 }
 
@@ -50,6 +52,8 @@ database "PostgreSQL 17\n(compose service db)\nport 5432 (host DB_PORT)\nvolume 
 
 cloud "wiktapi.dev\nhttps://api.wiktapi.dev\n(Wiktionary data)" as wiktapi <<external>>
 cloud "Google Gemini API\ngenerativelanguage.googleapis.com\n(only with GEMINI_API_KEY)" as gemini <<external>>
+
+cloud "GitHub REST API\nhttps://api.github.com\n(only with APP_GITHUB_TOKEN)" as githubapi <<external>>
 
 User --> browser
 browser --> nginx : HTTP
@@ -59,6 +63,7 @@ proxy --> security : HTTP
 repos --> db : JDBC
 flyway --> db : migrations on start\n(db/migration)
 dict --> wiktapi : REST (app.dictionary.wiktapi.*)
+github ..> githubapi : create issue in app.github.repo
 llm ..> gemini : Spring AI google-genai\n(spring.ai.google.genai.*)
 
 note right of security
@@ -69,6 +74,8 @@ note right of security
   on every request; no server session.
   Register needs the shared code
   app.registration.code (403 if wrong).
+  The admin account comes from app.admin.*;
+  its JWT has the claim admin = true.
 end note
 
 note bottom of gemini

@@ -1,8 +1,26 @@
 import { h } from "../../laf/index.js";
-import { PracticeContext, SentenceContext } from "../../contexts.js";
+import { FocusContext, PracticeContext, SentenceContext } from "../../contexts.js";
 import { DIRECTIONS, LEVELS, SOURCES } from "../../models/PracticeModel.js";
 import { EditDialog } from "../shared/EditDialog.js";
 import { FormsDialog } from "../shared/FormsDialog.js";
+import {
+  EditButton,
+  Examples,
+  FormsButton,
+  Grammar,
+  ipa,
+  MainTranslation,
+  OtherSenses,
+  pos,
+  PromptToggle,
+  SenseExample,
+  senseLabel,
+  ShuffleButton,
+  Toggle,
+  Word,
+  WordOrSentence,
+} from "./CardParts.js";
+import { FocusSession } from "./FocusSession.js";
 import { LevelsOffDialog } from "./LevelsOffDialog.js";
 import { OverviewDialog } from "./OverviewDialog.js";
 import { PhraseCard } from "./PhraseCard.js";
@@ -11,15 +29,11 @@ import { SceneCard } from "./SceneCard.js";
 import { Switch } from "../shared/Switch.js";
 import { TagFilter } from "../shared/TagChips.js";
 import { SentencePractice, SentenceStart } from "./SentencePractice.js";
-import { GrammarLine, TranslationText } from "../shared/TranslationText.js";
+import { listenForKeys } from "./sessionKeys.js";
+import { TranslationText } from "../shared/TranslationText.js";
 import { linkCSS, modal } from "../shared/util.js";
 
 linkCSS("Practice.css", import.meta.url);
-
-const PROMPTS = [
-  { mode: "word", label: "Word" },
-  { mode: "sentence", label: "Sentence" },
-];
 
 /** the parts of a session in the order the progress shows them, left to right */
 const TALLY = [
@@ -79,25 +93,6 @@ const SessionProgress = ({ model }) =>
       h(BarLayer, { model, part: "redo", dir: "rtl", value: () => model.tally().redo + model.tally().done }),
       h(BarLayer, { model, part: "done", dir: "rtl", value: () => model.tally().done }),
       h(BarLayer, { model, part: "todo", value: () => model.tally().todo }),
-    ),
-  );
-
-/** a group of buttons of which one is pressed, like Word / Sentence */
-const Toggle = ({ label, options, pressed, onPick }) =>
-  h(
-    "div",
-    { class: "practice__prompt", role: "group", "aria-label": label },
-    options.map(({ value, label: text }) =>
-      h(
-        "button",
-        {
-          type: "button",
-          class: "practice__toggle",
-          "aria-pressed": () => String(pressed() === value),
-          onClick: () => onPick(value),
-        },
-        text,
-      ),
     ),
   );
 
@@ -260,27 +255,10 @@ function ChooseLevel({ model }) {
 
 // the parts of a word card; the ones below that return a list of children are called directly, not with h()
 
-/** the grammar of the word; reactive like the other parts, so an edit of the running card shows at once */
-const Grammar = ({ model }) =>
-  h("p", { class: "practice__grammar" }, () => {
-    const parts = model.currentGrammar();
-    return parts.length > 0 && h(GrammarLine, { parts });
-  });
-
-const FormsButton = ({ model }) =>
-  h(
-    "button",
-    { type: "button", class: "button button--quiet practice__forms", onClick: model.showForms },
-    "Show forms",
-  );
-
 /** the main translation and, on request, the other ones */
 function translations(model) {
   return [
-    h("p", { class: "practice__translation" }, () => {
-      const translation = model.currentFirstTranslation();
-      return translation && h(TranslationText, { translation });
-    }),
+    h(MainTranslation, { model }),
     // a reactive child must sit directly in an element, so the toggle and the list get one each
     h("div", { class: "practice__more" }, () =>
       model.hasMoreTranslations()
@@ -312,19 +290,9 @@ function translations(model) {
 /** the end of a revealed card: other senses, examples, "Edit word" and the answers */
 function details(model) {
   return [
-    h("p", { class: "practice__other-senses" }, () => {
-      const others = model.currentOtherSenses();
-      return others.length > 0 && `Other senses: ${others.join(", ")}`;
-    }),
-    // a reactive child must sit directly in an element, not inside this array
-    h("ul", { class: "practice__examples", lang: "fi" }, () =>
-      model.currentExamples().map((sentence) => h("li", {}, sentence)),
-    ),
-    h(
-      "button",
-      { type: "button", class: "button button--outline practice__edit", onClick: model.editCurrent },
-      "Edit word",
-    ),
+    h(OtherSenses, { model }),
+    h(Examples, { model }),
+    h(EditButton, { model }),
     h(PracticeAnswers, { model }),
   ];
 }
@@ -334,26 +302,14 @@ const revealedTranslation = (model) => [h(Grammar, { model }), ...translations(m
 
 /** what a card that asks for the word shows after "Show Finnish" */
 const revealedFinnish = (model) => [
-  h("p", { class: "practice__word", lang: "fi" }, () => model.current()?.original),
-  h("p", { class: "practice__word-info" }, () =>
-    model.current()?.ipa && h("span", { class: "practice__ipa" }, model.current().ipa),
-  ),
+  h(Word, { model }),
+  h("p", { class: "practice__word-info" }, () => ipa(model)),
   h(FormsButton, { model }),
   h(Grammar, { model }),
   ...details(model),
 ];
 
 /** a session: head, progress and the card of the current word or phrase */
-/** whether a key press is meant for something other than the card: typing, a shortcut, a focused control */
-const meantForElse = (event) =>
-  event.defaultPrevented ||
-  event.repeat ||
-  event.ctrlKey ||
-  event.altKey ||
-  event.metaKey ||
-  Boolean(event.target.closest?.("input, textarea, select, [contenteditable]")) ||
-  ((event.key === "Enter" || event.key === " ") && Boolean(event.target.closest?.("button, a")));
-
 function Session({ model }) {
   // rendered here, so the listener below has the DOM node to check; h() alone only describes the element
   const session = h(
@@ -365,27 +321,11 @@ function Session({ model }) {
       h("span", { class: "practice__level-label" }, model.levelLabel),
       // Word / Sentence only changes word cards that show Finnish first
       () =>
-        model.choosesPrompt() &&
-        h(Toggle, {
-          label: "Show on the card",
-          options: PROMPTS.map(({ mode, label }) => ({ value: mode, label })),
-          pressed: () => model.prompt.subscribe(),
-          onPick: model.setPrompt,
-        }),
+        model.choosesPrompt() && h(PromptToggle, { model }),
       h(
         "div",
         { class: "practice__session-actions" },
-        h(
-          "button",
-          {
-            type: "button",
-            class: "button button--outline",
-            title: "Shuffle the cards still to come",
-            disabled: () => !model.canShuffle() || model.busy.subscribe(),
-            onClick: model.shuffleRest,
-          },
-          "Shuffle",
-        ),
+        h(ShuffleButton, { model }),
         h("button", { type: "button", class: "button button--outline", onClick: model.back }, "Stop"),
       ),
     ),
@@ -395,18 +335,7 @@ function Session({ model }) {
       return model.currentIsScene() ? h(SceneCard, { model }) : h(PhraseCard, { model });
     },
   ).render();
-
-  // practicing without the mouse: keys go to the model, see press(). The view is built anew for every card, so
-  // a listener whose session left the page removes itself and leaves the key to the current one.
-  const onKey = (event) => {
-    if (!session.isConnected) {
-      document.removeEventListener("keydown", onKey);
-      return;
-    }
-    if (meantForElse(event) || model.edit.editing.peek() || model.shownForms()) return;
-    if (model.press(event.key)) event.preventDefault();
-  };
-  document.addEventListener("keydown", onKey);
+  listenForKeys(session, model, model.press);
   return h(null, {}, session);
 }
 
@@ -415,39 +344,14 @@ function WordCard({ model }) {
   return h(
     "div",
     { class: "practice__card" },
-    () => {
-      const parts = model.cardSentence();
-      return parts
-        ? h(
-            "p",
-            { class: "practice__sentence", lang: "fi" },
-            parts.map(({ text, bold }) => (bold ? h("strong", {}, text) : text)),
-          )
-        : h("p", { class: "practice__word", lang: "fi" }, () => model.current()?.original);
-    },
+    h(WordOrSentence, { model }),
     // the pronunciation and part of speech help before the reveal; the grammar would give too much away
     h("p", { class: "practice__word-info" }, () => [
-      model.current()?.ipa && h("span", { class: "practice__ipa" }, model.current().ipa),
-      model.currentPos() && h("em", { class: "practice__pos" }, model.currentPos()),
-      // which meaning is asked, when the word has more than one and the sense no example to say it
-      !model.currentSenseExample() &&
-        model.currentSenseLabel() &&
-        h("span", { class: "practice__sense" }, model.currentSenseLabel()),
+      ipa(model),
+      pos(model),
+      senseLabel(model),
     ]),
-    h("p", { class: "practice__sense-example" }, () => {
-      const parts = model.currentSenseExample();
-      return (
-        parts && [
-          "as in “",
-          h(
-            "span",
-            { lang: "fi" },
-            parts.map(({ text, bold }) => (bold ? h("strong", {}, text) : text)),
-          ),
-          "”",
-        ]
-      );
-    }),
+    h(SenseExample, { model }),
     () =>
       model.noSentence() &&
       h("p", { class: "practice__hint" }, "No example sentence yet, add one with Edit word."),
@@ -462,9 +366,7 @@ function TranslationFirstCard({ model }) {
     "div",
     { class: "practice__card practice__card--translation-first" },
     ...translations(model),
-    h("p", { class: "practice__word-info" }, () =>
-      model.currentPos() && h("em", { class: "practice__pos" }, model.currentPos()),
-    ),
+    h("p", { class: "practice__word-info" }, () => pos(model)),
     () => (model.showsFinnish() ? revealedFinnish(model) : h(RevealButton, { model })),
   );
 }
@@ -506,8 +408,10 @@ function Summary({ model }) {
 export function Practice() {
   const model = PracticeContext.use();
   const sentences = SentenceContext.use();
+  const focus = FocusContext.use();
 
   const views = { choose: ChooseLevel, practice: Session, done: Summary };
+  const view = () => (focus.active() ? FocusSession : views[model.phase()]);
   // the title shows on the level choice; in a session the level label takes its place
   const titleShown = () => model.phase() === "choose" && !sentences.open.subscribe();
 
@@ -516,7 +420,7 @@ export function Practice() {
     { class: "practice" },
     h("h1", { class: () => (titleShown() ? "practice__title" : "visually-hidden") }, "Practice"),
     () => model.error.subscribe() && h("p", { class: "practice__error" }, model.error),
-    () => (sentences.open.subscribe() ? h(SentencePractice) : h(views[model.phase()], { model })),
+    () => (sentences.open.subscribe() ? h(SentencePractice) : h(view(), { model, focus })),
     () => {
       const shown = model.shownForms();
       return shown && modal(h(FormsDialog, { ...shown, onClose: model.closeForms }));

@@ -53,7 +53,7 @@ class CefrListControllerTest {
     private CefrImportService cefrImportService;
 
     private Cookie loginCookie() {
-        return new Cookie(AuthCookie.NAME, jwtService.generate("u1"));
+        return new Cookie(AuthCookie.NAME, jwtService.generate("u1", false));
     }
 
     @Test

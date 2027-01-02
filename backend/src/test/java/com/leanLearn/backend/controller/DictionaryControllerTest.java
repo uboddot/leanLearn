@@ -57,14 +57,14 @@ class DictionaryControllerTest {
 
     /** Logs in as u1, who uses AI features unless a test says otherwise. */
     private Cookie loginCookie() {
-        when(authService.me("u1")).thenReturn(new UserDTO("u1", "anna", true));
-        return new Cookie(AuthCookie.NAME, jwtService.generate("u1"));
+        when(authService.me("u1")).thenReturn(new UserDTO("u1", "anna", true, true, false));
+        return new Cookie(AuthCookie.NAME, jwtService.generate("u1", false));
     }
 
     @Test
     void lookupGuessesLemmasOnlyForUsersWithAiFeatures() throws Exception {
         Cookie cookie = loginCookie();
-        when(authService.me("u1")).thenReturn(new UserDTO("u1", "anna", false));
+        when(authService.me("u1")).thenReturn(new UserDTO("u1", "anna", false, true, false));
         when(dictionaryService.lookup("fi", "hassulta", null)).thenReturn(List.of());
 
         mockMvc.perform(get("/api/dictionary/fi/hassulta").cookie(cookie))

@@ -8,7 +8,7 @@
 
 ## Conventions
 - Components are PascalCase named-export functions in `components/`. Contexts go in `contexts.js`.
-- `components/` has one folder per page, named after its nav label (`home/`, `practice/`, `vocabulary/`, `phrases/`, `word-lists/`, `grammar/`, `profile/`, `search/`, `landing/`), plus `app/` (header and nav) and `shared/`. A component goes in the folder of the page that owns it. One that several pages use and no page owns goes in `shared/`.
+- `components/` has one folder per page, named after its nav label (`home/`, `practice/`, `vocabulary/`, `phrases/`, `word-lists/`, `grammar/`, `feedback/`, `profile/`, `search/`, `landing/`, and `admin/` for the admin's feedback inbox), plus `app/` (header and nav) and `shared/`. A component goes in the folder of the page that owns it. One that several pages use and no page owns goes in `shared/`.
 - Any folder may import from `shared/`. A page may import a piece another page owns (e.g. `word-lists/` uses `vocabulary/VociList.js`). `shared/` never imports from a page folder.
 - Use relative imports (`../../laf/index.js`).
 - Props: `onClick` etc. for events, `class` (not `className`).
