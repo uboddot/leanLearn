@@ -45,7 +45,7 @@ class AuthControllerTest {
     private static final String BODY = "{\"username\":\"anna\",\"password\":\"secret123\"}";
     private static final String REGISTER_BODY =
             "{\"username\":\"anna\",\"password\":\"secret123\",\"registrationCode\":\"code\"}";
-    private static final UserDTO ANNA = new UserDTO("u1", "anna", true, true);
+    private static final UserDTO ANNA = new UserDTO("u1", "anna", true, true, false);
 
     @Autowired
     private MockMvc mockMvc;
@@ -136,7 +136,7 @@ class AuthControllerTest {
     void meWithValidCookieReturnsUser() throws Exception {
         when(authService.me("u1")).thenReturn(ANNA);
 
-        mockMvc.perform(get("/api/auth/me").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1"))))
+        mockMvc.perform(get("/api/auth/me").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1", false))))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"id\":\"u1\",\"username\":\"anna\",\"usesAiFeatures\":true}"));
     }
@@ -144,9 +144,9 @@ class AuthControllerTest {
     @Test
     void updateMeReturnsTheUpdatedUser() throws Exception {
         when(authService.updateMe("u1", new UserUpdateRequest(false, null)))
-                .thenReturn(new UserDTO("u1", "anna", false, true));
+                .thenReturn(new UserDTO("u1", "anna", false, true, false));
 
-        mockMvc.perform(patch("/api/auth/me").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1")))
+        mockMvc.perform(patch("/api/auth/me").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1", false)))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"usesAiFeatures\":false}"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"id\":\"u1\",\"username\":\"anna\",\"usesAiFeatures\":false}"));
@@ -155,9 +155,9 @@ class AuthControllerTest {
     @Test
     void updateMeChangesOnlyTheFocusMode() throws Exception {
         when(authService.updateMe("u1", new UserUpdateRequest(null, false)))
-                .thenReturn(new UserDTO("u1", "anna", true, false));
+                .thenReturn(new UserDTO("u1", "anna", true, false, false));
 
-        mockMvc.perform(patch("/api/auth/me").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1")))
+        mockMvc.perform(patch("/api/auth/me").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1", false)))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"focusMode\":false}"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"usesAiFeatures\":true,\"focusMode\":false}"));
@@ -166,7 +166,7 @@ class AuthControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"{\"usesAiFeatures\":\"maybe\"}", "{\"focusMode\":\"maybe\"}"})
     void updateMeRejectsAnInvalidFlag(String body) throws Exception {
-        mockMvc.perform(patch("/api/auth/me").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1")))
+        mockMvc.perform(patch("/api/auth/me").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1", false)))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
         verify(authService, never()).updateMe(any(), any());

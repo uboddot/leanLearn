@@ -34,6 +34,9 @@ app:
     cookie-secure: true
   registration:
     code: ${APP_REGISTRATION_CODE:} # shared code needed to register. Startup fails if empty.
+  admin: # the only admin account, kept in sync on startup; both empty means no admin
+    username: ${APP_ADMIN_USERNAME:}
+    password: ${APP_ADMIN_PASSWORD:}
   dictionary:
     wiktapi:
       base-url: https://api.wiktapi.dev

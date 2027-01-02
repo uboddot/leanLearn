@@ -45,7 +45,7 @@ class TagControllerTest {
     void getAllReturnsTheTagsOfTheLoggedInUserWithTheirCounts() throws Exception {
         when(tagService.getAll("u1")).thenReturn(List.of(new TagDTO("food", 5, 1), new TagDTO("work", 0, 2)));
 
-        mockMvc.perform(get("/api/tags").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1"))))
+        mockMvc.perform(get("/api/tags").cookie(new Cookie(AuthCookie.NAME, jwtService.generate("u1", false))))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
                         [{"name":"food","words":5,"phrases":1},{"name":"work","words":0,"phrases":2}]

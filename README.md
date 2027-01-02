@@ -19,6 +19,7 @@ docker compose -f docker-compose.dev.yml up -d --build
 - Swagger UI (dev profile only): http://localhost:8080/swagger-ui/index.html
 - Registration code (dev profile only): `leanlearn-dev`, needed to create an account.
 - Demo user (dev profile only): `demo` / `demo1234`, with AI features and 100 common Finnish words at mixed levels. Seeded by `backend/src/main/resources/db/dev-seed/`, which `application-dev.yml` adds to the Flyway locations; skipped if a user `demo` already exists.
+- Admin (dev profile only): `admin` / `admin1234`.
 - Frontend changes: refresh the browser (nginx serves `frontend/` live).
 - Backend `src/` changes: `docker compose -f docker-compose.dev.yml restart backend` (`src/` is mounted and recompiled on start). `pom.xml` changes need `docker compose -f docker-compose.dev.yml up -d --build backend`.
 - Worktrees: each gets a `.env` with free `DB_PORT`/`BACKEND_PORT`/`FRONTEND_PORT` from `scripts/git-hooks/post-checkout`. Enable it once per clone with `git config core.hooksPath scripts/git-hooks`.
@@ -54,6 +55,7 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | DB connection | dev: `jdbc:postgresql://localhost:5432/leanlearn`, `leanlearn`/`leanlearn` (compose uses host `db`); prod: none, must be set |
 | `APP_JWT_SECRET` (`app.jwt.secret`) | JWT signing key, base64, >= 256 bits | prod: empty, startup fails; dev: fixed dev-only key |
 | `APP_REGISTRATION_CODE` (`app.registration.code`) | Shared code needed to register; login does not need it | prod: empty, startup fails; dev: `leanlearn-dev` |
+| `APP_ADMIN_USERNAME` / `APP_ADMIN_PASSWORD` (`app.admin.*`) | The admin account, 3–50 and 8–72 characters. Synced on every start: created, its password updated, and admin accounts with another name deleted. Startup fails if only one is set or the name belongs to a normal user. A login from before a change stays valid until it expires; a new `APP_JWT_SECRET` ends all logins at once | prod: empty, no admin; dev: `admin` / `admin1234` |
 | `app.jwt.expiration` | Login lifetime | `7d` |
 | `app.jwt.cookie-secure` | Secure flag on the auth cookie | `true`; dev `false` |
 | `app.cors.allowed-origins` | Allowed CORS origins | empty; dev `http://localhost:*,http://127.0.0.1:*` |
@@ -72,7 +74,7 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 ## Deployment
 
 - `backend/Dockerfile`: multi-stage build (`maven:*-temurin-25` builds the jar, `eclipse-temurin:25` runs it on port 8080), meant to be published as `ghcr.io/<owner>/backend_lean_learn`.
-- Prod needs `SPRING_DATASOURCE_*`, `APP_JWT_SECRET` and `APP_REGISTRATION_CODE`. `GEMINI_API_KEY` is optional; without it LLM features are off.
+- Prod needs `SPRING_DATASOURCE_*`, `APP_JWT_SECRET` and `APP_REGISTRATION_CODE`. `GEMINI_API_KEY` is optional; without it LLM features are off. `APP_ADMIN_USERNAME` and `APP_ADMIN_PASSWORD` are optional; without them there is no admin.
 - `frontend/Dockerfile`: `nginx:alpine` with the static files and `frontend/nginx.prod.conf`, on port 80. Needs `BACKEND_URL`.
 - The frontend image limits `/api/auth/login` and `/api/auth/register` together to 5 attempts per minute and client IP, after a burst; more get a 429. It takes the IP from the `X-Real-IP` header, which Railway's proxy sets. Without that header there is no limit, so another host in front must set it too, overwriting what the client sends. Give the backend no public domain: requests sent to it directly bypass the limit.
 
@@ -105,6 +107,8 @@ SPRING_DATASOURCE_PASSWORD=${{Postgres.PGPASSWORD}}
 APP_JWT_SECRET=<openssl rand -base64 32>
 APP_REGISTRATION_CODE=<openssl rand -hex 16>
 GEMINI_API_KEY=<optional>
+APP_ADMIN_USERNAME=<optional>
+APP_ADMIN_PASSWORD=<with APP_ADMIN_USERNAME>
 ```
 
 Never set the `dev` profile there: it creates the public `demo` user and opens Swagger and all actuators.

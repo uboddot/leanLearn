@@ -65,9 +65,12 @@ package services {
     +updateMe(userId, UserUpdateRequest) : UserDTO
     +tokenFor(UserDTO) : String
   }
+  class AdminAccountInitializer <<Service, ApplicationRunner>> {
+    app.admin.username / password
+  }
   class JwtService <<Service>> {
-    +generate(userId) : String
-    +parseSubject(token) : Optional<String>
+    +generate(userId, admin) : String
+    +parse(token) : Optional<TokenUser>
     +getExpiration() : Duration
   }
   class VociService <<Service>> {
@@ -141,6 +144,7 @@ package repository {
   interface AppUserRepository <<JpaRepository<AppUser, String>>> {
     +findByUsername(username)
     +existsByUsername(username)
+    +deleteByAdminTrueAndUsernameNot(username)
     +findLockedById(id)
   }
   interface VociRepository <<JpaRepository<Voci, String>>> {
@@ -180,6 +184,8 @@ package model {
       -createdAt : Instant
       -usesAiFeatures : boolean
       -focusMode : boolean
+      -admin : boolean
+      +{static} admin(username, passwordHash) : AppUser
     }
     abstract class Practicable <<MappedSuperclass>> {
       +{static} MIN_LEVEL = 1
@@ -295,6 +301,7 @@ package config {
   }
   class JwtAuthFilter <<OncePerRequestFilter>> {
     reads cookie leanlearn_token
+    +{static} ADMIN_ROLE
   }
   class AuthCookie <<Component>> {
     +of(token) : ResponseCookie
@@ -340,6 +347,7 @@ SentenceController --> SentenceService
 ' services -> services / repositories
 AuthService --> AppUserRepository
 AuthService --> JwtService
+AdminAccountInitializer --> AppUserRepository
 VociService --> VociRepository
 VociService --> LevelChangeRepository
 VociService --> LevelService

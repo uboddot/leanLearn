@@ -16,6 +16,7 @@ entity "app_user" as app_user {
   * created_at : timestamptz = now()
   * uses_ai_features : boolean = false
   * focus_mode : boolean = true
+  * admin : boolean = false
 }
 
 entity "voci" as voci {

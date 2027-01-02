@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -17,8 +18,14 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/** Authenticates a request when it carries a valid JWT cookie. The principal is the user id. */
+/**
+ * Authenticates a request when it carries a valid JWT cookie. The principal is the user id; the admin also gets the
+ * role {@link #ADMIN_ROLE}.
+ */
 public class JwtAuthFilter extends OncePerRequestFilter {
+
+    /** Role of the admin account. */
+    public static final String ADMIN_ROLE = "ADMIN";
 
     private final JwtService jwtService;
 
@@ -29,9 +36,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        tokenOf(request).flatMap(jwtService::parseSubject).ifPresent(userId ->
+        tokenOf(request).flatMap(jwtService::parse).ifPresent(user ->
                 SecurityContextHolder.getContext().setAuthentication(
-                        UsernamePasswordAuthenticationToken.authenticated(userId, null, List.of())));
+                        UsernamePasswordAuthenticationToken.authenticated(user.userId(), null,
+                                user.admin() ? AuthorityUtils.createAuthorityList("ROLE_" + ADMIN_ROLE) : List.of())));
         chain.doFilter(request, response);
     }
 
