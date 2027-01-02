@@ -22,5 +22,6 @@ public record FeedbackDTO(
         @Schema(description = "The page of the linked issue, or null", nullable = true,
                 example = "https://github.com/uboddot/leanLearn/issues/42")
         @Nullable String issueUrl,
+        @Schema(description = "How many users gave it a thumbs up", example = "3") int votes,
         Instant createdAt) {
 }

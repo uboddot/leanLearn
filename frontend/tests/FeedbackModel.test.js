@@ -92,6 +92,23 @@ test("an answer after closing does not show up in the next form", async () => {
   assert.equal(model.busy.peek(), false);
 });
 
+test("sent after closing: only the sent text is gone, and onSent is called", async () => {
+  for (const [next, left] of [["Hi", ""], ["Something new", "Something new"]]) {
+    let finish;
+    let told = 0;
+    const model = createFeedbackModel({ sendFeedback: () => new Promise((r) => (finish = r)) }, () => told++);
+    model.message.update("Hi");
+    const sending = model.send();
+    model.close();
+    model.message.update(next);
+    finish();
+    await sending;
+    assert.equal(model.message.peek(), left);
+    assert.equal(model.sent.peek(), false);
+    assert.equal(told, 1);
+  }
+});
+
 test("clear closes the form and forgets everything", () => {
   const { model } = setup();
   model.show();

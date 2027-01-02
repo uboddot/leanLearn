@@ -5,6 +5,7 @@ import {
   FocusContext,
   FeedbackContext,
   FeedbackInboxContext,
+  FeedbackListContext,
   HomeContext,
   NavContext,
   PhraseListContext,
@@ -18,6 +19,7 @@ import {
 import { AppHeader } from "./components/app/AppHeader.js";
 import { CefrLists } from "./components/word-lists/CefrLists.js";
 import { FeedbackInbox } from "./components/admin/FeedbackInbox.js";
+import { FeedbackList } from "./components/feedback/FeedbackList.js";
 import { FeedbackDialog } from "./components/shared/FeedbackDialog.js";
 import { modal } from "./components/shared/util.js";
 import { Home } from "./components/home/Home.js";
@@ -32,6 +34,7 @@ import { createAuthModel } from "./models/AuthModel.js";
 import { createCefrListModel } from "./models/CefrListModel.js";
 import { createFocusModel } from "./models/FocusModel.js";
 import { createFeedbackInboxModel } from "./models/FeedbackInboxModel.js";
+import { createFeedbackListModel } from "./models/FeedbackListModel.js";
 import { createFeedbackModel } from "./models/FeedbackModel.js";
 import { createHomeModel } from "./models/HomeModel.js";
 import { createNavModel } from "./models/NavModel.js";
@@ -53,7 +56,11 @@ import * as vociService from "./services/vociService.js";
 
 const auth = createAuthModel(authService);
 const nav = createNavModel(location.hash);
-const feedback = createFeedbackModel(feedbackService);
+const feedbackList = createFeedbackListModel(feedbackService);
+// new feedback shows up on the feedback page right away
+const feedback = createFeedbackModel(feedbackService, () => {
+  if (auth.loggedIn.peek() && nav.page.peek() === "feedback") feedbackList.load();
+});
 const inbox = createFeedbackInboxModel(feedbackService);
 const profile = createProfileModel(auth, authService);
 /** the admin only works through the feedback; not reactive, as it never changes while logged in */
@@ -123,6 +130,7 @@ new Effect(() => {
     sentences.clear();
     home.clear();
     inbox.clear();
+    feedbackList.clear();
   } else if (isAdmin()) {
     inbox.load();
   } else if (nav.page.subscribe() === "practice") {
@@ -133,6 +141,7 @@ new Effect(() => {
     // CefrListModel.js); the grammar and profile pages need no words
     if (nav.page.peek() === "phrases") phrases.load();
     else if (nav.page.peek() === "lists") cefrLists.load();
+    else if (nav.page.peek() === "feedback") feedbackList.load();
     else if (!["grammar", "profile"].includes(nav.page.peek())) vociList.load();
     // the level history is only shown on the word list; reloading it there also picks up practice
     if (nav.page.peek() === "words") vociList.timeline.load();
@@ -147,6 +156,7 @@ const pages = {
   lists: CefrLists,
   practice: Practice,
   grammar: VerbGroups,
+  feedback: FeedbackList,
   profile: Profile,
 };
 
@@ -211,7 +221,11 @@ function App() {
                           h(
                             Provider,
                             { context: FeedbackContext, value: feedback },
-                            h(Provider, { context: FeedbackInboxContext, value: inbox }, h(Main)),
+                            h(
+                              Provider,
+                              { context: FeedbackInboxContext, value: inbox },
+                              h(Provider, { context: FeedbackListContext, value: feedbackList }, h(Main)),
+                            ),
                           ),
                         ),
                       ),

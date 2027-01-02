@@ -26,6 +26,7 @@ import com.leanLearn.backend.model.FeedbackType;
 import com.leanLearn.backend.model.dto.FeedbackDTO;
 import com.leanLearn.backend.model.dto.FeedbackRequest;
 import com.leanLearn.backend.model.dto.IssueRequest;
+import com.leanLearn.backend.model.dto.SharedFeedbackDTO;
 import com.leanLearn.backend.model.entity.AppUser;
 import com.leanLearn.backend.model.entity.Feedback;
 import com.leanLearn.backend.repository.AppUserRepository;
@@ -70,6 +71,40 @@ class FeedbackServiceTest {
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void marksOnlyTheUsersOwnFeedback() {
+        when(repository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(new Feedback("u1", FeedbackType.BUG, "a"),
+                new Feedback("u2", FeedbackType.BUG, "b"), new Feedback(null, FeedbackType.BUG, "c")));
+
+        assertThat(service.getShared("u1")).extracting(SharedFeedbackDTO::mine).containsExactly(true, false, false);
+    }
+
+    @Test
+    void aUserVotesOnceAndTakesItBack() {
+        when(userRepository.existsById("u1")).thenReturn(true);
+        when(userRepository.existsById("u2")).thenReturn(true);
+        stored(FeedbackType.BUG);
+
+        service.setVote("u1", "f1", true);
+        SharedFeedbackDTO twice = service.setVote("u1", "f1", true);
+        assertThat(twice.votes()).isEqualTo(1);
+        assertThat(twice.voted()).isTrue();
+
+        assertThat(service.setVote("u2", "f1", true).votes()).isEqualTo(2);
+        SharedFeedbackDTO back = service.setVote("u1", "f1", false);
+        assertThat(back.votes()).isEqualTo(1);
+        assertThat(back.voted()).isFalse();
+    }
+
+    @Test
+    void aDeletedUserCannotVote() {
+        stored(FeedbackType.BUG);
+
+        assertThatThrownBy(() -> service.setVote("gone", "f1", true))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
     }
 
     @Test

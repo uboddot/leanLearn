@@ -69,6 +69,7 @@ function Entry({ model, feedback }) {
       h("span", { class: "feedback-inbox__type" }, model.typeLabel(feedback)),
       h("span", { class: "feedback-inbox__sender" }, model.senderLabel(feedback)),
       h("time", { dateTime: feedback.createdAt }, new Date(feedback.createdAt).toLocaleString()),
+      h("span", {}, model.votesLabel(feedback)),
     ),
     h("p", { class: "feedback-inbox__message" }, feedback.message),
     h(Issue, { model, feedback }),

@@ -46,6 +46,8 @@ package controller {
   }
   class FeedbackController <<RestController /api/feedback>> {
     +send(userId, FeedbackRequest)
+    +getAll(userId) : List<SharedFeedbackDTO>
+    +vote / unvote(userId, id) : SharedFeedbackDTO
   }
   class AdminFeedbackController <<RestController /api/admin/feedback>> {
     +getAll() : List<FeedbackDTO>
@@ -126,6 +128,8 @@ package services {
   }
   class FeedbackService <<Service>> {
     +send(userId, FeedbackRequest)
+    +getShared(userId) : List<SharedFeedbackDTO>
+    +setVote(userId, id, voted) : SharedFeedbackDTO
     +getAll() : List<FeedbackDTO>
     +setStatus / delete
     +linkIssue / unlinkIssue / createIssue
@@ -301,6 +305,7 @@ package model {
       -message : String
       -status : FeedbackStatus
       -issueNumber : Integer
+      -voterIds : Set<String> (feedback_vote)
       -createdAt : Instant
     }
     class "example sentence" as Example <<ElementCollection voci_example>> {
@@ -335,7 +340,7 @@ package model {
   }
 
   package "model.dto (DTOs and requests)" as dtos {
-    class "AuthRequest, RegisterRequest, UserDTO, UserUpdateRequest,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO, CefrImportRequest, CefrImportDTO,\nFeedbackRequest, FeedbackDTO, FeedbackStatusRequest, IssueLinkRequest, IssueRequest" as DtoList <<records>>
+    class "AuthRequest, RegisterRequest, UserDTO, UserUpdateRequest,\nVociRequest, VociDTO, TranslationRequest, TranslationDTO,\nGrammarDTO, LevelChangeDTO, PracticeRequest,\nPhraseRequest, PhraseLineRequest, PhraseDTO, PhraseLineDTO,\nSplitRequest, SplitDTO, MergeRequest, NewExampleRequest, TagDTO, TagCount,\nDictionaryEntryDTO, SenseDTO, VerbInfoDTO, WordFormsDTO, WordFormDTO,\nTranslationGroupDTO, SentenceRequest, SentenceDTO, ExampleRequest, ExampleDTO,\nCefrLevelDTO, CefrWordDTO, CefrImportRequest, CefrImportDTO,\nFeedbackRequest, FeedbackDTO, SharedFeedbackDTO, FeedbackStatusRequest, IssueLinkRequest, IssueRequest" as DtoList <<records>>
   }
 }
 

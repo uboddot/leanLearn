@@ -45,7 +45,7 @@ function FeedbackForm({ model }) {
     h(
       "p",
       { class: "feedback-dialog__note" },
-      "Your username is only shown to the admin. Your message may be used in a public GitHub issue.",
+      "All users can read your message, but only the admin sees your username. The message may be used in a public GitHub issue.",
     ),
     h(
       "div",

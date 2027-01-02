@@ -67,7 +67,7 @@ test("the More menu toggles, closes, and closes when navigating", () => {
   assert.equal(nav.menuOpen.peek(), false);
 });
 
-test("More is active on the vocabulary, phrases, word lists and grammar pages", () => {
+test("More is active on the vocabulary, phrases, word lists, grammar and feedback pages", () => {
   const nav = createNavModel("#/home");
   assert.equal(nav.inMenu(), false);
   nav.sync("#/practice");
@@ -79,6 +79,9 @@ test("More is active on the vocabulary, phrases, word lists and grammar pages", 
   nav.sync("#/lists");
   assert.equal(nav.inMenu(), true);
   nav.sync("#/grammar/verbs");
+  assert.equal(nav.inMenu(), true);
+  nav.sync("#/feedback");
+  assert.equal(nav.isActive("feedback"), true);
   assert.equal(nav.inMenu(), true);
 });
 

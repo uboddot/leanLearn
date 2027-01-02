@@ -85,6 +85,7 @@ export function createFeedbackInboxModel(service) {
   };
 
   const typeLabel = (feedback) => FEEDBACK_TYPES.find((t) => t.value === feedback.type)?.label ?? feedback.type;
+  const votesLabel = ({ votes }) => (votes === 1 ? "1 vote" : `${votes} votes`);
   /** who sent it */
   const senderLabel = (feedback) => feedback.username ?? "Deleted user";
 
@@ -198,6 +199,7 @@ export function createFeedbackInboxModel(service) {
     emptyMessage,
     typeLabel,
     senderLabel,
+    votesLabel,
     load,
     setFilter,
     setStatus,

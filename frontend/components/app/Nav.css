@@ -79,14 +79,6 @@
   text-decoration: none;
 }
 
-.nav__menu-button {
-  border: none;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
 .nav__menu-link:hover,
 .nav__menu-number:hover {
   background-color: var(--color-secondary);

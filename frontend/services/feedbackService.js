@@ -1,5 +1,5 @@
 /**
- * Sending feedback, and the admin's calls to work through it.
+ * Sending, reading and voting for feedback, and the admin's calls to work through it.
  * Failed requests throw an Error with the HTTP `status`.
  */
 
@@ -8,8 +8,12 @@
  * @typedef {"OPEN" | "IN_PROGRESS" | "RESOLVED"} FeedbackStatus
  * @typedef {{
  *   id: string, type: FeedbackType, message: string, username: string | null,
- *   status: FeedbackStatus, issueNumber: number | null, issueUrl: string | null, createdAt: string,
+ *   status: FeedbackStatus, issueNumber: number | null, issueUrl: string | null, votes: number, createdAt: string,
  * }} Feedback username is null if the user was deleted; createdAt is an ISO timestamp
+ * @typedef {{
+ *   id: string, type: FeedbackType, message: string, mine: boolean, status: FeedbackStatus,
+ *   issueNumber: number | null, issueUrl: string | null, votes: number, voted: boolean, createdAt: string,
+ * }} SharedFeedback what all users see: whether it is the user's own, but not who sent the others
  */
 
 async function send(method, path, body) {
@@ -33,6 +37,31 @@ const pathOf = (id) => `/api/admin/feedback/${encodeURIComponent(id)}`;
  */
 export async function sendFeedback(feedback) {
   await send("POST", "/api/feedback", feedback);
+}
+
+/** @returns {Promise<SharedFeedback[]>} the feedback of all users, newest first */
+export async function getSharedFeedback() {
+  return (await send("GET", "/api/feedback")).json();
+}
+
+const votePathOf = (id) => `/api/feedback/${encodeURIComponent(id)}/vote`;
+
+/**
+ * Gives a thumbs up.
+ * @param {string} id
+ * @returns {Promise<SharedFeedback>}
+ */
+export async function vote(id) {
+  return (await send("PUT", votePathOf(id))).json();
+}
+
+/**
+ * Takes the thumbs up back.
+ * @param {string} id
+ * @returns {Promise<SharedFeedback>}
+ */
+export async function unvote(id) {
+  return (await send("DELETE", votePathOf(id))).json();
 }
 
 /** @returns {Promise<Feedback[]>} newest first */

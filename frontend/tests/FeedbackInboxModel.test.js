@@ -68,6 +68,8 @@ test("names the type and the sender", async () => {
   assert.equal(model.typeLabel(feedback("a", { type: "FEATURE" })), "Feature idea");
   assert.equal(model.senderLabel(feedback("a", { username: "anna" })), "anna");
   assert.equal(model.senderLabel(feedback("a")), "Deleted user");
+  assert.equal(model.votesLabel(feedback("a", { votes: 1 })), "1 vote");
+  assert.equal(model.votesLabel(feedback("a", { votes: 0 })), "0 votes");
 });
 
 test("resolves and reopens", async () => {

@@ -19,8 +19,9 @@ const MESSAGES = {
 /**
  * Presentation model of the feedback form, a dialog for logged in users.
  * @param {{sendFeedback: (feedback: {type: string, message: string}) => Promise<void>}} service
+ * @param {() => void} [onSent] called after each feedback that was sent
  */
-export function createFeedbackModel(service) {
+export function createFeedbackModel(service, onSent = () => {}) {
   const open = new State(false);
   const type = new State(FEEDBACK_TYPES[0].value);
   const message = new State("");
@@ -47,12 +48,15 @@ export function createFeedbackModel(service) {
   async function send() {
     if (!canSend()) return;
     const request = ++latest;
+    const typed = message.peek();
     busy.update(true);
     error.update(null);
     try {
-      await service.sendFeedback({ type: type.peek(), message: message.peek().trim() });
-      message.update("");
+      await service.sendFeedback({ type: type.peek(), message: typed.trim() });
+      // the dialog may have been closed and opened again for something new
+      if (message.peek() === typed) message.update("");
       if (request === latest) sent.update(true);
+      onSent();
     } catch (e) {
       if (request === latest) error.update(MESSAGES[e.status] ?? `The feedback could not be sent. ${e.message}`);
     } finally {

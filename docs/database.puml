@@ -139,6 +139,11 @@ entity "feedback" as feedback {
   * created_at : timestamptz = now()
 }
 
+entity "feedback_vote" as feedback_vote {
+  * feedback_id : varchar(255) <<PK, FK>>
+  * user_id : varchar(255) <<PK, FK>> <<index>>
+}
+
 entity "cefr_word" as cefr_word {
   * id : varchar(255) <<PK>>
   --
@@ -175,6 +180,8 @@ entity "cefr_word_translation" as cefr_word_translation {
   labels : varchar(255)
 }
 
+feedback ||--o{ feedback_vote : "feedback_id\non delete cascade"
+app_user ||--o{ feedback_vote : "user_id\non delete cascade"
 app_user |o--o{ feedback : "user_id\non delete set null"
 app_user ||--o{ voci : "user_id\non delete cascade"
 voci ||--|{ voci_translation : "voci_id\non delete cascade"

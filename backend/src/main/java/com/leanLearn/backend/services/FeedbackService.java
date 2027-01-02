@@ -16,12 +16,13 @@ import com.leanLearn.backend.model.FeedbackType;
 import com.leanLearn.backend.model.dto.FeedbackDTO;
 import com.leanLearn.backend.model.dto.FeedbackRequest;
 import com.leanLearn.backend.model.dto.IssueRequest;
+import com.leanLearn.backend.model.dto.SharedFeedbackDTO;
 import com.leanLearn.backend.model.entity.AppUser;
 import com.leanLearn.backend.model.entity.Feedback;
 import com.leanLearn.backend.repository.AppUserRepository;
 import com.leanLearn.backend.repository.FeedbackRepository;
 
-/** Takes feedback from users, and lets the admin work through it. */
+/** Takes feedback from users, lets them vote for it, and lets the admin work through it. */
 @Service
 @Transactional
 public class FeedbackService {
@@ -39,13 +40,32 @@ public class FeedbackService {
 
     /** Saves a feedback of the user. Fails with 401 if the user no longer exists. */
     public void send(String userId, FeedbackRequest request) {
-        if (!userRepository.existsById(userId)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        }
+        requireUser(userId);
         feedbackRepository.save(new Feedback(userId, request.type(), request.message().strip()));
     }
 
-    /** All feedback, newest first. */
+    /** All feedback as the given user sees it, newest first: without who sent it. */
+    @Transactional(readOnly = true)
+    public List<SharedFeedbackDTO> getShared(String userId) {
+        return feedbackRepository.findAllByOrderByCreatedAtDesc().stream().map(f -> toSharedDTO(f, userId)).toList();
+    }
+
+    /**
+     * Gives a thumbs up of the user, or takes it back; doing either twice changes nothing. Fails with 401 if the user
+     * no longer exists, and with 404 if the feedback does not.
+     */
+    public SharedFeedbackDTO setVote(String userId, String id, boolean voted) {
+        requireUser(userId);
+        Feedback feedback = find(id);
+        if (voted) {
+            feedback.getVoterIds().add(userId);
+        } else {
+            feedback.getVoterIds().remove(userId);
+        }
+        return toSharedDTO(feedback, userId);
+    }
+
+    /** All feedback for the admin, newest first. */
     @Transactional(readOnly = true)
     public List<FeedbackDTO> getAll() {
         List<Feedback> all = feedbackRepository.findAllByOrderByCreatedAtDesc();
@@ -106,6 +126,20 @@ public class FeedbackService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Feedback not found"));
     }
 
+    private void requireUser(String userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+    }
+
+    private SharedFeedbackDTO toSharedDTO(Feedback feedback, String userId) {
+        Integer issue = feedback.getIssueNumber();
+        return new SharedFeedbackDTO(feedback.getId(), feedback.getType(), feedback.getMessage(),
+                userId.equals(feedback.getUserId()), feedback.getStatus(), issue,
+                issue == null ? null : issueClient.issueUrl(issue), feedback.getVoterIds().size(),
+                feedback.getVoterIds().contains(userId), feedback.getCreatedAt());
+    }
+
     private FeedbackDTO toDTO(Feedback feedback) {
         String userId = feedback.getUserId();
         return toDTO(feedback, userId == null ? null
@@ -116,6 +150,6 @@ public class FeedbackService {
         Integer issue = feedback.getIssueNumber();
         return new FeedbackDTO(feedback.getId(), feedback.getType(), feedback.getMessage(), username,
                 feedback.getStatus(), issue, issue == null ? null : issueClient.issueUrl(issue),
-                feedback.getCreatedAt());
+                feedback.getVoterIds().size(), feedback.getCreatedAt());
     }
 }

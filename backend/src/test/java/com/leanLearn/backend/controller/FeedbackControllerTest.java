@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
@@ -34,6 +35,7 @@ import com.leanLearn.backend.model.FeedbackType;
 import com.leanLearn.backend.model.dto.FeedbackDTO;
 import com.leanLearn.backend.model.dto.FeedbackRequest;
 import com.leanLearn.backend.model.dto.IssueRequest;
+import com.leanLearn.backend.model.dto.SharedFeedbackDTO;
 import com.leanLearn.backend.services.FeedbackService;
 import com.leanLearn.backend.services.JwtService;
 
@@ -48,7 +50,9 @@ class FeedbackControllerTest {
     private static final String BODY = "{\"type\":\"BUG\",\"message\":\"It broke.\"}";
     private static final FeedbackRequest REQUEST = new FeedbackRequest(FeedbackType.BUG, "It broke.");
     private static final FeedbackDTO FEEDBACK = new FeedbackDTO("f1", FeedbackType.BUG, "It broke.", "anna",
-            FeedbackStatus.OPEN, 42, "url/42", Instant.EPOCH);
+            FeedbackStatus.OPEN, 42, "url/42", 3, Instant.EPOCH);
+    private static final SharedFeedbackDTO SHARED = new SharedFeedbackDTO("f1", FeedbackType.BUG, "It broke.", false,
+            FeedbackStatus.OPEN, null, null, 1, true, Instant.EPOCH);
 
     @Autowired
     private MockMvc mockMvc;
@@ -95,6 +99,33 @@ class FeedbackControllerTest {
     void rejectsATooLongMessage() throws Exception {
         mockMvc.perform(post("/api/feedback").cookie(cookie(false)).contentType(MediaType.APPLICATION_JSON)
                 .content(BODY.replace("It broke.", "x".repeat(2001)))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void usersReadFeedbackWithoutNames() throws Exception {
+        when(feedbackService.getShared("u1")).thenReturn(List.of(SHARED));
+
+        mockMvc.perform(get("/api/feedback").cookie(cookie(false))).andExpect(status().isOk())
+                .andExpect(content().json("[{\"id\":\"f1\",\"mine\":false,\"votes\":1,\"voted\":true}]"))
+                .andExpect(jsonPath("$[0].username").doesNotExist());
+    }
+
+    @Test
+    void usersVote() throws Exception {
+        when(feedbackService.setVote("u1", "f1", true)).thenReturn(SHARED);
+        when(feedbackService.setVote("u1", "f1", false)).thenReturn(SHARED);
+
+        mockMvc.perform(put("/api/feedback/f1/vote").cookie(cookie(false))).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/feedback/f1/vote").cookie(cookie(false))).andExpect(status().isOk());
+        verify(feedbackService).setVote("u1", "f1", true);
+        verify(feedbackService).setVote("u1", "f1", false);
+    }
+
+    @Test
+    void visitorsNeitherReadNorVote() throws Exception {
+        mockMvc.perform(get("/api/feedback")).andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/feedback/f1/vote")).andExpect(status().isUnauthorized());
+        verify(feedbackService, never()).getShared(any());
     }
 
     @Test
