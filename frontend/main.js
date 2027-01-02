@@ -4,6 +4,7 @@ import {
   CefrListContext,
   FocusContext,
   FeedbackContext,
+  FeedbackInboxContext,
   HomeContext,
   NavContext,
   PhraseListContext,
@@ -16,6 +17,7 @@ import {
 } from "./contexts.js";
 import { AppHeader } from "./components/app/AppHeader.js";
 import { CefrLists } from "./components/word-lists/CefrLists.js";
+import { FeedbackInbox } from "./components/admin/FeedbackInbox.js";
 import { FeedbackDialog } from "./components/shared/FeedbackDialog.js";
 import { modal } from "./components/shared/util.js";
 import { Home } from "./components/home/Home.js";
@@ -29,6 +31,7 @@ import { VociList } from "./components/vocabulary/VociList.js";
 import { createAuthModel } from "./models/AuthModel.js";
 import { createCefrListModel } from "./models/CefrListModel.js";
 import { createFocusModel } from "./models/FocusModel.js";
+import { createFeedbackInboxModel } from "./models/FeedbackInboxModel.js";
 import { createFeedbackModel } from "./models/FeedbackModel.js";
 import { createHomeModel } from "./models/HomeModel.js";
 import { createNavModel } from "./models/NavModel.js";
@@ -51,7 +54,10 @@ import * as vociService from "./services/vociService.js";
 const auth = createAuthModel(authService);
 const nav = createNavModel(location.hash);
 const feedback = createFeedbackModel(feedbackService, () => auth.loggedIn.subscribe());
+const inbox = createFeedbackInboxModel(feedbackService);
 const profile = createProfileModel(auth, authService);
+/** the admin only works through the feedback; not reactive, as it never changes while logged in */
+const isAdmin = () => auth.user.peek()?.admin === true;
 const usesAi = () => auth.user.subscribe()?.usesAiFeatures === true;
 // example sentences the AI suggests in the word editor
 const exampleAi = { available: usesAi, suggestExample: sentenceService.suggestExample };
@@ -116,6 +122,9 @@ new Effect(() => {
     search.clear();
     sentences.clear();
     home.clear();
+    inbox.clear();
+  } else if (isAdmin()) {
+    inbox.load();
   } else if (nav.page.subscribe() === "practice") {
     practice.load();
   } else {
@@ -141,7 +150,7 @@ const pages = {
   profile: Profile,
 };
 
-/** the landing page, or the header and the current page of the logged in user */
+/** the landing page, the admin's inbox, or the header and the current page of the logged in user */
 function Main() {
   return h(
     null,
@@ -149,6 +158,7 @@ function Main() {
     () => {
       if (!auth.ready.subscribe()) return null;
       if (!auth.loggedIn.subscribe()) return h(Landing);
+      if (isAdmin()) return h(FeedbackInbox);
       return [
         h(AppHeader),
         // a real element, so the outer swap removes whatever page is shown
@@ -198,7 +208,11 @@ function App() {
                         h(
                           Provider,
                           { context: SearchContext, value: search },
-                          h(Provider, { context: FeedbackContext, value: feedback }, h(Main)),
+                          h(
+                            Provider,
+                            { context: FeedbackContext, value: feedback },
+                            h(Provider, { context: FeedbackInboxContext, value: inbox }, h(Main)),
+                          ),
                         ),
                       ),
                     ),
