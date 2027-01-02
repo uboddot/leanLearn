@@ -85,6 +85,36 @@
   background: none;
 }
 
+/* the two sides of a turned card: text of the same size, a thin dashed line between them */
+.focus__divider {
+  width: 100%;
+  margin: var(--space-m) 0;
+  border: none;
+  border-top: 1px dashed var(--color-border-strong);
+}
+
+.focus__card .practice__word,
+.focus__card .practice__translation {
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.focus__card .practice__sentence ~ .practice__translation {
+  font-size: 1.6rem;
+  line-height: 1.3;
+}
+
+.focus__card .practice-phrase__asked {
+  margin-top: var(--space-m);
+  padding-top: 1.25rem;
+  border-top: 1px dashed var(--color-border-strong);
+  font-size: 1.6rem;
+  font-weight: inherit;
+  line-height: 1.3;
+}
+
 /* the answer the card is being swiped to, at the top on the side it uncovers */
 .focus__answer {
   position: absolute;

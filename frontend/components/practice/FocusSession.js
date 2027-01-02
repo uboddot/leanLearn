@@ -23,7 +23,7 @@ import { listenForKeys } from "./sessionKeys.js";
 
 linkCSS("FocusSession.css", import.meta.url);
 
-/** only the word and, once turned, its translation, or the other way round */
+/** only the word and, once turned, its translation below a line, or the other way round */
 function FocusWord({ model }) {
   const [shown, asked] = model.asksFinnish() ? [MainTranslation, Word] : [WordOrSentence, MainTranslation];
   return h(
@@ -32,7 +32,7 @@ function FocusWord({ model }) {
     h(shown, { model }),
     h("p", { class: "practice__word-info" }, () => senseLabel(model)),
     h(SenseExample, { model }),
-    () => model.revealed.subscribe() && h(asked, { model }),
+    () => model.revealed.subscribe() && [h("hr", { class: "focus__divider" }), h(asked, { model })],
   );
 }
 
