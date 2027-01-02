@@ -3,17 +3,19 @@ import { Icon } from "../shared/Icon.js";
 import { TranslationText } from "../shared/TranslationText.js";
 import { linkCSS } from "../shared/util.js";
 import {
+  EditButton,
+  Examples,
   FormsButton,
   Grammar,
   ipa,
   MainTranslation,
+  OtherSenses,
   pos,
   PromptToggle,
   SenseExample,
   senseLabel,
   ShuffleButton,
   Word,
-  WordDetails,
   WordOrSentence,
 } from "./CardParts.js";
 import { PhraseCard } from "./PhraseCard.js";
@@ -23,40 +25,58 @@ import { listenForKeys } from "./sessionKeys.js";
 
 linkCSS("FocusSession.css", import.meta.url);
 
-/** only the word and, once turned, its translation below a line, or the other way round */
-function FocusWord({ model }) {
-  const [shown, asked] = model.asksFinnish() ? [MainTranslation, Word] : [WordOrSentence, MainTranslation];
+/** more about the Finnish of a word: how it is said, what it is and its forms */
+const FinnishInfo = ({ model }) =>
+  h(
+    null,
+    {},
+    h("p", { class: "practice__word-info" }, () => [ipa(model), pos(model)]),
+    h(Grammar, { model }),
+  );
+
+/** more about the meaning of a word: its second, third, ... translation and its other senses */
+const TranslationInfo = ({ model }) =>
+  h(
+    null,
+    {},
+    h("ol", { class: "practice__others", start: 2 }, () =>
+      model.currentOtherTranslations().map((translation) => h("li", {}, h(TranslationText, { translation }))),
+    ),
+    h(OtherSenses, { model }),
+  );
+
+/**
+ * Only the word and, once turned, its translation below a line, or the other way round. Swiping up adds the rest
+ * about the word, each part on the side it belongs to.
+ */
+function FocusWord({ model, focus }) {
+  const info = (part) => h("div", { class: "focus__info" }, () => focus.detailsOpen() && h(part, { model }));
+  const finnish = (text) => [h(text, { model }), info(FinnishInfo)];
+  const translation = () => [h(MainTranslation, { model }), info(TranslationInfo)];
+  const asksFinnish = model.asksFinnish();
   return h(
     "div",
-    { class: () => `practice__card${model.asksFinnish() ? " practice__card--translation-first" : ""}` },
-    h(shown, { model }),
+    { class: `practice__card${asksFinnish ? " practice__card--translation-first" : ""}` },
+    ...(asksFinnish ? translation() : finnish(WordOrSentence)),
     h("p", { class: "practice__word-info" }, () => senseLabel(model)),
     h(SenseExample, { model }),
-    () => model.revealed.subscribe() && [h("hr", { class: "focus__divider" }), h(asked, { model })],
+    () =>
+      model.revealed.subscribe() && [
+        h("hr", { class: "focus__divider" }),
+        ...(asksFinnish ? finnish(Word) : translation()),
+        info(Examples),
+      ],
   );
 }
 
-/** what swiping up shows: the rest about a word, and the controls of the session */
-const Details = ({ model }) =>
+/** the buttons that come with the details, below the card: for the word, and for the session */
+const Controls = ({ model }) =>
   h(
     "div",
-    { id: "focus-details", class: "focus__details" },
-    () =>
-      model.currentKind() === "word" && [
-        h("p", { class: "practice__word-info" }, () => [ipa(model), pos(model)]),
-        h(Grammar, { model }),
-        h("ol", { class: "practice__others", start: 2 }, () =>
-          model.currentOtherTranslations().map((translation) => h("li", {}, h(TranslationText, { translation }))),
-        ),
-        h(FormsButton, { model }),
-        h(WordDetails, { model }),
-      ],
-    h(
-      "div",
-      { class: "focus__controls" },
-      () => model.choosesPrompt() && h(PromptToggle, { model }),
-      h(ShuffleButton, { model }),
-    ),
+    { id: "focus-controls", class: "focus__controls" },
+    () => model.currentKind() === "word" && [h(FormsButton, { model }), h(EditButton, { model })],
+    () => model.choosesPrompt() && h(PromptToggle, { model }),
+    h(ShuffleButton, { model }),
   );
 
 /** the same as the gestures, for screen readers and switch controls */
@@ -94,7 +114,7 @@ function SwipeCard({ model, focus }) {
       onPointercancel: focus.dragCancel,
     },
     () => {
-      if (model.currentKind() === "word") return h(FocusWord, { model });
+      if (model.currentKind() === "word") return h(FocusWord, { model, focus });
       return h(model.currentIsScene() ? SceneCard : PhraseCard, { model, swiped: true });
     },
     () => {
@@ -117,6 +137,16 @@ function SwipeCard({ model, focus }) {
     const { x, y } = focus.offset();
     card.style.setProperty("--drag-x", `${x}px`);
     card.style.setProperty("--drag-y", `${y}px`);
+  });
+  // details may not fit on a small screen: then up and down scroll the card, and the arrow hides them
+  new Effect(() => {
+    const open = focus.detailsOpen();
+    if (focus.scrolls()) return; // scrolls anyway, and keeps its place
+    queueMicrotask(() => {
+      const overflows = open && card.scrollHeight > card.clientHeight;
+      card.toggleAttribute("data-overflows", overflows);
+      if (!open) card.scrollTop = 0;
+    });
   });
   // a scene grows downwards: keep its newest turn in view
   new Effect(() => {
@@ -154,13 +184,13 @@ export function FocusSession({ model, focus }) {
             class: "focus__more",
             "aria-label": () => (focus.detailsOpen() ? "Hide details" : "Show details"),
             "aria-expanded": () => String(focus.detailsOpen()),
-            "aria-controls": "focus-details",
+            "aria-controls": "focus-controls",
             onClick: focus.toggleDetails,
           },
           h(Icon, { name: "chevron", class: "focus__more-icon" }),
         ),
         // a reactive child must sit directly in an element
-        h("div", {}, () => focus.detailsOpen() && h(Details, { model })),
+        h("div", {}, () => focus.detailsOpen() && h(Controls, { model })),
       ],
     ),
   ).render();

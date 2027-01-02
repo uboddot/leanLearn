@@ -4,10 +4,13 @@ import { DIRECTIONS, LEVELS, SOURCES } from "../../models/PracticeModel.js";
 import { EditDialog } from "../shared/EditDialog.js";
 import { FormsDialog } from "../shared/FormsDialog.js";
 import {
+  EditButton,
+  Examples,
   FormsButton,
   Grammar,
   ipa,
   MainTranslation,
+  OtherSenses,
   pos,
   PromptToggle,
   SenseExample,
@@ -15,7 +18,6 @@ import {
   ShuffleButton,
   Toggle,
   Word,
-  WordDetails,
   WordOrSentence,
 } from "./CardParts.js";
 import { FocusSession } from "./FocusSession.js";
@@ -287,7 +289,12 @@ function translations(model) {
 
 /** the end of a revealed card: other senses, examples, "Edit word" and the answers */
 function details(model) {
-  return [h(WordDetails, { model }), h(PracticeAnswers, { model })];
+  return [
+    h(OtherSenses, { model }),
+    h(Examples, { model }),
+    h(EditButton, { model }),
+    h(PracticeAnswers, { model }),
+  ];
 }
 
 /** what a card shows after "Show translation" */

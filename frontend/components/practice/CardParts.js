@@ -100,21 +100,20 @@ export const FormsButton = ({ model }) =>
     "Show forms",
   );
 
-/** the other senses of the word, its examples and "Edit word" */
-export const WordDetails = ({ model }) =>
+export const OtherSenses = ({ model }) =>
+  h("p", { class: "practice__other-senses" }, () => {
+    const others = model.currentOtherSenses();
+    return others.length > 0 && `Other senses: ${others.join(", ")}`;
+  });
+
+export const Examples = ({ model }) =>
+  h("ul", { class: "practice__examples", lang: "fi" }, () =>
+    model.currentExamples().map((sentence) => h("li", {}, sentence)),
+  );
+
+export const EditButton = ({ model }) =>
   h(
-    null,
-    {},
-    h("p", { class: "practice__other-senses" }, () => {
-      const others = model.currentOtherSenses();
-      return others.length > 0 && `Other senses: ${others.join(", ")}`;
-    }),
-    h("ul", { class: "practice__examples", lang: "fi" }, () =>
-      model.currentExamples().map((sentence) => h("li", {}, sentence)),
-    ),
-    h(
-      "button",
-      { type: "button", class: "button button--outline practice__edit", onClick: model.editCurrent },
-      "Edit word",
-    ),
+    "button",
+    { type: "button", class: "button button--outline practice__edit", onClick: model.editCurrent },
+    "Edit word",
   );

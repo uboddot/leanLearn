@@ -63,7 +63,8 @@
 }
 
 /* longer than the screen: the browser scrolls up and down, swiping stays left and right */
-.focus__card--scrolls {
+.focus__card--scrolls,
+.focus__card[data-overflows] {
   overflow-y: auto;
   touch-action: pan-y;
 }
@@ -93,15 +94,15 @@
   border-top: 1px dashed var(--color-border-strong);
 }
 
-.focus__card .practice__word,
-.focus__card .practice__translation {
+.focus .focus__card .practice__word,
+.focus .focus__card .practice__translation {
   font-size: 3rem;
   font-weight: 700;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
-.focus__card .practice__sentence ~ .practice__translation {
+.focus .focus__card .practice__sentence ~ .practice__translation {
   font-size: 1.6rem;
   line-height: 1.3;
 }
@@ -158,19 +159,20 @@
   transform: rotate(90deg);
 }
 
-.focus__details {
-  max-height: 45dvh;
-  padding-bottom: var(--space-s);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
+/* what swiping up adds to a side of the card */
+.focus__info {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-s);
+}
+
+.focus__info:empty {
+  display: none;
 }
 
 .focus__controls {
+  padding-bottom: var(--space-s);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
