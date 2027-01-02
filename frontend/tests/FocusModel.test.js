@@ -165,6 +165,17 @@ test("up shows the details, down hides them, and the next card starts without", 
   assert.equal(focus.detailsOpen(), false, "also when turned with a key");
 });
 
+test("knows when nothing but the translation of a word is saved", async () => {
+  const plain = { ...words[0], id: "9" };
+  const lacks = async (items) => (await setup({ items })).focus.lacksInfo();
+  assert.equal(await lacks([plain]), true);
+  assert.equal(await lacks([{ ...plain, ipa: "/ˈtɑlo/" }]), false);
+  assert.equal(await lacks([{ ...plain, pos: "noun" }]), false);
+  assert.equal(await lacks([{ ...plain, examples: ["Talo on iso."] }]), false);
+  assert.equal(await lacks([{ ...plain, translations: [{ text: "house" }, { text: "building" }] }]), false);
+  assert.equal((await setup({ phrases: [phrase] })).focus.lacksInfo(), false, "not for a phrase");
+});
+
 test("a failed save brings the card back", async () => {
   const { practice, focus } = await setup({
     save: async () => {

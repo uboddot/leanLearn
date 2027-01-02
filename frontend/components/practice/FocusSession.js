@@ -45,12 +45,18 @@ const TranslationInfo = ({ model }) =>
     h(OtherSenses, { model }),
   );
 
+/** says that there is nothing to add, so swiping up does not seem broken */
+const NoInfo = ({ focus }) =>
+  h("p", { class: "practice__hint focus__no-info" }, () =>
+    focus.lacksInfo() && "Nothing more saved about this word. Add it with Edit word.",
+  );
+
 /**
  * Only the word and, once turned, its translation below a line, or the other way round. Swiping up adds the rest
  * about the word, each part on the side it belongs to.
  */
 function FocusWord({ model, focus }) {
-  const info = (part) => h("div", { class: "focus__info" }, () => focus.detailsOpen() && h(part, { model }));
+  const info = (part) => h("div", { class: "focus__info" }, () => focus.detailsOpen() && h(part, { model, focus }));
   const finnish = (text) => [h(text, { model }), info(FinnishInfo)];
   const translation = () => [h(MainTranslation, { model }), info(TranslationInfo)];
   const asksFinnish = model.asksFinnish();
@@ -65,6 +71,7 @@ function FocusWord({ model, focus }) {
         h("hr", { class: "focus__divider" }),
         ...(asksFinnish ? finnish(Word) : translation()),
         info(Examples),
+        info(NoInfo),
       ],
   );
 }

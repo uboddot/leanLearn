@@ -37,6 +37,17 @@ export function createFocusModel(practice, isEnabled, isPhone, leaveDelay = LEAV
   const scrolls = () => practice.currentLines().length > 1;
   /** only a turned card has details, so the next card starts without them */
   const detailsOpen = () => details.subscribe() && practice.revealed.subscribe();
+  /** whether the current card is a word about which nothing but its main translation is saved */
+  const lacksInfo = () =>
+    practice.currentKind() === "word" &&
+    !practice.current().ipa &&
+    [
+      practice.currentPos(),
+      practice.currentGrammar(),
+      practice.currentOtherTranslations(),
+      practice.currentOtherSenses(),
+      practice.currentExamples(),
+    ].every((info) => info.length === 0);
   const dragging = () => drag.subscribe() !== null;
 
   /** where the card flies out to; null once the next card is there, which is not turned yet */
@@ -148,6 +159,7 @@ export function createFocusModel(practice, isEnabled, isPhone, leaveDelay = LEAV
     rightAnswer,
     scrolls,
     detailsOpen,
+    lacksInfo,
     dragging,
     leavingTo,
     offset,

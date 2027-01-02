@@ -167,7 +167,8 @@
   gap: var(--space-s);
 }
 
-.focus__info:empty {
+.focus__info:empty,
+.focus__no-info:empty {
   display: none;
 }
 
