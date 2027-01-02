@@ -90,6 +90,6 @@ public class AuthService {
     }
 
     public String tokenFor(UserDTO user) {
-        return jwtService.generate(user.id());
+        return jwtService.generate(user.id(), user.admin());
     }
 }

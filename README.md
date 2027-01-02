@@ -19,6 +19,7 @@ docker compose -f docker-compose.dev.yml up -d --build
 - Swagger UI (dev profile only): http://localhost:8080/swagger-ui/index.html
 - Registration code (dev profile only): `leanlearn-dev`, needed to create an account.
 - Demo user (dev profile only): `demo` / `demo1234`, with AI features and 100 common Finnish words at mixed levels. Seeded by `backend/src/main/resources/db/dev-seed/`, which `application-dev.yml` adds to the Flyway locations; skipped if a user `demo` already exists.
+- Admin (dev profile only): `admin` / `admin1234`.
 - Frontend changes: refresh the browser (nginx serves `frontend/` live).
 - Backend `src/` changes: `docker compose -f docker-compose.dev.yml restart backend` (`src/` is mounted and recompiled on start). `pom.xml` changes need `docker compose -f docker-compose.dev.yml up -d --build backend`.
 - Worktrees: each gets a `.env` with free `DB_PORT`/`BACKEND_PORT`/`FRONTEND_PORT` from `scripts/git-hooks/post-checkout`. Enable it once per clone with `git config core.hooksPath scripts/git-hooks`.
@@ -37,6 +38,7 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 | PostgreSQL 17 | App data, schema via Flyway                                        | `docker-compose.dev.yml` (`db`), `spring.datasource.*`, `backend/src/main/resources/db/migration/` |
 | wiktapi.dev   | Dictionary lookup, word forms and English → Finnish translations (Wiktionary data), cached in memory until restart | `app.dictionary.wiktapi.*` in `application.yml`, `config/WiktapiConfig.java` |
 | Google Gemini | LLM features (optional), called through Spring AI's `ChatClient` (starter `spring-ai-starter-model-google-genai`) in `services/llm/SpringAiLlmClient`, behind the provider-neutral `services/llm/LlmClient`. Today: guessing the lemma of words without a dictionary entry (e.g. `hassulta` → `hassu`), checked against the lemma's forms, writing practice sentences from a random pick of the user's words, and suggesting an example sentence for one sense of a word, in contrast to its other senses. Only for users with `app_user.uses_ai_features` (true for users created before it existed, false for new ones), which users switch on their profile page (`#/profile`, `PATCH /api/auth/me`) | `spring.ai.*` and `app.llm.*` in `application.yml`, `services/llm/SpringAiLlmClient.java` |
+| GitHub API    | Optional: the admin creates issues from feedback in the public repository `app.github.repo`. Logged in users send feedback, read everyone's without names and vote for it on the Feedback page (More menu, `/api/feedback`); the admin account sees only the inbox with it (`/api/admin/feedback`), where entries get a status and a linked issue | `app.github.*` in `application.yml`, `config/GitHubConfig.java`, `services/GitHubIssueClient.java` |
 | nginx         | Serves `frontend/`, proxies `/api/` to the backend. In prod it also limits login and register attempts per client IP | dev: `frontend/nginx.conf`, `docker-compose.dev.yml` (`frontend`); prod: `frontend/nginx.prod.conf`, `frontend/Dockerfile` |
 
 ## Data sources
@@ -54,10 +56,13 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | DB connection | dev: `jdbc:postgresql://localhost:5432/leanlearn`, `leanlearn`/`leanlearn` (compose uses host `db`); prod: none, must be set |
 | `APP_JWT_SECRET` (`app.jwt.secret`) | JWT signing key, base64, >= 256 bits | prod: empty, startup fails; dev: fixed dev-only key |
 | `APP_REGISTRATION_CODE` (`app.registration.code`) | Shared code needed to register; login does not need it | prod: empty, startup fails; dev: `leanlearn-dev` |
+| `APP_ADMIN_USERNAME` / `APP_ADMIN_PASSWORD` (`app.admin.*`) | The admin account, 3–50 and 8–72 characters. Synced on every start: created, its password updated, and admin accounts with another name deleted. Startup fails if only one is set or the name belongs to a normal user. A login from before a change stays valid until it expires; a new `APP_JWT_SECRET` ends all logins at once | prod: empty, no admin; dev: `admin` / `admin1234` |
 | `app.jwt.expiration` | Login lifetime | `7d` |
 | `app.jwt.cookie-secure` | Secure flag on the auth cookie | `true`; dev `false` |
 | `app.cors.allowed-origins` | Allowed CORS origins | empty; dev `http://localhost:*,http://127.0.0.1:*` |
 | `app.dictionary.wiktapi.base-url` / `edition` / `timeout` | Dictionary API | `https://api.wiktapi.dev`, `en`, `5s` |
+| `APP_GITHUB_TOKEN` (`app.github.token`) | GitHub token with which the admin creates issues from feedback: fine-grained, only for the repository, "Issues" read and write. Compose passes it from the shell or `.env` | empty: issues can only be linked |
+| `app.github.repo` | Repository of the issues, `owner/name` | `uboddot/leanLearn` |
 | `GEMINI_API_KEY` (`spring.ai.google.genai.api-key`) | Gemini API key (Gemini Developer API); compose passes it from the shell or `.env` | empty: LLM features off |
 | `spring.ai.model.chat` | Chat model Spring AI configures: `google-genai`, or `none` to switch LLM features off | `google-genai` |
 | `spring.ai.google.genai.chat.model` / `max-output-tokens` / `response-mime-type` | Gemini model, cap on billed output tokens per request, JSON answers | `gemini-3.5-flash-lite`, `1024`, `application/json` |
@@ -72,7 +77,7 @@ Diagrams of the architecture, the backend classes and the DB schema are in [`doc
 ## Deployment
 
 - `backend/Dockerfile`: multi-stage build (`maven:*-temurin-25` builds the jar, `eclipse-temurin:25` runs it on port 8080), meant to be published as `ghcr.io/<owner>/backend_lean_learn`.
-- Prod needs `SPRING_DATASOURCE_*`, `APP_JWT_SECRET` and `APP_REGISTRATION_CODE`. `GEMINI_API_KEY` is optional; without it LLM features are off.
+- Prod needs `SPRING_DATASOURCE_*`, `APP_JWT_SECRET` and `APP_REGISTRATION_CODE`. `GEMINI_API_KEY` is optional; without it LLM features are off. `APP_ADMIN_USERNAME` and `APP_ADMIN_PASSWORD` are optional; without them there is no admin. `APP_GITHUB_TOKEN` is optional; without it the admin can link GitHub issues but not create them.
 - `frontend/Dockerfile`: `nginx:alpine` with the static files and `frontend/nginx.prod.conf`, on port 80. Needs `BACKEND_URL`.
 - The frontend image limits `/api/auth/login` and `/api/auth/register` together to 5 attempts per minute and client IP, after a burst; more get a 429. It takes the IP from the `X-Real-IP` header, which Railway's proxy sets. Without that header there is no limit, so another host in front must set it too, overwriting what the client sends. Give the backend no public domain: requests sent to it directly bypass the limit.
 
@@ -105,6 +110,9 @@ SPRING_DATASOURCE_PASSWORD=${{Postgres.PGPASSWORD}}
 APP_JWT_SECRET=<openssl rand -base64 32>
 APP_REGISTRATION_CODE=<openssl rand -hex 16>
 GEMINI_API_KEY=<optional>
+APP_ADMIN_USERNAME=<optional>
+APP_ADMIN_PASSWORD=<with APP_ADMIN_USERNAME>
+APP_GITHUB_TOKEN=<optional>
 ```
 
 Never set the `dev` profile there: it creates the public `demo` user and opens Swagger and all actuators.

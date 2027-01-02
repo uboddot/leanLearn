@@ -1,9 +1,9 @@
 import { State } from "../laf/index.js";
 
-export const PAGES = ["home", "words", "phrases", "lists", "practice", "grammar", "profile"];
+export const PAGES = ["home", "words", "phrases", "lists", "practice", "grammar", "feedback", "profile"];
 
 /** the pages behind the More menu instead of their own nav link */
-const MENU_PAGES = ["words", "phrases", "lists", "grammar"];
+const MENU_PAGES = ["words", "phrases", "lists", "grammar", "feedback"];
 
 /** the verb groups, as the More menu and the grammar page list them */
 export const VERB_GROUP_NUMBERS = [1, 2, 3, 4, 5, 6];

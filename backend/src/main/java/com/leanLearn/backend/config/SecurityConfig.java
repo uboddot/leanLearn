@@ -16,7 +16,10 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 import com.leanLearn.backend.services.JwtService;
 
-/** Stateless JWT cookie auth: everything except the public endpoints needs a valid token. */
+/**
+ * Stateless JWT cookie auth: everything except the public endpoints needs a valid token, and {@code /api/admin} one of
+ * the admin.
+ */
 @Configuration
 public class SecurityConfig {
 
@@ -38,6 +41,7 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/error", "/actuator/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
                         .permitAll()
+                        .requestMatchers("/api/admin/**").hasRole(JwtAuthFilter.ADMIN_ROLE)
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class)

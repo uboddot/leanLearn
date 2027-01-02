@@ -10,14 +10,17 @@ import javax.crypto.SecretKey;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 
-/** Issues and verifies HS256 JWTs whose subject is the user id. */
+/** Issues and verifies HS256 JWTs whose subject is the user id. Tokens of the admin also say so. */
 @Service
 public class JwtService {
+
+    private static final String ADMIN_CLAIM = "admin";
 
     private final SecretKey key;
     private final Duration expiration;
@@ -39,24 +42,31 @@ public class JwtService {
         return expiration;
     }
 
-    /** Creates a signed token for the given user id. */
-    public String generate(String userId) {
+    /** Creates a signed token for the given user. */
+    public String generate(String userId, boolean admin) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .subject(userId)
+                .claim(ADMIN_CLAIM, admin)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(expiration)))
                 .signWith(key)
                 .compact();
     }
 
-    /** Returns the user id if the token is valid, signed with our key and not expired. */
-    public Optional<String> parseSubject(String token) {
+    /** Returns whom the token is for if it is valid, signed with our key and not expired. */
+    public Optional<TokenUser> parse(String token) {
         try {
-            return Optional.ofNullable(
-                    Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().getSubject());
+            Claims claims = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload();
+            // tokens from before there was an admin have no such claim
+            boolean admin = Boolean.TRUE.equals(claims.get(ADMIN_CLAIM));
+            return Optional.ofNullable(claims.getSubject()).map(userId -> new TokenUser(userId, admin));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
+    }
+
+    /** The user a token was issued to. */
+    public record TokenUser(String userId, boolean admin) {
     }
 }

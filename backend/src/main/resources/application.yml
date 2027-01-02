@@ -34,11 +34,17 @@ app:
     cookie-secure: true
   registration:
     code: ${APP_REGISTRATION_CODE:} # shared code needed to register. Startup fails if empty.
+  admin: # the only admin account, kept in sync on startup; both empty means no admin
+    username: ${APP_ADMIN_USERNAME:}
+    password: ${APP_ADMIN_PASSWORD:}
   dictionary:
     wiktapi:
       base-url: https://api.wiktapi.dev
       edition: en # language of the meanings
       timeout: 5s
+  github: # where the admin creates issues from feedback
+    repo: uboddot/leanLearn
+    token: ${APP_GITHUB_TOKEN:} # fine-grained token with read and write access to issues; empty: no creating
   llm:
     daily-limit-per-user: 100 # LLM requests per user and UTC day, counted in memory
 

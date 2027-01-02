@@ -3,6 +3,9 @@ import {
   AuthContext,
   CefrListContext,
   FocusContext,
+  FeedbackContext,
+  FeedbackInboxContext,
+  FeedbackListContext,
   HomeContext,
   NavContext,
   PhraseListContext,
@@ -15,6 +18,10 @@ import {
 } from "./contexts.js";
 import { AppHeader } from "./components/app/AppHeader.js";
 import { CefrLists } from "./components/word-lists/CefrLists.js";
+import { FeedbackInbox } from "./components/admin/FeedbackInbox.js";
+import { FeedbackList } from "./components/feedback/FeedbackList.js";
+import { FeedbackDialog } from "./components/shared/FeedbackDialog.js";
+import { modal } from "./components/shared/util.js";
 import { Home } from "./components/home/Home.js";
 import { Landing } from "./components/landing/Landing.js";
 import { PhraseList } from "./components/phrases/PhraseList.js";
@@ -26,6 +33,9 @@ import { VociList } from "./components/vocabulary/VociList.js";
 import { createAuthModel } from "./models/AuthModel.js";
 import { createCefrListModel } from "./models/CefrListModel.js";
 import { createFocusModel } from "./models/FocusModel.js";
+import { createFeedbackInboxModel } from "./models/FeedbackInboxModel.js";
+import { createFeedbackListModel } from "./models/FeedbackListModel.js";
+import { createFeedbackModel } from "./models/FeedbackModel.js";
 import { createHomeModel } from "./models/HomeModel.js";
 import { createNavModel } from "./models/NavModel.js";
 import { createPhraseListModel } from "./models/PhraseListModel.js";
@@ -38,6 +48,7 @@ import { createVociListModel } from "./models/VociListModel.js";
 import * as authService from "./services/authService.js";
 import * as cefrListService from "./services/cefrListService.js";
 import * as dictionaryService from "./services/dictionaryService.js";
+import * as feedbackService from "./services/feedbackService.js";
 import * as phraseService from "./services/phraseService.js";
 import * as sentenceService from "./services/sentenceService.js";
 import * as tagService from "./services/tagService.js";
@@ -45,7 +56,15 @@ import * as vociService from "./services/vociService.js";
 
 const auth = createAuthModel(authService);
 const nav = createNavModel(location.hash);
+const feedbackList = createFeedbackListModel(feedbackService);
+// new feedback shows up on the feedback page right away
+const feedback = createFeedbackModel(feedbackService, () => {
+  if (auth.loggedIn.peek() && nav.page.peek() === "feedback") feedbackList.load();
+});
+const inbox = createFeedbackInboxModel(feedbackService);
 const profile = createProfileModel(auth, authService);
+/** the admin only works through the feedback; not reactive, as it never changes while logged in */
+const isAdmin = () => auth.user.peek()?.admin === true;
 const usesAi = () => auth.user.subscribe()?.usesAiFeatures === true;
 // example sentences the AI suggests in the word editor
 const exampleAi = { available: usesAi, suggestExample: sentenceService.suggestExample };
@@ -93,6 +112,12 @@ new Effect(() => {
   if (!auth.loggedIn.subscribe() || !nav.isActive("profile")) profile.clear();
 });
 
+// what someone typed into the feedback form is gone when they log out
+new Effect(() => {
+  auth.loggedIn.subscribe();
+  feedback.clear();
+});
+
 // words and phrases are only available to logged in users; (re)load them when a page is opened
 new Effect(() => {
   // loggedIn, not user: changing a setting of the user must not reload anything
@@ -104,6 +129,10 @@ new Effect(() => {
     search.clear();
     sentences.clear();
     home.clear();
+    inbox.clear();
+    feedbackList.clear();
+  } else if (isAdmin()) {
+    inbox.load();
   } else if (nav.page.subscribe() === "practice") {
     practice.load();
   } else {
@@ -112,6 +141,7 @@ new Effect(() => {
     // CefrListModel.js); the grammar and profile pages need no words
     if (nav.page.peek() === "phrases") phrases.load();
     else if (nav.page.peek() === "lists") cefrLists.load();
+    else if (nav.page.peek() === "feedback") feedbackList.load();
     else if (!["grammar", "profile"].includes(nav.page.peek())) vociList.load();
     // the level history is only shown on the word list; reloading it there also picks up practice
     if (nav.page.peek() === "words") vociList.timeline.load();
@@ -126,8 +156,30 @@ const pages = {
   lists: CefrLists,
   practice: Practice,
   grammar: VerbGroups,
+  feedback: FeedbackList,
   profile: Profile,
 };
+
+/** the landing page, the admin's inbox, or the header and the current page of the logged in user */
+function Main() {
+  return h(
+    null,
+    {},
+    () => {
+      if (!auth.ready.subscribe()) return null;
+      if (!auth.loggedIn.subscribe()) return h(Landing);
+      if (isAdmin()) return h(FeedbackInbox);
+      return [
+        h(AppHeader),
+        // a real element, so the outer swap removes whatever page is shown
+        h("main", { class: "page" }, () =>
+          search.open.subscribe() ? h(SearchPage) : h(pages[nav.page.subscribe()]),
+        ),
+      ];
+    },
+    () => feedback.open.subscribe() && modal(h(FeedbackDialog)),
+  );
+}
 
 function App() {
   return h(
@@ -163,17 +215,19 @@ function App() {
                       h(
                         Provider,
                         { context: FocusContext, value: focus },
-                        h(Provider, { context: SearchContext, value: search }, () => {
-                          if (!auth.ready.subscribe()) return null;
-                          if (!auth.loggedIn.subscribe()) return h(Landing);
-                          return [
-                            h(AppHeader),
-                            // a real element, so the outer swap removes whatever page is shown
-                            h("main", { class: "page" }, () =>
-                              search.open.subscribe() ? h(SearchPage) : h(pages[nav.page.subscribe()]),
+                        h(
+                          Provider,
+                          { context: SearchContext, value: search },
+                          h(
+                            Provider,
+                            { context: FeedbackContext, value: feedback },
+                            h(
+                              Provider,
+                              { context: FeedbackInboxContext, value: inbox },
+                              h(Provider, { context: FeedbackListContext, value: feedbackList }, h(Main)),
                             ),
-                          ];
-                        }),
+                          ),
+                        ),
                       ),
                     ),
                   ),

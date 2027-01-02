@@ -1,0 +1,133 @@
+.feedback-list {
+  width: 100%;
+  max-width: var(--width-narrow);
+  padding: 0 var(--space-l);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.feedback-list__title,
+.feedback-list__error,
+.feedback-list__empty,
+.feedback-list__message {
+  margin: 0;
+}
+
+.feedback-list__error {
+  color: var(--color-danger);
+}
+
+.feedback-list__empty {
+  color: var(--color-text-muted);
+}
+
+.feedback-list__filters {
+  display: flex;
+  gap: var(--space-s);
+}
+
+.feedback-list__filter,
+.feedback-list__vote {
+  min-height: var(--tap);
+  padding: 0 var(--space-m);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.feedback-list__filter[aria-pressed="true"],
+.feedback-list__vote[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+.feedback-list__entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.feedback-list__entry {
+  padding: var(--space-m);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-l);
+  background-color: var(--color-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.feedback-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-m);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+.feedback-list__type {
+  padding: var(--space-xs) 0.65rem;
+  border-radius: 999px;
+  background-color: var(--color-secondary);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.feedback-list__sender {
+  color: var(--color-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* greyed out: who the others are stays hidden */
+.feedback-list__sender--other {
+  color: var(--color-text-muted);
+  font-style: italic;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+/* as it was typed, with its line breaks */
+.feedback-list__message {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.feedback-list__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s) var(--space-m);
+}
+
+.feedback-list__vote {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.feedback-list__icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.feedback-list__link {
+  color: var(--color-accent);
+}
+
+@media (max-width: 40rem) {
+  .feedback-list {
+    padding: 0 1.25rem;
+  }
+}
